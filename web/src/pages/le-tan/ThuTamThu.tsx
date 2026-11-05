@@ -1,8 +1,9 @@
 import { LeftOutlined, PrinterOutlined, ReloadOutlined, RightOutlined, WalletOutlined } from '@ant-design/icons'
 import {
-  Alert, App, Badge, Button, Card, Col, DatePicker, Descriptions, Divider, Flex, Input, InputNumber, Modal, Radio,
+  Alert, App, Badge, Button, Card, Col, Descriptions, Divider, Flex, Input, InputNumber, Modal, Radio,
   Row, Space, Table, Tabs, Tag, Typography, type TableProps,
 } from 'antd'
+import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -192,7 +193,7 @@ export default function ThuTamThu() {
                 <Space wrap>
                   <Space.Compact>
                     <Button icon={<LeftOutlined />} onClick={() => setNgay(ngay.subtract(1, 'day'))} aria-label="Ngày trước" />
-                    <DatePicker value={ngay} onChange={(d) => d && setNgay(d)} format="DD/MM/YYYY" allowClear={false}
+                    <ONhapNgay choGoThieuNam value={ngay} onChange={(d) => d && setNgay(d)} format="DD/MM/YYYY" allowClear={false}
                       style={{ width: 140 }} disabledDate={(d) => d.isAfter(dayjs(), 'day')} />
                     <Button icon={<RightOutlined />} onClick={() => setNgay(ngay.add(1, 'day'))} aria-label="Ngày sau"
                       disabled={ngay.isSame(dayjs(), 'day')} />

@@ -1,13 +1,14 @@
 {
   "sqltools.connections": [
     {
-      "name": "phongkham (MySQL 8.0 local)",
+      // CSDL trong Docker (docker-compose.yml mở cổng 3307 cho máy này; mật khẩu mặc định khi .env để trống DB_PASSWORD)
+      "name": "phongkham (Docker)",
       "driver": "MySQL",
-      "server": "localhost",
-      "port": 3306,
+      "server": "127.0.0.1",
+      "port": 3307,
       "database": "phongkham",
       "username": "root",
-      "password": "",
+      "password": "phongkham",
       "askForPassword": false,
       "connectionTimeout": 15,
       "mysqlOptions": {
@@ -15,7 +16,7 @@
       }
     }
   ],
-  "sqltools.autoConnectTo": ["phongkham (MySQL 8.0 local)"],
+  "sqltools.autoConnectTo": ["phongkham (Docker)"],
   "sqltools.useNodeRuntime": true,
   // Spring Boot 4 dùng chú thích null JSpecify, JDT báo cảnh báo giả ở method reference (VD NhanVien::getHoTen)
   "java.compile.nullAnalysis.mode": "disabled",
@@ -24,5 +25,8 @@
   // Dùng Lombok của dự án (pom.xml) thay cho bản đi kèm extension Java. Không dùng @RequiredArgsConstructor:
   // JDT mới báo lỗi giả "Flexible Constructor Bodies" ở constructor do Lombok sinh, kể cả với Lombok 1.18.46.
   "java.jdt.ls.lombokSupport.enabled": false,
-  "java.jdt.ls.vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx2G -Xms100m -Xlog:disable -javaagent:C:\\Users\\NITRO5~1\\.m2\\repository\\org\\projectlombok\\lombok\\1.18.46\\lombok-1.18.46.jar"
+  "java.jdt.ls.vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx2G -Xms100m -Xlog:disable -javaagent:C:\\Users\\NITRO5~1\\.m2\\repository\\org\\projectlombok\\lombok\\1.18.46\\lombok-1.18.46.jar",
+  // Nút Run/Debug của VS Code: Java trên Windows lỗi "Unable to establish loopback connection" khi thư mục tạm
+  // của tài khoản có ký tự đặc biệt; đặt thư mục socket nội bộ sang đường dẫn ASCII (mvnw dùng backend/.mvn/jvm.config)
+  "java.debug.settings.vmArgs": "-Djdk.net.unixdomain.tmpdir=C:/Users/Public"
 }

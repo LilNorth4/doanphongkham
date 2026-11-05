@@ -16,6 +16,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import vn.vietbac.phongkham.chung.LoiNghiepVu;
 import vn.vietbac.phongkham.chung.LoiQuyen;
+import vn.vietbac.phongkham.dichvu.BaoCaoDanhGiaService;
 import vn.vietbac.phongkham.dichvu.DanhGiaService;
 import vn.vietbac.phongkham.dichvu.DanhGiaService.DanhGiaNhap;
 import vn.vietbac.phongkham.xacthuc.CanQuyen;
@@ -30,9 +31,11 @@ public class DanhGiaController {
     private static final String XEM = "THONG_KE.XEM";
 
     private final DanhGiaService danhGia;
+    private final BaoCaoDanhGiaService baoCao;
 
-    public DanhGiaController(DanhGiaService danhGia) {
+    public DanhGiaController(DanhGiaService danhGia, BaoCaoDanhGiaService baoCao) {
         this.danhGia = danhGia;
+        this.baoCao = baoCao;
     }
 
     @GetMapping("/cua-toi")
@@ -91,7 +94,7 @@ public class DanhGiaController {
             @RequestParam(value = "ma_ck", required = false) Integer maCK,
             @RequestParam(value = "ma_bs", required = false) Integer maBS) {
         kiemTraKhoang(tuNgay, denNgay);
-        return danhGia.baoCao(tuNgay, denNgay, maCK, maBS);
+        return baoCao.baoCao(tuNgay, denNgay, maCK, maBS);
     }
 
     @GetMapping
@@ -104,14 +107,14 @@ public class DanhGiaController {
             @RequestParam(value = "chu_de", required = false) String chuDe,
             @RequestParam(value = "cam_xuc", required = false) String camXuc) {
         kiemTraKhoang(tuNgay, denNgay);
-        return danhGia.ds(tuNgay, denNgay, maCK, maBS, chuDe, camXuc);
+        return baoCao.ds(tuNgay, denNgay, maCK, maBS, chuDe, camXuc);
     }
 
     /** Chạy ngay tác vụ phân tích (bình thường chạy mỗi giờ, UC15.8). */
     @PostMapping("/phan-tich")
     @CanQuyen(XEM)
     public Map<String, Object> phanTich() {
-        return Map.of("so_luong", danhGia.phanTich());
+        return Map.of("so_luong", baoCao.phanTich());
     }
 
     private static void kiemTraKhoang(LocalDate tu, LocalDate den) {

@@ -100,7 +100,8 @@ export default function GioiThieu() {
   const hotline = tt?.Hotline ?? '19001234'
   const tenPk = tt?.TenPhongKham ?? TEN_PHONG_KHAM
   // Chưa đăng nhập thì mọi nút đặt lịch đưa sang đăng ký; đã đăng nhập thì vào thẳng trang đặt lịch
-  const datLich = () => navigate(nguoiDung ? '/dat-lich' : '/dang-ky')
+  // Khách chưa đăng nhập: đưa tới trang đăng nhập (có sẵn nút đăng ký), xong thì quay lại đặt lịch
+  const datLich = () => navigate(nguoiDung ? '/dat-lich' : '/dang-nhap', nguoiDung ? undefined : { state: { tu: '/dat-lich' } })
   const chon = (id: string) => { setMoMega(false); setMoMenu(false); cuonToi(id) }
 
   const bangMega = (
@@ -309,7 +310,7 @@ export default function GioiThieu() {
             {tt?.GioLamViec && <li><ClockCircleOutlined /> {tt.GioLamViec}</li>}
           </ul>
           <ul>
-            <li><CheckCircleFilled /> <Link to={nguoiDung ? '/dat-lich' : '/dang-ky'}>Đặt lịch khám</Link></li>
+            <li><CheckCircleFilled /> <Link to={nguoiDung ? '/dat-lich' : '/dang-nhap'} state={nguoiDung ? undefined : { tu: '/dat-lich' }}>Đặt lịch khám</Link></li>
             <li><CheckCircleFilled /> <Link to={nguoiDung ? '/' : '/dang-nhap'}>{nguoiDung ? 'Vào hệ thống' : 'Đăng nhập'}</Link></li>
             {!nguoiDung && <li><CheckCircleFilled /> <Link to="/dang-ky">Tạo tài khoản bệnh nhân</Link></li>}
           </ul>

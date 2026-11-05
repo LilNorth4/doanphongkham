@@ -523,8 +523,8 @@ public class LichLamViecService {
     /** Bác sĩ lâm sàng đang hoạt động (ca làm việc chỉ dành cho bác sĩ khám bệnh). */
     private Map<String, Object> bacSi(Integer maBS) {
         Map<String, Object> bs = maBS == null ? null : tv.mot(
-                "SELECT MaNV, HoTen, MaCK, LoaiNhanVien, TrangThai FROM NhanVien WHERE MaNV = ?", maBS);
-        if (bs == null || !"BAC_SI".equals(bs.get("LoaiNhanVien"))) {
+                "SELECT MaNV, HoTen, MaCK, LoaiNhanVien, Khoa, TrangThai FROM NhanVien WHERE MaNV = ?", maBS);
+        if (bs == null || !"BAC_SI".equals(bs.get("LoaiNhanVien")) || !"KHAM_BENH".equals(bs.get("Khoa"))) {
             throw new LoiNghiepVu("Chỉ xếp ca cho bác sĩ khám bệnh");
         }
         if (!"HOAT_DONG".equals(bs.get("TrangThai"))) {

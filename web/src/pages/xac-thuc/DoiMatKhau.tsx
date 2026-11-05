@@ -3,6 +3,7 @@ import { Alert, App, Button, Flex, Form, Input } from 'antd'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, LoiApi } from '@/lib/api'
+import { ganLoiVaoForm } from '@/lib/loiForm'
 import { usePhien } from '@/lib/auth'
 import AuthLayout from '@/layouts/AuthLayout'
 import { quyTac } from '@/lib/hangSo'
@@ -22,6 +23,7 @@ export default function DoiMatKhau() {
   const [loi, setLoi] = useState<string | null>(null)
   const batBuoc = nguoiDung?.PhaiDoiMatKhau
 
+  const [form] = Form.useForm<GiaTri>()
   const gui = async (v: GiaTri) => {
     setDangGui(true)
     setLoi(null)
@@ -31,6 +33,7 @@ export default function DoiMatKhau() {
       message.success('Đổi mật khẩu thành công. Các thiết bị khác đã được đăng xuất.')
       navigate('/', { replace: true })
     } catch (e) {
+      ganLoiVaoForm(form, e)
       setLoi(e instanceof LoiApi ? e.message : 'Đổi mật khẩu thất bại')
     } finally {
       setDangGui(false)
@@ -46,7 +49,7 @@ export default function DoiMatKhau() {
       )}
       {loi && <Alert type="error" showIcon title={loi} style={{ marginBottom: 16 }} />}
 
-      <Form<GiaTri> layout="vertical" size="large" requiredMark={false} onFinish={gui}>
+      <Form<GiaTri> form={form} layout="vertical" size="large" requiredMark={false} onFinish={gui}>
         <Form.Item name="mat_khau_cu" label={batBuoc ? 'Mật khẩu tạm thời' : 'Mật khẩu hiện tại'}
           rules={[{ required: true, message: 'Vui lòng nhập mật khẩu hiện tại' }]}>
           <Input.Password prefix={<LockOutlined />} autoComplete="current-password" autoFocus />

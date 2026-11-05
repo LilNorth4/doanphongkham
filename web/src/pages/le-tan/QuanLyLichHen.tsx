@@ -1,8 +1,9 @@
 import { CheckOutlined, DollarOutlined, LeftOutlined, PlusOutlined, ReloadOutlined, RightOutlined, WalletOutlined } from '@ant-design/icons'
 import {
-  Alert, App, Badge, Button, Card, Col, DatePicker, Descriptions, Flex, Form, Input, Modal, Radio, Result, Row,
+  Alert, App, Badge, Button, Card, Col, Descriptions, Flex, Form, Input, Modal, Radio, Result, Row,
   Segmented, Select, Space, Tabs, Tag, Tooltip, Typography, type TableProps,
 } from 'antd'
+import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -37,7 +38,8 @@ export default function QuanLyLichHen() {
   const thuTien = quyen.includes('THANH_TOAN.THU')
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const [tab, setTab] = useState(params.get('tab') === 'ngay' ? 'ngay' : 'cho')
+  // Lịch đặt mới được xác nhận ngay (UC6.1), nên mở thẳng danh sách theo ngày để check-in; tab Chờ xác nhận chỉ còn cho dữ liệu cũ
+  const [tab, setTab] = useState(params.get('tab') === 'cho' ? 'cho' : 'ngay')
   const [ngay, setNgay] = useState<Dayjs>(dayjs())
   const [nhom, setNhom] = useState('tat-ca')
   const [maBs, setMaBs] = useState<number>()
@@ -270,7 +272,7 @@ export default function QuanLyLichHen() {
       </Row>
 
       <Tabs activeKey={tab} onChange={setTab} items={[
-        {
+        ...(dsCho.length > 0 || tab === 'cho' ? [{
           key: 'cho',
           label: <Badge count={dsCho.length} offset={[10, -2]} size="small">Chờ xác nhận</Badge>,
           children: (
@@ -285,7 +287,7 @@ export default function QuanLyLichHen() {
                 pagination={{ pageSize: 20, hideOnSinglePage: true }} scroll={{ x: 'max-content' }} />
             </>
           ),
-        },
+        }] : []),
         {
           key: 'ngay', label: 'Lịch theo ngày',
           children: (
@@ -293,7 +295,7 @@ export default function QuanLyLichHen() {
               <Flex gap={12} wrap align="center" style={{ marginBottom: 12 }}>
                 <Space.Compact>
                   <Button icon={<LeftOutlined />} onClick={() => setNgay(ngay.subtract(1, 'day'))} aria-label="Ngày trước" />
-                  <DatePicker value={ngay} onChange={(d) => d && setNgay(d)} format={(d) => thuNgay(d)} allowClear={false}
+                  <ONhapNgay choGoThieuNam value={ngay} onChange={(d) => d && setNgay(d)} format="dd, DD/MM/YYYY" allowClear={false}
                     style={{ width: 210 }} />
                   <Button icon={<RightOutlined />} onClick={() => setNgay(ngay.add(1, 'day'))} aria-label="Ngày sau" />
                 </Space.Compact>

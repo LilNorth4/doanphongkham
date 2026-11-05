@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -31,27 +32,26 @@ import vn.vietbac.phongkham.chung.TruyVan;
 @Service
 public class HoaDonService {
 
-    private static final List<String> HINH_THUC_QUAY = List.of("TIEN_MAT", "CHUYEN_KHOAN");
-    private static final long MOMO_TOI_THIEU = 1000;
+    static final List<String> HINH_THUC_QUAY = List.of("TIEN_MAT", "CHUYEN_KHOAN");
 
     private final ThongBaoService thongBao;
     private final NhatKyService nhatKy;
     private final MoMo moMo;
     private final HoanTienService hoanTien;
+    private final TiepDonService tiepDon;
     private final TruyVan tv;
     private final DongHo dongHo;
 
-    public HoaDonService(ThongBaoService thongBao, NhatKyService nhatKy, MoMo moMo, HoanTienService hoanTien, TruyVan tv, DongHo dongHo) {
+    public HoaDonService(ThongBaoService thongBao, NhatKyService nhatKy, MoMo moMo, HoanTienService hoanTien,
+                         TiepDonService tiepDon, TruyVan tv, DongHo dongHo) {
         this.thongBao = thongBao;
         this.nhatKy = nhatKy;
         this.moMo = moMo;
         this.hoanTien = hoanTien;
+        this.tiepDon = tiepDon;
         this.tv = tv;
         this.dongHo = dongHo;
     }
-
-    @Value("${phongkham.dia-chi-web}")
-    private String diaChiWeb;
 
     // ================= Lập hóa đơn =================
 
@@ -70,13 +70,64 @@ public class HoaDonService {
         if (co != null) {
             return co;
         }
-        Map<String, Object> lk = tv.mot("""
-                SELECT lk.MaLK, lk.MaLichHen, lk.MaBN, lk.NgayKham, lk.TrangThai, lk.TrangThaiBHYT, lk.MucHuong,
-                       lk.MaMucHuong, lk.MienCungChiTra, bs.MaCK
-                FROM LuotKham lk JOIN NhanVien bs ON bs.MaNV = lk.MaBS WHERE lk.MaLK = ? FOR UPDATE""", maLK);
+        Map<String, Object> lk = docLuot(maLK);
         if (lk == null || !"HOAN_THANH".equals(lk.get("TrangThai"))) {
             throw new LoiNghiepVu("Chỉ lập hóa đơn cho lượt khám đã hoàn tất");
         }
+        TinhTien t = tinh(lk, false);
+        // BR27: thẻ chờ xác minh thì hóa đơn tính theo giá dịch vụ, đánh dấu để hoàn phần BHYT sau khi xác minh
+        boolean choXacMinh = "CHO_XAC_MINH".equals(lk.get("TrangThaiBHYT"));
+        String ghiChuBhyt = choXacMinh ? GHI_CHU_CHO_XAC_MINH : t.ghiChuBhyt();
+        List<Object[]> dong = t.dong();
+        BigDecimal tong = t.tong(), daTamThu = t.daTamThu(), bhytTra = t.bhytTra();
+        LocalDateTime bayGio = dongHo.bayGio();
+        tv.capNhat("""
+                INSERT INTO HoaDon (MaSoHoaDon, MaLK, NgayLap, TongTien, BHYTChiTra, DaTamThu, MaHDGoc, GhiChuBHYT, ChoHoanBHYT)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                "T" + UUID.randomUUID().toString().replace("-", "").substring(0, 19), maLK, bayGio, tong, bhytTra, daTamThu,
+                maHDGoc, ghiChuBhyt, choXacMinh);
+        Integer maHD = ((Number) tv.giaTri("SELECT LAST_INSERT_ID()")).intValue();
+        String maSo = "HD" + bayGio.format(DateTimeFormatter.ofPattern("yyMMdd")) + String.format("%04d", maHD % 10000);
+        tv.capNhat("UPDATE HoaDon SET MaSoHoaDon = ? WHERE MaHD = ?", maSo, maHD);
+        for (Object[] d : dong) {
+            tv.capNhat("""
+                    INSERT INTO ChiTietHoaDon (MaHD, LoaiMuc, NoiDung, SoLuong, GiaDichVu, GiaBHYT, BHYTChiTra, DaTamThu,
+                           MaPCD, MaThuoc) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    maHD, d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7], d[8]);
+        }
+        BigDecimal conPhaiThu = tong.subtract(bhytTra).subtract(daTamThu);
+        if (maHDGoc != null) {
+            return maHD;
+        }
+        if (conPhaiThu.signum() < 0) {
+            hoanTamThuThua(maLK, conPhaiThu.negate(), ghiChuBhyt);
+        }
+        thongBao.benhNhan((Integer) lk.get("MaBN"), "HOA_DON", "Hóa đơn lượt khám " + lk.get("MaLichHen"),
+                conPhaiThu.signum() > 0
+                        ? "Hóa đơn " + maSo + ": còn phải thanh toán " + tien(conPhaiThu)
+                                + ". Thanh toán tại quầy thu ngân hoặc qua ví MoMo trong mục Hóa đơn."
+                        : "Hóa đơn " + maSo + " không còn khoản phải thanh toán.",
+                "HOA_DON", maHD, false);
+        return maHD;
+    }
+
+    /** Các dòng hóa đơn (LoaiMuc, NoiDung, SoLuong, Gia, GiaBHYT, BHYT trả, Đã tạm thu, MaPCD, MaThuoc) và các tổng. */
+    private record TinhTien(List<Object[]> dong, BigDecimal tong, BigDecimal daTamThu, BigDecimal bhytTra, String ghiChuBhyt) {
+    }
+
+    static final String GHI_CHU_CHO_XAC_MINH =
+            "Thẻ BHYT chờ xác minh: thanh toán theo giá dịch vụ, hoàn phần BHYT sau khi thẻ được xác minh (BR27)";
+
+    /** SoTheChoXacMinh: số thẻ lưu lúc check-in (BR27); lượt cũ trước khi có cột này đã gắn sẵn MaThe thì lấy MaThe. */
+    private Map<String, Object> docLuot(Integer maLK) {
+        return tv.mot("""
+                SELECT lk.MaLK, lk.MaLichHen, lk.MaBN, lk.NgayKham, lk.TrangThai, lk.TrangThaiBHYT, lk.MucHuong,
+                       lk.MaMucHuong, lk.MienCungChiTra, COALESCE(lk.SoTheChoXacMinh, lk.MaThe) AS SoTheChoXacMinh, bs.MaCK
+                FROM LuotKham lk JOIN NhanVien bs ON bs.MaNV = lk.MaBS WHERE lk.MaLK = ? FOR UPDATE""", maLK);
+    }
+
+    /** Tính tiền một lượt theo BHYT đang ghi trên lượt; tinhLaiCls: tính lại phần BHYT của CLS thay vì lấy lúc chỉ định. */
+    private TinhTien tinh(Map<String, Object> lk, boolean tinhLaiCls) {
         boolean coThe = "HOP_LE".equals(lk.get("TrangThaiBHYT"));
         int muc = coThe && lk.get("MucHuong") instanceof Number n ? n.intValue() : 0;
         // Lượt cũ trước khi có cột MaMucHuong: suy từ tỷ lệ (100% coi như mức 2, chỉ trả trong phạm vi)
@@ -99,8 +150,11 @@ public class HoaDonService {
         for (Map<String, Object> p : tv.ds("""
                 SELECT p.MaPCD, dv.TenDV, p.GiaDichVu, p.GiaBHYT, p.BHYTChiTra, p.MaBL FROM PhieuChiDinh p
                 JOIN DichVu dv ON dv.MaDV = p.MaDV WHERE p.MaLK = ? AND p.TrangThai = 'CO_KET_QUA'
-                ORDER BY p.MaPCD""", maLK)) {
-            dong.add(new Object[] {"CLS", p.get("TenDV"), 1, p.get("GiaDichVu"), p.get("GiaBHYT"), p.get("BHYTChiTra"),
+                ORDER BY p.MaPCD""", (Integer) lk.get("MaLK"))) {
+            // Phần BHYT của CLS chốt lúc chỉ định; xác minh thẻ sau (BR27) thì tính lại theo mức hưởng vừa xác minh
+            Object bhytCls = tinhLaiCls ? BaoHiemYTe.chiTra(maMuc, muc, (BigDecimal) p.get("GiaBHYT"), 1, (BigDecimal) p.get("GiaDichVu"))
+                    : p.get("BHYTChiTra");
+            dong.add(new Object[] {"CLS", p.get("TenDV"), 1, p.get("GiaDichVu"), p.get("GiaBHYT"), bhytCls,
                     p.get("MaBL") != null, p.get("MaPCD"), null});
         }
         for (Map<String, Object> t : tv.ds("""
@@ -108,7 +162,7 @@ public class HoaDonService {
                        ct.DonGia, ct.GiaBHYT
                 FROM HoSoBenhAn hs JOIN DonThuoc d ON d.MaHSBA = hs.MaHSBA
                 JOIN ChiTietDonThuoc ct ON ct.MaDon = d.MaDon JOIN Thuoc t ON t.MaThuoc = ct.MaThuoc
-                WHERE hs.MaLK = ? ORDER BY t.TenThuoc""", maLK)) {
+                WHERE hs.MaLK = ? ORDER BY t.TenThuoc""", (Integer) lk.get("MaLK"))) {
             int sl = ((Number) t.get("SoLuong")).intValue();
             BigDecimal gia = (BigDecimal) t.get("DonGia");
             dong.add(new Object[] {"THUOC", t.get("Ten"), sl, gia, t.get("GiaBHYT"),
@@ -143,35 +197,7 @@ public class HoaDonService {
         for (Object[] d : dong) {
             bhytTra = bhytTra.add((BigDecimal) d[5]);
         }
-        LocalDateTime bayGio = dongHo.bayGio();
-        tv.capNhat("""
-                INSERT INTO HoaDon (MaSoHoaDon, MaLK, NgayLap, TongTien, BHYTChiTra, DaTamThu, MaHDGoc, GhiChuBHYT)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                "T" + UUID.randomUUID().toString().replace("-", "").substring(0, 19), maLK, bayGio, tong, bhytTra, daTamThu,
-                maHDGoc, ghiChuBhyt);
-        Integer maHD = ((Number) tv.giaTri("SELECT LAST_INSERT_ID()")).intValue();
-        String maSo = "HD" + bayGio.format(DateTimeFormatter.ofPattern("yyMMdd")) + String.format("%04d", maHD % 10000);
-        tv.capNhat("UPDATE HoaDon SET MaSoHoaDon = ? WHERE MaHD = ?", maSo, maHD);
-        for (Object[] d : dong) {
-            tv.capNhat("""
-                    INSERT INTO ChiTietHoaDon (MaHD, LoaiMuc, NoiDung, SoLuong, GiaDichVu, GiaBHYT, BHYTChiTra, DaTamThu,
-                           MaPCD, MaThuoc) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    maHD, d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7], d[8]);
-        }
-        BigDecimal conPhaiThu = tong.subtract(bhytTra).subtract(daTamThu);
-        if (maHDGoc != null) {
-            return maHD;
-        }
-        if (conPhaiThu.signum() < 0) {
-            hoanTamThuThua(maLK, conPhaiThu.negate(), ghiChuBhyt);
-        }
-        thongBao.benhNhan((Integer) lk.get("MaBN"), "HOA_DON", "Hóa đơn lượt khám " + lk.get("MaLichHen"),
-                conPhaiThu.signum() > 0
-                        ? "Hóa đơn " + maSo + ": còn phải thanh toán " + tien(conPhaiThu)
-                                + ". Thanh toán tại quầy thu ngân hoặc qua ví MoMo trong mục Hóa đơn."
-                        : "Hóa đơn " + maSo + " không còn khoản phải thanh toán.",
-                "HOA_DON", maHD, false);
-        return maHD;
+        return new TinhTien(dong, tong, daTamThu, bhytTra, ghiChuBhyt);
     }
 
     /**
@@ -196,6 +222,87 @@ public class HoaDonService {
                     ghiChu == null ? "Hoàn phần đã tạm thu thừa sau khi tính BHYT" : ghiChu, soTien, null);
             con = con.subtract(soTien);
         }
+    }
+
+    // ================= BHYT xác minh sau (BR27) =================
+
+    /** Hóa đơn của lượt có thẻ BHYT chờ xác minh, chưa xác minh xong (mới nhất trước). */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> dsChoXacMinhBhyt() {
+        return tv.ds("""
+                SELECT hd.MaHD, hd.MaSoHoaDon, hd.MaLK, lk.MaLichHen, lk.NgayKham,
+                       COALESCE(lk.SoTheChoXacMinh, lk.MaThe) AS SoTheChoXacMinh, bn.HoTen, bn.SDT,
+                       hd.TongTien, hd.TrangThai, hd.NgayThanhToan
+                FROM HoaDon hd JOIN LuotKham lk ON lk.MaLK = hd.MaLK JOIN BenhNhan bn ON bn.MaBN = lk.MaBN
+                WHERE hd.ChoHoanBHYT AND hd.NgayHoanBHYT IS NULL AND hd.TrangThai <> 'DA_HUY'
+                ORDER BY hd.NgayLap DESC""");
+    }
+
+    /**
+     * BR27: tra lại thẻ BHYT của lượt đã thanh toán theo giá dịch vụ. Thẻ hợp lệ: ghi BHYT cho lượt, tính phần quỹ lẽ ra
+     * trả (cả CLS, miễn cùng chi trả dưới 15% lương cơ sở) và lập đề nghị hoàn tiền BHYT_XAC_MINH trên hóa đơn, phần vượt
+     * số thu cuối lượt hoàn trên biên lai tạm thu; thu ngân chi như phiếu hoàn thường (BR31). Thẻ không hợp lệ: kết thúc,
+     * không hoàn. Cổng vẫn chưa có thẻ: giữ nguyên trạng thái chờ.
+     */
+    @Transactional
+    public Map<String, Object> xacMinhBhyt(Integer maHD, Integer maTK) {
+        Map<String, Object> hd = tv.mot("""
+                SELECT MaHD, MaSoHoaDon, MaLK, TrangThai, TongTien, ConPhaiThu, ChoHoanBHYT, NgayHoanBHYT FROM HoaDon
+                WHERE MaHD = ? FOR UPDATE""", maHD);
+        if (hd == null) {
+            throw new KhongTimThay("Không tìm thấy hóa đơn");
+        }
+        if (!Boolean.TRUE.equals(hd.get("ChoHoanBHYT")) || hd.get("NgayHoanBHYT") != null || "DA_HUY".equals(hd.get("TrangThai"))) {
+            throw new LoiNghiepVu("Hóa đơn không có thẻ BHYT đang chờ xác minh");
+        }
+        if (!"DA_THANH_TOAN".equals(hd.get("TrangThai"))) {
+            throw new LoiNghiepVu("Thu hóa đơn theo giá dịch vụ trước, sau đó xác minh thẻ để hoàn phần BHYT (BR27)");
+        }
+        Integer maLK = (Integer) hd.get("MaLK");
+        Map<String, Object> lk = docLuot(maLK);
+        Integer maBN = (Integer) lk.get("MaBN");
+        TiepDonService.KetQuaBhyt kq = tiepDon.kiemTraBhyt((String) lk.get("SoTheChoXacMinh"), maBN, (LocalDate) lk.get("NgayKham"));
+        Map<String, Object> ra = new LinkedHashMap<>();
+        ra.put("TrangThaiBHYT", kq.trangThai());
+        ra.put("ly_do", kq.lyDo());
+        ra.put("so_tien_hoan", BigDecimal.ZERO);
+        if ("CHO_XAC_MINH".equals(kq.trangThai())) {
+            return ra;
+        }
+        LocalDateTime bayGio = dongHo.bayGio();
+        String maSo = (String) hd.get("MaSoHoaDon");
+        if (!"HOP_LE".equals(kq.trangThai())) {
+            tv.capNhat("UPDATE LuotKham SET TrangThaiBHYT = 'KHONG_HOP_LE' WHERE MaLK = ?", maLK);
+            tv.capNhat("UPDATE HoaDon SET SoTienHoanBHYT = 0, NgayHoanBHYT = ?, GhiChuBHYT = ? WHERE MaHD = ?", bayGio,
+                    "Thẻ BHYT xác minh không hợp lệ: " + kq.lyDo(), maHD);
+            nhatKy.ghi(maTK, "XAC_MINH_BHYT", "HoaDon", maHD, maSo + ": thẻ không hợp lệ (" + kq.lyDo() + ")");
+            thongBao.benhNhan(maBN, "HOA_DON", "Kết quả xác minh thẻ BHYT", "Thẻ BHYT của lượt khám " + lk.get("MaLichHen")
+                    + " không hợp lệ (" + kq.lyDo() + "), hóa đơn " + maSo + " giữ theo giá dịch vụ.", "HOA_DON", maHD, false);
+            return ra;
+        }
+        tv.capNhat("""
+                UPDATE LuotKham SET TrangThaiBHYT = 'HOP_LE', MaThe = ?, SoTheChoXacMinh = NULL, MucHuong = ?, MaMucHuong = ?,
+                       MienCungChiTra = ? WHERE MaLK = ?""", kq.maThe(), kq.mucHuong(), kq.maMuc(), kq.mien(), maLK);
+        BigDecimal hoan = tinh(docLuot(maLK), true).bhytTra().min((BigDecimal) hd.get("TongTien"));
+        String ghiChu = "Thẻ BHYT xác minh sau (BR27), mức hưởng " + kq.mucHuong() + "%: hoàn phần quỹ BHYT trả";
+        if (hoan.signum() > 0) {
+            BigDecimal trenHoaDon = hoan.min(((BigDecimal) hd.get("ConPhaiThu")).max(BigDecimal.ZERO));
+            if (trenHoaDon.signum() > 0) {
+                hoanTien.taoDeNghi(null, maHD, null, "BHYT_XAC_MINH", ghiChu, trenHoaDon, maTK);
+            }
+            if (hoan.compareTo(trenHoaDon) > 0) {
+                hoanTamThuThua(maLK, hoan.subtract(trenHoaDon), ghiChu);
+            }
+        }
+        tv.capNhat("UPDATE HoaDon SET SoTienHoanBHYT = ?, NgayHoanBHYT = ?, GhiChuBHYT = ? WHERE MaHD = ?", hoan, bayGio,
+                "Thẻ BHYT xác minh ngày " + bayGio.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ", mức hưởng "
+                        + kq.mucHuong() + "%: hoàn " + tien(hoan), maHD);
+        nhatKy.ghi(maTK, "XAC_MINH_BHYT", "HoaDon", maHD, maSo + ": thẻ hợp lệ, hoàn " + tien(hoan));
+        thongBao.benhNhan(maBN, "HOA_DON", "Hoàn tiền BHYT", "Thẻ BHYT của lượt khám " + lk.get("MaLichHen")
+                + " đã được xác minh. Phòng khám hoàn " + tien(hoan) + " phần BHYT chi trả, vui lòng nhận tại quầy thu ngân.",
+                "HOA_DON", maHD, false);
+        ra.put("so_tien_hoan", hoan);
+        return ra;
     }
 
     /** Lượt hoàn tất gần đây chưa có hóa đơn (VD hoàn tất trước khi có chức năng này) thì lập bù. */
@@ -252,6 +359,7 @@ public class HoaDonService {
                 SELECT hd.MaHD, hd.MaSoHoaDon, hd.MaLK, lk.MaLichHen, lk.NgayKham, lk.MaBN, lk.TrangThaiBHYT, lk.MucHuong, lk.MaMucHuong,
                        bn.HoTen, bn.NgaySinh, bn.GioiTinh, bn.SDT, bs.HoTen AS BacSi, ck.TenCK, hd.NgayLap, hd.TongTien,
                        hd.BHYTChiTra, hd.GhiChuBHYT, hd.DaTamThu, hd.ConPhaiThu, hd.TrangThai, hd.HinhThuc, hd.TienKhachDua,
+                       hd.ChoHoanBHYT, hd.SoTienHoanBHYT, hd.NgayHoanBHYT, COALESCE(lk.SoTheChoXacMinh, lk.MaThe) AS SoTheChoXacMinh,
                        hd.NgayThanhToan, tn.HoTen AS ThuNgan, hd.LyDoHuy, nh.HoTen AS NguoiHuy, goc.MaSoHoaDon AS MaSoHoaDonGoc,
                        (SELECT t.MaSoHoaDon FROM HoaDon t WHERE t.MaHDGoc = hd.MaHD ORDER BY t.MaHD DESC LIMIT 1) AS HoaDonThayThe
                 FROM HoaDon hd JOIN LuotKham lk ON lk.MaLK = hd.MaLK JOIN BenhNhan bn ON bn.MaBN = lk.MaBN
@@ -380,119 +488,7 @@ public class HoaDonService {
         return chiTiet(maHD, null);
     }
 
-    // ================= Thanh toán MoMo =================
-
-    /**
-     * UC10.2: tạo lệnh thanh toán MoMo cho phần còn phải thu, trả về đường dẫn trang thanh toán của MoMo.
-     * maBN khác null: bệnh nhân tự thanh toán hóa đơn của mình. Lệnh đang chờ cùng số tiền trong 10 phút thì dùng lại.
-     */
-    @Transactional
-    public Map<String, Object> taoThanhToanMoMo(Integer maHD, Integer maBN, Integer maTK) {
-        Map<String, Object> hd = khoaHoaDonChuaThu(maHD);
-        if (maBN != null && !maBN.equals(hd.get("MaBN"))) {
-            throw new LoiQuyen("Không phải hóa đơn của bạn");
-        }
-        BigDecimal phaiThu = (BigDecimal) hd.get("ConPhaiThu");
-        if (phaiThu.signum() <= 0) {
-            throw new LoiNghiepVu("Hóa đơn không còn khoản phải thanh toán, vui lòng xác nhận tại quầy");
-        }
-        if (phaiThu.longValue() < MOMO_TOI_THIEU) {
-            throw new LoiNghiepVu("MoMo chỉ nhận thanh toán từ " + tien(BigDecimal.valueOf(MOMO_TOI_THIEU)));
-        }
-        Map<String, Object> cu = tv.mot("""
-                SELECT MaDonMoMo, DuongDanThanhToan FROM GiaoDichMoMo
-                WHERE MaHD = ? AND TrangThai = 'CHO_THANH_TOAN' AND SoTien = ? AND ThoiDiemTao > ?
-                ORDER BY MaGD DESC LIMIT 1""", maHD, phaiThu, dongHo.bayGio().minusMinutes(10));
-        if (cu != null && cu.get("DuongDanThanhToan") != null) {
-            return Map.of("ma_don", cu.get("MaDonMoMo"), "pay_url", cu.get("DuongDanThanhToan"), "so_tien", phaiThu);
-        }
-        String maDon = "PKVB" + maHD + "-" + System.currentTimeMillis();
-        Map<String, Object> kq = moMo.taoThanhToan(maDon, phaiThu.longValue(), "Thanh toán hóa đơn " + hd.get("MaSoHoaDon"),
-                diaChiWeb + "/thanh-toan/momo", diaChiWeb + "/api/thanh-toan/momo/ipn");
-        if (!"0".equals(String.valueOf(kq.get("resultCode"))) || kq.get("payUrl") == null) {
-            log.warn("MoMo từ chối tạo lệnh {}: {}", maDon, kq);
-            throw new LoiNghiepVu("MoMo từ chối tạo lệnh thanh toán: " + kq.get("message"));
-        }
-        tv.capNhat("""
-                INSERT INTO GiaoDichMoMo (MaDonMoMo, MaHD, SoTien, DuongDanThanhToan, MaNguoiTao, ThoiDiemTao)
-                VALUES (?, ?, ?, ?, ?, ?)""", maDon, maHD, phaiThu, kq.get("payUrl"), maTK, dongHo.bayGio());
-        nhatKy.ghi(maTK, "TAO_THANH_TOAN_MOMO", "HoaDon", maHD, hd.get("MaSoHoaDon") + ": " + maDon + ", " + tien(phaiThu));
-        return Map.of("ma_don", maDon, "pay_url", kq.get("payUrl"), "so_tien", phaiThu);
-    }
-
-    /**
-     * Cập nhật trạng thái một giao dịch: hỏi thẳng MoMo (không tin kết quả từ trình duyệt), thành công thì
-     * hóa đơn chuyển Đã thanh toán. maBN khác null thì giao dịch phải thuộc hóa đơn của bệnh nhân đó.
-     */
-    @Transactional
-    public Map<String, Object> capNhatMoMo(String maDon, Integer maBN) {
-        Map<String, Object> gd = tv.mot("""
-                SELECT gd.MaGD, gd.MaDonMoMo, gd.MaHD, gd.SoTien, gd.TrangThai, lk.MaBN FROM GiaoDichMoMo gd
-                JOIN HoaDon hd ON hd.MaHD = gd.MaHD JOIN LuotKham lk ON lk.MaLK = hd.MaLK
-                WHERE gd.MaDonMoMo = ? FOR UPDATE""", maDon);
-        if (gd == null || (maBN != null && !maBN.equals(gd.get("MaBN")))) {
-            throw new KhongTimThay("Không tìm thấy giao dịch MoMo");
-        }
-        if ("CHO_THANH_TOAN".equals(gd.get("TrangThai"))) {
-            Map<String, Object> kq = moMo.traCuu(maDon);
-            int ma = Integer.parseInt(String.valueOf(kq.getOrDefault("resultCode", "-1")));
-            String thongDiep = String.valueOf(kq.getOrDefault("message", ""));
-            if (ma == 0) {
-                long soTien = Long.parseLong(String.valueOf(kq.get("amount")));
-                if (soTien != ((BigDecimal) gd.get("SoTien")).longValue()) {
-                    throw new LoiNghiepVu("Số tiền MoMo xác nhận không khớp giao dịch, vui lòng liên hệ quầy thu ngân");
-                }
-                thanhCong(gd, kq.get("transId"), thongDiep);
-            } else if (!List.of(1000, 7000, 7002, 9000).contains(ma)) {     // các mã còn đang xử lý
-                tv.capNhat("""
-                        UPDATE GiaoDichMoMo SET TrangThai = 'THAT_BAI', MaKetQua = ?, ThongDiep = ?, ThoiDiemCapNhat = ?
-                        WHERE MaGD = ?""", ma, thongDiep, dongHo.bayGio(), gd.get("MaGD"));
-            }
-        }
-        Map<String, Object> kq = tv.mot("""
-                SELECT gd.MaDonMoMo, gd.MaHD, gd.SoTien, gd.TrangThai, gd.MaGiaoDichMoMo, gd.ThongDiep, hd.MaSoHoaDon,
-                       hd.TrangThai AS TrangThaiHoaDon
-                FROM GiaoDichMoMo gd JOIN HoaDon hd ON hd.MaHD = gd.MaHD WHERE gd.MaDonMoMo = ?""", maDon);
-        return kq;
-    }
-
-    /**
-     * Kết quả MoMo gửi về (trình duyệt quay lại trang phòng khám, hoặc IPN server-server): kiểm tra chữ ký rồi
-     * tra cứu lại MoMo để chốt. Chữ ký sai thì bỏ qua.
-     */
-    @Transactional
-    public Map<String, Object> xuLyKetQuaMoMo(Map<String, String> thamSo, Integer maBN) {
-        if (!moMo.dungChuKy(thamSo)) {
-            throw new LoiNghiepVu("Kết quả thanh toán không hợp lệ (sai chữ ký MoMo)");
-        }
-        return capNhatMoMo(thamSo.get("orderId"), maBN);
-    }
-
-    private void thanhCong(Map<String, Object> gd, Object transId, String thongDiep) {
-        LocalDateTime bayGio = dongHo.bayGio();
-        tv.capNhat("""
-                UPDATE GiaoDichMoMo SET TrangThai = 'THANH_CONG', MaGiaoDichMoMo = ?, MaKetQua = 0, ThongDiep = ?,
-                       ThoiDiemCapNhat = ? WHERE MaGD = ?""",
-                transId == null ? null : Long.parseLong(String.valueOf(transId)), thongDiep, bayGio, gd.get("MaGD"));
-        Map<String, Object> hd = tv.mot("""
-                SELECT hd.MaHD, hd.MaSoHoaDon, hd.TrangThai, hd.ConPhaiThu, lk.MaBN, lk.MaLichHen FROM HoaDon hd
-                JOIN LuotKham lk ON lk.MaLK = hd.MaLK WHERE hd.MaHD = ? FOR UPDATE""", gd.get("MaHD"));
-        if (!"CHUA_THANH_TOAN".equals(hd.get("TrangThai"))) {
-            // Đã thu bằng cách khác trong lúc chờ MoMo: ghi lại để hoàn tiền
-            tv.capNhat("UPDATE GiaoDichMoMo SET ThongDiep = ? WHERE MaGD = ?",
-                    "Hóa đơn đã thanh toán trước đó, cần hoàn tiền MoMo", gd.get("MaGD"));
-            nhatKy.ghi(null, "MOMO_CAN_HOAN_TIEN", "HoaDon", hd.get("MaHD"), hd.get("MaSoHoaDon") + ": " + gd.get("MaDonMoMo"));
-            return;
-        }
-        tv.capNhat("""
-                UPDATE HoaDon SET TrangThai = 'DA_THANH_TOAN', HinhThuc = 'MOMO', NgayThanhToan = ?, MaThuNgan = NULL,
-                       TienKhachDua = NULL WHERE MaHD = ?""", bayGio, hd.get("MaHD"));
-        nhatKy.ghi(null, "THANH_TOAN_MOMO", "HoaDon", hd.get("MaHD"), hd.get("MaSoHoaDon") + ": " + gd.get("MaDonMoMo")
-                + ", mã MoMo " + transId + ", " + tien((BigDecimal) gd.get("SoTien")));
-        baoDaThanhToan(hd, (BigDecimal) gd.get("SoTien"), "qua MoMo");
-    }
-
-    private Map<String, Object> khoaHoaDonChuaThu(Integer maHD) {
+    Map<String, Object> khoaHoaDonChuaThu(Integer maHD) {
         Map<String, Object> hd = tv.mot("""
                 SELECT hd.MaHD, hd.MaSoHoaDon, hd.TrangThai, hd.ConPhaiThu, lk.MaBN, lk.MaLichHen FROM HoaDon hd
                 JOIN LuotKham lk ON lk.MaLK = hd.MaLK WHERE hd.MaHD = ? FOR UPDATE""", maHD);
@@ -505,13 +501,13 @@ public class HoaDonService {
         return hd;
     }
 
-    private void baoDaThanhToan(Map<String, Object> hd, BigDecimal soTien, String cach) {
+    void baoDaThanhToan(Map<String, Object> hd, BigDecimal soTien, String cach) {
         thongBao.benhNhan((Integer) hd.get("MaBN"), "HOA_DON", "Đã thanh toán hóa đơn " + hd.get("MaSoHoaDon"),
                 "Phòng khám đã nhận " + tien(soTien) + " " + cach + " cho lượt khám " + hd.get("MaLichHen")
                         + ". Cảm ơn bạn!", "HOA_DON", (Integer) hd.get("MaHD"), false);
     }
 
-    private static String tien(BigDecimal so) {
+    static String tien(BigDecimal so) {
         return String.format("%,d", so.longValue()).replace(',', '.') + " đ";
     }
 }

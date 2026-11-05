@@ -13,7 +13,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import vn.vietbac.phongkham.chung.ChuanHoa;
 import vn.vietbac.phongkham.chung.DongHo;
+import vn.vietbac.phongkham.chung.Google;
+import vn.vietbac.phongkham.chung.Google.NguoiDungGoogle;
 import vn.vietbac.phongkham.chung.LoiNghiepVu;
+import vn.vietbac.phongkham.chung.KhoaBacSi;
+import vn.vietbac.phongkham.chung.LoiQuyen;
 import vn.vietbac.phongkham.chung.LoiXacThuc;
 import vn.vietbac.phongkham.chung.MatKhau;
 import vn.vietbac.phongkham.chung.TruyVan;
@@ -41,8 +45,7 @@ public class XacThucService {
     static final Duration HAN_OTP = Duration.ofMinutes(5);
     static final Duration GIAN_CACH_GUI_OTP = Duration.ofSeconds(60);
     static final Duration HAN_PHIEN = Duration.ofDays(30);
-    public static final Set<String> VAI_TRO_NHAN_VIEN = Set.of("LE_TAN", "BAC_SI", "BS_XET_NGHIEM", "BS_CDHA",
-            "BS_NOI_SOI", "QUAN_TRI");
+    public static final Set<String> VAI_TRO_NHAN_VIEN = Set.of("LE_TAN", "BAC_SI", "QUAN_TRI");
     static final String LOI_DANG_NHAP = "Email/số điện thoại hoặc mật khẩu không đúng";
     private static final String LOI_OTP_HET_HAN = "Mã OTP đã hết hạn hoặc không tồn tại, vui lòng yêu cầu mã mới";
     private static final DateTimeFormatter GIO_NGAY = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
@@ -59,8 +62,9 @@ public class XacThucService {
     private final NhatKyService nhatKy;
     private final TruyVan tv;
     private final DongHo dongHo;
+    private final Google google;
 
-    public XacThucService(TaiKhoanRepository taiKhoanRepo, VaiTroRepository vaiTroRepo, MaOtpRepository otpRepo, PhienDangNhapRepository phienRepo, BenhNhanRepository benhNhanRepo, ThongBaoService thongBao, NhatKyService nhatKy, TruyVan tv, DongHo dongHo) {
+    public XacThucService(TaiKhoanRepository taiKhoanRepo, VaiTroRepository vaiTroRepo, MaOtpRepository otpRepo, PhienDangNhapRepository phienRepo, BenhNhanRepository benhNhanRepo, ThongBaoService thongBao, NhatKyService nhatKy, TruyVan tv, DongHo dongHo, Google google) {
         this.taiKhoanRepo = taiKhoanRepo;
         this.vaiTroRepo = vaiTroRepo;
         this.otpRepo = otpRepo;
@@ -70,6 +74,7 @@ public class XacThucService {
         this.nhatKy = nhatKy;
         this.tv = tv;
         this.dongHo = dongHo;
+        this.google = google;
     }
 
     // ================= Hàm dùng chung =================
@@ -87,22 +92,22 @@ public class XacThucService {
     public void kiemTraTrungTaiKhoan(String email, String sdt, Integer truMaTK) {
         int tru = truMaTK == null ? 0 : truMaTK;
         if (email != null) {
-            kiemTraTrung(taiKhoanRepo.findByEmailAndMaTKNot(email, tru).orElse(null), "Email");
+            kiemTraTrung(taiKhoanRepo.findByEmailAndMaTKNot(email, tru).orElse(null), "email", "Email");
         }
         if (sdt != null) {
-            kiemTraTrung(taiKhoanRepo.findBySdtAndMaTKNot(sdt, tru).orElse(null), "Số điện thoại");
+            kiemTraTrung(taiKhoanRepo.findBySdtAndMaTKNot(sdt, tru).orElse(null), "sdt", "Số điện thoại");
         }
     }
 
-    private static void kiemTraTrung(TaiKhoan tk, String ten) {
+    private static void kiemTraTrung(TaiKhoan tk, String truong, String ten) {
         if (tk == null) {
             return;
         }
         if ("CHUA_KICH_HOAT".equals(tk.getTrangThai())) {
-            throw new LoiNghiepVu(ten + " đã được đăng ký nhưng chưa xác thực. "
+            throw new LoiNghiepVu(truong, ten + " đã được đăng ký nhưng chưa xác thực. "
                     + "Vui lòng nhập mã OTP hoặc yêu cầu gửi lại mã");
         }
-        throw new LoiNghiepVu(ten + " đã được dùng cho tài khoản khác");
+        throw new LoiNghiepVu(truong, ten + " đã được dùng cho tài khoản khác");
     }
 
     // ================= Mã OTP (UC1.2, UC1.4) =================
@@ -164,12 +169,38 @@ public class XacThucService {
     @Transactional
     public Integer dangKyBenhNhan(String hoTenNhap, LocalDate ngaySinh, String gioiTinh, String sdtNhap,
                                   String emailNhap, String matKhau, String cccdNhap, String diaChiNhap) {
+        ChuanHoa.doManhMatKhau(matKhau);
+        return taoTaiKhoanBenhNhan(hoTenNhap, ngaySinh, gioiTinh, sdtNhap, ChuanHoa.email(emailNhap),
+                MatKhau.bam(matKhau), null, cccdNhap, diaChiNhap);
+    }
+
+    /**
+     * Đăng ký bằng Google: email lấy từ tài khoản Google (không cho sửa), không cần đặt mật khẩu (tài khoản nhận
+     * mật khẩu ngẫu nhiên, muốn đăng nhập bằng mật khẩu thì dùng "Quên mật khẩu"). Vẫn phải nhập OTP gửi tới email
+     * như đăng ký thường; sau đó bấm nút Google là đăng nhập luôn.
+     */
+    @Transactional
+    public Map<String, Object> dangKyGoogle(String idToken, String hoTenNhap, LocalDate ngaySinh, String gioiTinh,
+                                            String sdtNhap, String cccdNhap, String diaChiNhap) {
+        NguoiDungGoogle g = google.xacMinh(idToken);
+        if (taiKhoanRepo.khoaTheoGoogleId(g.googleId()).isPresent()) {
+            throw new LoiNghiepVu("Tài khoản Google này đã được đăng ký, vui lòng đăng nhập bằng Google");
+        }
+        String hoTen = ChuanHoa.rongLaNull(hoTenNhap) == null ? g.hoTen() : hoTenNhap;
+        Integer maTK = taoTaiKhoanBenhNhan(hoTen, ngaySinh, gioiTinh, sdtNhap, g.email(),
+                MatKhau.bam(MatKhau.token()), g.googleId(), cccdNhap, diaChiNhap);
+        return Map.of("ma_tk", maTK, "email", g.email());
+    }
+
+    private Integer taoTaiKhoanBenhNhan(String hoTenNhap, LocalDate ngaySinh, String gioiTinh, String sdtNhap,
+                                        String email, String matKhauHash, String googleId,
+                                        String cccdNhap, String diaChiNhap) {
         String hoTen = ChuanHoa.hoTen(hoTenNhap);
         if (hoTen.isEmpty()) {
-            throw new LoiNghiepVu("Vui lòng nhập họ tên");
+            throw new LoiNghiepVu("ho_ten", "Vui lòng nhập họ tên");
         }
         if (ngaySinh == null || ngaySinh.isAfter(dongHo.homNay())) {
-            throw new LoiNghiepVu("Ngày sinh không hợp lệ");
+            throw new LoiNghiepVu("ngay_sinh", "Ngày sinh không hợp lệ");
         }
         if (!"NAM".equals(gioiTinh) && !"NU".equals(gioiTinh)) {
             throw new LoiNghiepVu("Giới tính không hợp lệ");
@@ -178,14 +209,13 @@ public class XacThucService {
         String diaChi = ChuanHoa.rongLaNull(diaChiNhap);
         ChuanHoa.cccd(cccd);
         String sdt = ChuanHoa.sdt(sdtNhap);
-        String email = ChuanHoa.email(emailNhap);
-        ChuanHoa.doManhMatKhau(matKhau);
 
         kiemTraTrungTaiKhoan(email, sdt, null);
         TaiKhoan tk = new TaiKhoan();
         tk.setEmail(email);
         tk.setSdt(sdt);
-        tk.setMatKhauHash(MatKhau.bam(matKhau));
+        tk.setMatKhauHash(matKhauHash);
+        tk.setGoogleId(googleId);
         tk.setVaiTro(vaiTro("BENH_NHAN"));
         tk.setTrangThai("CHUA_KICH_HOAT");
         tk.setNgayTao(dongHo.bayGio());
@@ -195,7 +225,7 @@ public class XacThucService {
         if (cccd != null) {
             hoSo = benhNhanRepo.findFirstByCccd(cccd).orElse(null);
             if (hoSo != null && (hoSo.getMaTK() != null || !trungTen(hoSo, hoTen, ngaySinh))) {
-                throw new LoiNghiepVu("Số CCCD đã thuộc hồ sơ khác, vui lòng liên hệ lễ tân");
+                throw new LoiNghiepVu("cccd", "Số CCCD đã thuộc hồ sơ khác, vui lòng liên hệ lễ tân");
             }
         }
         if (hoSo == null) {
@@ -280,7 +310,7 @@ public class XacThucService {
     public NguoiDung thongTinTaiKhoan(Integer maTK) {
         Map<String, Object> r = tv.mot("""
                 SELECT tk.MaTK, tk.Email, tk.SDT, tk.PhaiDoiMatKhau, tk.MaVaiTro, vt.MaCode AS VaiTro, vt.TenVaiTro,
-                       nv.MaNV, bn.MaBN, COALESCE(nv.HoTen, bn.HoTen) AS HoTen,
+                       nv.MaNV, nv.Khoa, bn.MaBN, COALESCE(nv.HoTen, bn.HoTen) AS HoTen,
                        COALESCE(nv.AnhDaiDien, bn.AnhDaiDien) AS AnhDaiDien
                 FROM TaiKhoan tk JOIN VaiTro vt ON vt.MaVaiTro = tk.MaVaiTro
                 LEFT JOIN NhanVien nv ON nv.MaTK = tk.MaTK LEFT JOIN BenhNhan bn ON bn.MaTK = tk.MaTK
@@ -291,32 +321,34 @@ public class XacThucService {
                   SELECT 1 FROM TaiKhoanBoQuyen b WHERE b.MaTK = ? AND b.MaQuyen = vq.MaQuyen)
                 ORDER BY q.MaQuyen""", r.get("MaVaiTro"), maTK)
                 .stream().map(q -> (String) q.get("MaCode")).toList();
+        // Bác sĩ: bỏ quyền dành riêng cho khoa khác (bác sĩ cận lâm sàng không khám, bác sĩ khám không trả kết quả CLS)
+        String khoa = (String) r.get("Khoa");
         return new NguoiDung((Integer) r.get("MaTK"), (String) r.get("Email"), (String) r.get("SDT"),
                 Boolean.TRUE.equals(r.get("PhaiDoiMatKhau")), (String) r.get("VaiTro"), (String) r.get("TenVaiTro"),
-                (Integer) r.get("MaNV"), (Integer) r.get("MaBN"), (String) r.get("HoTen"), (String) r.get("AnhDaiDien"), quyen,
-                null);
+                (Integer) r.get("MaNV"), (Integer) r.get("MaBN"), (String) r.get("HoTen"), (String) r.get("AnhDaiDien"),
+                KhoaBacSi.locQuyen(quyen, khoa, r.get("MaBN") != null), khoa, null);
     }
 
     /**
      * UC1.3: đăng nhập bằng email hoặc SĐT cho mọi vai trò. BR15: sai mật khẩu 5 lần liên tiếp -> khóa 15 phút.
      * Trả về thông tin tài khoản kèm "Token"; PhaiDoiMatKhau=true thì giao diện chuyển sang đổi mật khẩu.
      */
-    @Transactional(noRollbackFor = LoiNghiepVu.class)
+    @Transactional(noRollbackFor = {LoiXacThuc.class, LoiQuyen.class})
     public Map<String, Object> dangNhap(String dinhDanh, String matKhau, String thietBi) {
         LocalDateTime bayGio = dongHo.bayGio();
         TaiKhoan tk = timTaiKhoan(dinhDanh);
         if (tk == null) {
             MatKhau.kiemTra(matKhau, HASH_GIA);
-            throw new LoiNghiepVu(LOI_DANG_NHAP);
+            throw new LoiXacThuc(LOI_DANG_NHAP);
         }
         // Sai mật khẩu luôn trả cùng một thông báo như tài khoản không tồn tại, để không dò được tài khoản nào có thật.
         // Thông báo tạm khóa chỉ hiện cho người nhập đúng mật khẩu.
         boolean dungMatKhau = MatKhau.kiemTra(matKhau, tk.getMatKhauHash());
         if (tk.getKhoaDen() != null && tk.getKhoaDen().isAfter(bayGio)) {
             if (!dungMatKhau) {
-                throw new LoiNghiepVu(LOI_DANG_NHAP);
+                throw new LoiXacThuc(LOI_DANG_NHAP);
             }
-            throw new LoiNghiepVu("Tài khoản tạm khóa đến " + tk.getKhoaDen().format(GIO_NGAY)
+            throw new LoiQuyen("Tài khoản tạm khóa đến " + tk.getKhoaDen().format(GIO_NGAY)
                     + " do nhập sai mật khẩu " + SO_LAN_SAI_TOI_DA + " lần");
         }
         if (!dungMatKhau) {
@@ -328,19 +360,47 @@ public class XacThucService {
             } else {
                 tk.setSoLanSai(soLan);
             }
-            throw new LoiNghiepVu(LOI_DANG_NHAP);
+            throw new LoiXacThuc(LOI_DANG_NHAP);
         }
+        return hoanTatDangNhap(tk, thietBi);
+    }
+
+    /**
+     * Đăng nhập bằng Google. Tài khoản đã gắn Google (hoặc chưa gắn nhưng trùng email đã được Google xác minh,
+     * khi đó gắn luôn) thì đăng nhập ngay. Chưa có tài khoản thì trả "can_dang_ky" để giao diện chuyển sang đăng ký.
+     */
+    @Transactional(noRollbackFor = LoiQuyen.class)
+    public Map<String, Object> dangNhapGoogle(String idToken, String thietBi) {
+        NguoiDungGoogle g = google.xacMinh(idToken);
+        TaiKhoan tk = taiKhoanRepo.khoaTheoGoogleId(g.googleId())
+                .or(() -> taiKhoanRepo.khoaTheoEmail(g.email()))
+                .orElse(null);
+        if (tk == null) {
+            return Map.of("can_dang_ky", true, "email", g.email(), "ho_ten", g.hoTen());
+        }
+        if (tk.getGoogleId() == null) {
+            tk.setGoogleId(g.googleId());
+            nhatKy.taiKhoan(null, "LIEN_KET_GOOGLE", tk.getMaTK(), "Liên kết tài khoản Google " + g.email());
+        } else if (!tk.getGoogleId().equals(g.googleId())) {
+            throw new LoiQuyen("Email này đã liên kết với một tài khoản Google khác");
+        }
+        return hoanTatDangNhap(tk, thietBi);
+    }
+
+    /** Kiểm tra trạng thái tài khoản rồi tạo phiên (dùng chung cho đăng nhập mật khẩu và Google). */
+    private Map<String, Object> hoanTatDangNhap(TaiKhoan tk, String thietBi) {
+        LocalDateTime bayGio = dongHo.bayGio();
         if ("BI_KHOA".equals(tk.getTrangThai())) {
-            throw new LoiNghiepVu("Tài khoản đã bị khóa" + (tk.getLyDoKhoa() != null ? ": " + tk.getLyDoKhoa() : "")
+            throw new LoiQuyen("Tài khoản đã bị khóa" + (tk.getLyDoKhoa() != null ? ": " + tk.getLyDoKhoa() : "")
                     + ". Vui lòng liên hệ quản trị viên");
         }
         if ("CHUA_KICH_HOAT".equals(tk.getTrangThai())) {
-            throw new LoiNghiepVu("Tài khoản chưa xác thực email. Vui lòng nhập mã OTP đã gửi tới email");
+            throw new LoiQuyen("Tài khoản chưa xác thực email. Vui lòng nhập mã OTP đã gửi tới email");
         }
         if (VAI_TRO_NHAN_VIEN.contains(tk.getVaiTro().getMaCode())) {
             String tt = tv.giaTri("SELECT TrangThai FROM NhanVien WHERE MaTK = ?", tk.getMaTK());
             if (!"HOAT_DONG".equals(tt)) {
-                throw new LoiNghiepVu("Nhân viên đã ngừng hoạt động, không thể đăng nhập");
+                throw new LoiQuyen("Nhân viên đã ngừng hoạt động, không thể đăng nhập");
             }
         }
         tk.setSoLanSai(0);
@@ -371,6 +431,17 @@ public class XacThucService {
         phienRepo.thuHoiMot(MatKhau.sha256(token));
     }
 
+    /**
+     * Xóa phiên và mã OTP không còn dùng được (hết hạn, đã thu hồi, đã dùng) để hai bảng không phình mãi.
+     * Giữ thêm 1 ngày sau khi hết hạn cho dễ tra cứu khi người dùng báo lỗi đăng nhập.
+     */
+    @Transactional
+    public int donPhienVaOtpHetHan() {
+        LocalDateTime moc = dongHo.bayGio().minusDays(1);
+        return tv.capNhat("DELETE FROM PhienDangNhap WHERE HetHan < ? OR (DaThuHoi = TRUE AND NgayTao < ?)", moc, moc)
+                + tv.capNhat("DELETE FROM MaOTP WHERE HetHan < ?", moc);
+    }
+
     // ================= Mật khẩu (UC1.4) =================
 
     /** Đổi mật khẩu (cả lần đăng nhập đầu với mật khẩu tạm): các thiết bị khác bị đăng xuất. */
@@ -378,11 +449,11 @@ public class XacThucService {
     public void doiMatKhau(NguoiDung nd, String matKhauCu, String matKhauMoi) {
         ChuanHoa.doManhMatKhau(matKhauMoi);
         if (matKhauMoi.equals(matKhauCu)) {
-            throw new LoiNghiepVu("Mật khẩu mới phải khác mật khẩu hiện tại");
+            throw new LoiNghiepVu("mat_khau_moi", "Mật khẩu mới phải khác mật khẩu hiện tại");
         }
         TaiKhoan tk = taiKhoanRepo.khoa(nd.maTK()).orElseThrow();
         if (!MatKhau.kiemTra(matKhauCu, tk.getMatKhauHash())) {
-            throw new LoiNghiepVu("Mật khẩu hiện tại không đúng");
+            throw new LoiNghiepVu("mat_khau_cu", "Mật khẩu hiện tại không đúng");
         }
         tk.setMatKhauHash(MatKhau.bam(matKhauMoi));
         tk.setPhaiDoiMatKhau(false);

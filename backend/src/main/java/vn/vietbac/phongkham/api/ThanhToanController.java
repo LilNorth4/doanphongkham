@@ -22,6 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 import vn.vietbac.phongkham.chung.LoiQuyen;
 import vn.vietbac.phongkham.dichvu.HoaDonService;
 import vn.vietbac.phongkham.dichvu.NguoiThanService;
+import vn.vietbac.phongkham.dichvu.ThanhToanMoMoService;
 import vn.vietbac.phongkham.xacthuc.CanQuyen;
 import vn.vietbac.phongkham.xacthuc.NguoiDung;
 
@@ -33,10 +34,12 @@ public class ThanhToanController {
 
     private final HoaDonService hoaDon;
     private final NguoiThanService nguoiThan;
+    private final ThanhToanMoMoService moMo;
 
-    public ThanhToanController(HoaDonService hoaDon, NguoiThanService nguoiThan) {
+    public ThanhToanController(HoaDonService hoaDon, NguoiThanService nguoiThan, ThanhToanMoMoService moMo) {
         this.hoaDon = hoaDon;
         this.nguoiThan = nguoiThan;
+        this.moMo = moMo;
     }
 
     public record ThuTien(@JsonProperty("hinh_thuc") String hinhThuc,
@@ -85,10 +88,24 @@ public class ThanhToanController {
         return hoaDon.huyHoaDon(maHD, b.lyDo(), nd.maNV(), nd.maTK());
     }
 
+    /** BR27: hóa đơn có thẻ BHYT chờ xác minh. */
+    @GetMapping("/hoa-don/cho-xac-minh-bhyt")
+    @CanQuyen("THANH_TOAN.THU")
+    public List<Map<String, Object>> choXacMinhBhyt() {
+        return hoaDon.dsChoXacMinhBhyt();
+    }
+
+    /** BR27: tra lại thẻ trên cổng giám định; hợp lệ thì lập phiếu hoàn phần BHYT cho bệnh nhân. */
+    @PostMapping("/hoa-don/{maHD}/xac-minh-bhyt")
+    @CanQuyen("THANH_TOAN.THU")
+    public Map<String, Object> xacMinhBhyt(@PathVariable Integer maHD, NguoiDung nd) {
+        return hoaDon.xacMinhBhyt(maHD, nd.maTK());
+    }
+
     @PostMapping("/hoa-don/{maHD}/momo")
     @CanQuyen("THANH_TOAN.THU")
     public Map<String, Object> momoTaiQuay(@PathVariable Integer maHD, NguoiDung nd) {
-        return hoaDon.taoThanhToanMoMo(maHD, null, nd.maTK());
+        return moMo.taoThanhToanMoMo(maHD, null, nd.maTK());
     }
 
     // ---------- Bệnh nhân ----------
@@ -108,7 +125,7 @@ public class ThanhToanController {
     @PostMapping("/cua-toi/{maHD}/momo")
     @CanQuyen("HO_SO.XEM_CUA_MINH")
     public Map<String, Object> momoCuaToi(@PathVariable Integer maHD, NguoiDung nd) {
-        return hoaDon.taoThanhToanMoMo(maHD, chuHoaDon(maHD, nd), nd.maTK());
+        return moMo.taoThanhToanMoMo(maHD, chuHoaDon(maHD, nd), nd.maTK());
     }
 
     // ---------- Kết quả MoMo ----------
@@ -116,20 +133,20 @@ public class ThanhToanController {
     /** Trạng thái giao dịch (trang chờ quét mã QR hỏi định kỳ). Thu ngân xem mọi giao dịch, bệnh nhân chỉ của mình. */
     @GetMapping("/momo/{maDon}")
     public Map<String, Object> trangThaiMoMo(@PathVariable String maDon, NguoiDung nd) {
-        return hoaDon.capNhatMoMo(maDon, nd.co("THANH_TOAN.THU") ? null : chuGiaoDich(maDon, nd));
+        return moMo.capNhatMoMo(maDon, nd.co("THANH_TOAN.THU") ? null : chuGiaoDich(maDon, nd));
     }
 
     /** Trình duyệt quay về từ MoMo: giao diện gửi lại các tham số MoMo gắn trên đường dẫn. */
     @PostMapping("/momo/ket-qua")
     public Map<String, Object> ketQuaMoMo(@RequestBody Map<String, Object> thamSo, NguoiDung nd) {
-        return hoaDon.xuLyKetQuaMoMo(chuoi(thamSo), nd.co("THANH_TOAN.THU") ? null : chuGiaoDich(String.valueOf(thamSo.get("orderId")), nd));
+        return moMo.xuLyKetQuaMoMo(chuoi(thamSo), nd.co("THANH_TOAN.THU") ? null : chuGiaoDich(String.valueOf(thamSo.get("orderId")), nd));
     }
 
     /** IPN: MoMo gọi thẳng máy chủ (chỉ tới được khi phòng khám có địa chỉ công khai). Không cần đăng nhập, xác thực bằng chữ ký. */
     @PostMapping("/momo/ipn")
     public ResponseEntity<Void> ipn(@RequestBody Map<String, Object> thamSo) {
         try {
-            hoaDon.xuLyKetQuaMoMo(chuoi(thamSo), null);
+            moMo.xuLyKetQuaMoMo(chuoi(thamSo), null);
         } catch (RuntimeException e) {
             log.warn("IPN MoMo không xử lý được: {}", e.getMessage());
         }

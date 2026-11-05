@@ -2,7 +2,7 @@ import type { FormRule } from 'antd'
 import dayjs from 'dayjs'
 import type {
   CaLam, DangKyCho, HinhThucHoaDon, KenhDat, LichHen, LoaiDichVu, LoaiDiem, LoaiPhong, PhieuChiDinh, TrangThaiDangKyCa, TrangThaiKhungGio, TrangThaiLichHen,
-  TrangThaiPhieuCls, TrangThaiTaiKhoan, VaiTro, VaiTroNhanVien, CamXuc, CotTieuChi, LoaiGopY, MucDoNghiemTrong, TrangThaiGopY,
+  TrangThaiPhieuCls, TrangThaiTaiKhoan, VaiTro, VaiTroNhanVien, KhoaBacSi, CamXuc, CotTieuChi, LoaiGopY, MucDoNghiemTrong, TrangThaiGopY,
 } from '@/lib/api'
 
 export const TEN_PHONG_KHAM = 'Phòng khám Đa khoa Việt Bắc'
@@ -11,9 +11,6 @@ export const TEN_VAI_TRO: Record<VaiTro, string> = {
   BENH_NHAN: 'Bệnh nhân',
   LE_TAN: 'Lễ tân',
   BAC_SI: 'Bác sĩ',
-  BS_XET_NGHIEM: 'Bác sĩ xét nghiệm',
-  BS_CDHA: 'Bác sĩ chẩn đoán hình ảnh',
-  BS_NOI_SOI: 'Bác sĩ nội soi',
   QUAN_TRI: 'Quản trị viên',
 }
 
@@ -21,19 +18,36 @@ export const MAU_VAI_TRO: Record<VaiTro, string> = {
   BENH_NHAN: 'green',
   LE_TAN: 'cyan',
   BAC_SI: 'blue',
-  BS_XET_NGHIEM: 'purple',
-  BS_CDHA: 'geekblue',
-  BS_NOI_SOI: 'magenta',
   QUAN_TRI: 'gold',
 }
 
-export const VAI_TRO_NHAN_VIEN: VaiTroNhanVien[] = ['LE_TAN', 'BAC_SI', 'BS_XET_NGHIEM', 'BS_CDHA', 'BS_NOI_SOI', 'QUAN_TRI']
+export const VAI_TRO_NHAN_VIEN: VaiTroNhanVien[] = ['LE_TAN', 'BAC_SI', 'QUAN_TRI']
 
-// BR11: bác sĩ cận lâm sàng phụ trách đúng loại phòng (khớp PHONG_CUA_VAI_TRO trong QuanLyTaiKhoanService)
-export const PHONG_CUA_VAI_TRO: Partial<Record<VaiTroNhanVien, string[]>> = {
-  BS_XET_NGHIEM: ['XET_NGHIEM'],
-  BS_CDHA: ['X_QUANG', 'SIEU_AM'],
-  BS_NOI_SOI: ['NOI_SOI'],
+/** Khoa của bác sĩ, theo thứ tự hiển thị (khớp KhoaBacSi.TEN ở backend) */
+export const TEN_KHOA: Record<KhoaBacSi, string> = {
+  KHAM_BENH: 'Khám bệnh',
+  XET_NGHIEM: 'Xét nghiệm',
+  CHAN_DOAN_HINH_ANH: 'Chẩn đoán hình ảnh',
+  NOI_SOI: 'Nội soi',
+}
+
+export const MAU_KHOA: Record<KhoaBacSi, string> = {
+  KHAM_BENH: 'blue',
+  XET_NGHIEM: 'purple',
+  CHAN_DOAN_HINH_ANH: 'geekblue',
+  NOI_SOI: 'magenta',
+}
+
+// BR11: khoa cận lâm sàng phụ trách đúng loại phòng (khớp KhoaBacSi.LOAI_PHONG ở backend)
+export const PHONG_CUA_KHOA: Partial<Record<KhoaBacSi, string[]>> = {
+  XET_NGHIEM: ['XET_NGHIEM'],
+  CHAN_DOAN_HINH_ANH: ['X_QUANG', 'SIEU_AM'],
+  NOI_SOI: ['NOI_SOI'],
+}
+
+/** "Bác sĩ · Xét nghiệm" cho bác sĩ; vai trò khác giữ tên vai trò */
+export function tenVaiTroKhoa(vaiTro: VaiTro, khoa?: KhoaBacSi | null): string {
+  return vaiTro === 'BAC_SI' && khoa ? `${TEN_VAI_TRO.BAC_SI} · ${TEN_KHOA[khoa]}` : TEN_VAI_TRO[vaiTro]
 }
 
 export const TRANG_THAI: Record<TrangThaiTaiKhoan, { ten: string; mau: string }> = {
@@ -279,14 +293,22 @@ export const TEN_THAO_TAC_HO_SO: Record<string, string> = {
   XEM: 'Xem', TAO: 'Tạo', CAP_NHAT: 'Cập nhật', BO_SUNG_GHI_CHU: 'Bổ sung ghi chú', TAI_TEP: 'Tải tệp', IN: 'In',
 }
 
-/** Tải bảng dữ liệu về máy dạng CSV (Excel đọc được tiếng Việt nhờ BOM UTF-8). */
+/**
+ * Tải bảng dữ liệu về máy dạng CSV (Excel đọc được tiếng Việt nhờ BOM UTF-8). Chuỗi bắt đầu bằng = + - @ được thêm
+ * dấu ' để Excel không chạy như công thức (nội dung người dùng nhập, VD nhật ký, góp ý).
+ */
 export function taiCsv<T>(tenTep: string, cot: { ten: string; lay: (r: T) => unknown }[], dong: T[]) {
-  const o = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
+  const o = (v: unknown) => {
+    const s = String(v ?? '')
+    const an = typeof v === 'string' && /^[=+\-@\t\r]/.test(s) ? `'${s}` : s
+    return `"${an.replace(/"/g, '""')}"`
+  }
   const noiDung = [cot.map((c) => o(c.ten)).join(','), ...dong.map((r) => cot.map((c) => o(c.lay(r))).join(','))]
   const url = URL.createObjectURL(new Blob(['\ufeff' + noiDung.join('\r\n')], { type: 'text/csv;charset=utf-8' }))
   const a = Object.assign(document.createElement('a'), { href: url, download: tenTep })
   a.click()
-  URL.revokeObjectURL(url)
+  // Thu hồi ngay sau click có thể làm Firefox/Safari hủy lượt tải
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 /** Mệnh giá thường gặp để thu ngân bấm nhanh tiền khách đưa. */
@@ -339,4 +361,5 @@ export const CHU_DE_GOP_Y = ['Thời gian chờ', 'Thái độ phục vụ', 'Ch
 /** BR25: hạn phản hồi góp ý (giờ). */
 export const HAN_PHAN_HOI_GOP_Y = 48
 export const SU_KIEN_SO_GOP_Y = 'phongkham:so-gop-y'
+export const SU_KIEN_SO_TIN_NHAN = 'phongkham:so-tin-nhan'
 export const SU_KIEN_SO_DANH_GIA = 'phongkham:so-danh-gia'

@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,9 +47,12 @@ public class CanLamSangService {
     private final TruyVan tv;
     private final DongHo dongHo;
     private final ObjectMapper json;
+    private final LoTrinhClsService loTrinh;
+    private final HangChoService hangCho;
 
     public CanLamSangService(ThongBaoService thongBao, NhatKyService nhatKy, TiepDonService tiepDon, LuuAnh luuAnh,
-                             TepBaoMat tepBaoMat, TruyVan tv, DongHo dongHo, ObjectMapper json) {
+                             TepBaoMat tepBaoMat, TruyVan tv, DongHo dongHo, ObjectMapper json,
+                             LoTrinhClsService loTrinh, HangChoService hangCho) {
         this.thongBao = thongBao;
         this.nhatKy = nhatKy;
         this.tiepDon = tiepDon;
@@ -59,13 +61,17 @@ public class CanLamSangService {
         this.tv = tv;
         this.dongHo = dongHo;
         this.json = json;
+        this.loTrinh = loTrinh;
+        this.hangCho = hangCho;
     }
 
     public record ChiSoNhap(Integer maChiSo, BigDecimal giaTri) {
     }
 
+    /** loiNhan, khanCap: lời nhắn gửi bác sĩ chỉ định kèm kết quả (không bắt buộc). */
     public record KetQuaNhap(String moTa, String ketLuan, String nhanXet, List<ChiSoNhap> chiSo, Boolean daNhinAn,
-                             Boolean daKyDongY, Boolean coSinhThiet, Integer soMauSinhThiet, String viTriSinhThiet) {
+                             Boolean daKyDongY, Boolean coSinhThiet, Integer soMauSinhThiet, String viTriSinhThiet,
+                             String loiNhan, Boolean khanCap) {
     }
 
     // ================= Hàng chờ =================
@@ -158,6 +164,7 @@ public class CanLamSangService {
                     WHERE ls.MaKQ = ? ORDER BY ls.PhienBan DESC""", maKQ));
         }
         p.put("KetQua", kq);
+        p.put("DaGui", dsGui(maPCD));
         return p;
     }
 
@@ -180,6 +187,8 @@ public class CanLamSangService {
                 "Mời bạn vào phòng " + p.get("MaSoPhong") + " để thực hiện " + p.get("TenDV") + ".",
                 "LUOT_KHAM", (Integer) p.get("MaLK"), false);
         nhatKy.ghi(maTK, "BAT_DAU_CLS", "PhieuChiDinh", maPCD, p.get("MaLichHen") + ": " + p.get("TenDV"));
+        loTrinh.sapXep((Integer) p.get("MaLK"));    // vào phòng khác thứ tự gợi ý: tính lại cho các phòng còn lại
+        hangCho.ghiGoi((Integer) p.get("MaPhong"), (Integer) p.get("MaLK"));
     }
 
     /**
@@ -217,6 +226,7 @@ public class CanLamSangService {
             throw new LoiNghiepVu("Chỉ trả kết quả cho phiếu đang thực hiện");
         }
         List<Object[]> chiSo = kiemTraKetQua(p, b);
+        String loiNhan = kiemTraLoiNhan(b.loiNhan());
         long soTep = tv.dem("SELECT COUNT(*) FROM TepDinhKem WHERE MaPCD = ?", maPCD);
         if (BAT_BUOC_ANH.contains(p.get("LoaiDV")) && soTep == 0) {
             throw new LoiNghiepVu("Tải lên ít nhất một ảnh " + ("NOI_SOI".equals(p.get("LoaiDV")) ? "nội soi" : "chụp")
@@ -236,11 +246,10 @@ public class CanLamSangService {
                 UPDATE PhieuChiDinh SET TrangThai = 'CO_KET_QUA', ThoiDiemCoKetQua = ?,
                        MaBSThucHien = COALESCE(MaBSThucHien, ?) WHERE MaPCD = ?""", bayGio, maNV, maPCD);
         nhatKy.ghi(maTK, "TRA_KET_QUA_CLS", "PhieuChiDinh", maPCD, p.get("MaLichHen") + ": " + p.get("TenDV"));
-        // UC9.5 bước 3: báo bác sĩ chỉ định từng kết quả (kèm số ảnh / PDF); đủ hết thì sauKhiCoKetQua báo thêm
+        // UC9.5 bước 3: gửi kết quả cho bác sĩ chỉ định (kèm số ảnh / PDF, lời nhắn); đủ hết thì sauKhiCoKetQua báo thêm
         String ketLuan = rong(b.ketLuan()) != null ? rong(b.ketLuan()) : rong(b.nhanXet());
-        thongBao.nhanVien((Integer) p.get("MaBSChiDinh"), "KET_QUA_CLS", "Có kết quả " + p.get("TenDV"),
-                p.get("HoTen") + " (" + p.get("MaLichHen") + "): " + (ketLuan != null ? ketLuan : "đã có kết quả")
-                        + (soTep > 0 ? " · " + soTep + " ảnh/PDF đính kèm" : ""), "LUOT_KHAM", (Integer) p.get("MaLK"));
+        guiBacSiChiDinh(p, maNV, loiNhan, Boolean.TRUE.equals(b.khanCap()), bayGio,
+                "Có kết quả " + p.get("TenDV"), ketLuan != null ? ketLuan : "đã có kết quả");
         sauKhiCoKetQua((Integer) p.get("MaLK"));
         return maKQ;
     }
@@ -287,6 +296,67 @@ public class CanLamSangService {
         thongBao.nhanVien((Integer) p.get("MaBSDieuTri"), "KET_QUA_CLS", "Kết quả cận lâm sàng được điều chỉnh",
                 p.get("TenDV") + " của bệnh nhân " + p.get("HoTen") + " đã được điều chỉnh: " + ly,
                 "LUOT_KHAM", (Integer) p.get("MaLK"));
+    }
+
+    // ================= Gửi kết quả cho bác sĩ chỉ định =================
+
+    /**
+     * Gửi lại kết quả đã trả cho bác sĩ chỉ định kèm lời nhắn (VD: hình ảnh nghi ngờ, cần khám lại), có thể đánh dấu
+     * khẩn. Bác sĩ nhận thông báo mở thẳng lượt khám; mở màn hình khám thì lần gửi được đánh dấu đã xem.
+     */
+    @Transactional
+    public void guiBacSi(Integer maPCD, Integer maNV, String loiNhan, boolean khanCap, Integer maTK) {
+        Map<String, Object> p = phieuCuaPhong(maPCD, maNV, true);
+        if (!"CO_KET_QUA".equals(p.get("TrangThai"))) {
+            throw new LoiNghiepVu("Chỉ gửi được phiếu đã trả kết quả");
+        }
+        String ln = kiemTraLoiNhan(loiNhan);
+        if (ln == null) {
+            throw new LoiNghiepVu("Vui lòng nhập lời nhắn cho bác sĩ chỉ định");
+        }
+        guiBacSiChiDinh(p, maNV, ln, khanCap, dongHo.bayGio(), "Lời nhắn về kết quả " + p.get("TenDV"), null);
+        nhatKy.ghi(maTK, "GUI_KET_QUA_CLS", "PhieuChiDinh", maPCD,
+                p.get("MaLichHen") + ": " + p.get("TenDV") + (khanCap ? " (khẩn)" : ""));
+    }
+
+    /** Ghi một lần gửi và báo bác sĩ chỉ định; noiDung: tóm tắt kết quả (null thì chỉ có lời nhắn). */
+    private void guiBacSiChiDinh(Map<String, Object> p, Integer maNV, String loiNhan, boolean khanCap,
+                                 LocalDateTime bayGio, String tieuDe, String noiDung) {
+        Integer maPCD = (Integer) p.get("MaPCD");
+        Integer maBS = (Integer) p.get("MaBSChiDinh");
+        tv.capNhat("""
+                INSERT INTO GuiKetQuaCLS (MaPCD, MaNguoiGui, MaBSNhan, LoiNhan, KhanCap, ThoiDiemGui)
+                VALUES (?, ?, ?, ?, ?, ?)""", maPCD, maNV, maBS, loiNhan, khanCap, bayGio);
+        long soTep = tv.dem("SELECT COUNT(*) FROM TepDinhKem WHERE MaPCD = ?", maPCD);
+        StringBuilder nd = new StringBuilder(p.get("HoTen") + " (" + p.get("MaLichHen") + ")");
+        if (noiDung != null) {
+            nd.append(": ").append(noiDung);
+        }
+        if (soTep > 0) {
+            nd.append(" · ").append(soTep).append(" ảnh/PDF đính kèm");
+        }
+        if (loiNhan != null) {
+            nd.append(" · Lời nhắn: ").append(loiNhan);
+        }
+        thongBao.nhanVien(maBS, "KET_QUA_CLS", (khanCap ? "KHẨN – " : "") + tieuDe, nd.toString(),
+                "LUOT_KHAM", (Integer) p.get("MaLK"));
+    }
+
+    /** Các lần gửi của một phiếu (mới trước), kèm người gửi và lúc bác sĩ chỉ định đã xem. */
+    public List<Map<String, Object>> dsGui(Integer maPCD) {
+        return tv.ds("""
+                SELECT g.MaGui, g.LoiNhan, g.KhanCap, g.ThoiDiemGui, g.ThoiDiemXem, ng.HoTen AS NguoiGui,
+                       nh.HoTen AS BacSiNhan
+                FROM GuiKetQuaCLS g JOIN NhanVien ng ON ng.MaNV = g.MaNguoiGui JOIN NhanVien nh ON nh.MaNV = g.MaBSNhan
+                WHERE g.MaPCD = ? ORDER BY g.ThoiDiemGui DESC, g.MaGui DESC""", maPCD);
+    }
+
+    private static String kiemTraLoiNhan(String loiNhan) {
+        String ln = rong(loiNhan);
+        if (ln != null && ln.length() > 1000) {
+            throw new LoiNghiepVu("Lời nhắn tối đa 1000 ký tự");
+        }
+        return ln;
     }
 
     // ================= Tệp đính kèm (ảnh phim, ảnh nội soi, PDF máy xét nghiệm) =================
@@ -367,17 +437,14 @@ public class CanLamSangService {
         if (lk == null || !"CHO_CLS".equals(lk.get("TrangThai"))) {
             return;
         }
-        List<Map<String, Object>> conLai = tv.ds("""
-                SELECT dv.TenDV, ph.MaSoPhong, p.TrangThai FROM PhieuChiDinh p JOIN DichVu dv ON dv.MaDV = p.MaDV
-                JOIN Phong ph ON ph.MaPhong = p.MaPhong
-                WHERE p.MaLK = ? AND p.TrangThai IN (?) ORDER BY p.ThuTuGoiY, p.MaPCD""", maLK, PHIEU_CHUA_XONG);
         Integer maBN = (Integer) lk.get("MaBN");
-        if (!conLai.isEmpty()) {
-            String tiep = conLai.stream().filter(p -> !"CHO_THANH_TOAN".equals(p.get("TrangThai")))
-                    .map(p -> p.get("MaSoPhong") + " (" + p.get("TenDV") + ")").collect(Collectors.joining(", "));
-            if (!tiep.isEmpty()) {
-                thongBao.benhNhan(maBN, "LO_TRINH_CLS", "Tiếp tục cận lâm sàng",
-                        "Mời bạn tiếp tục đến phòng: " + tiep + ".", "LUOT_KHAM", maLK, false);
+        if (tv.dem("SELECT COUNT(*) FROM PhieuChiDinh WHERE MaLK = ? AND TrangThai IN (?)", maLK, PHIEU_CHUA_XONG) > 0) {
+            // UC15.5: tính lại thứ tự từ phòng vừa xong, báo phòng tiếp theo (phiếu chờ thanh toán chưa đi được)
+            List<Map<String, Object>> loTrinhMoi = loTrinh.sapXep(maLK).stream()
+                    .filter(b -> "CHO_THUC_HIEN".equals(b.get("TrangThai"))).toList();
+            if (!loTrinhMoi.isEmpty()) {
+                thongBao.benhNhan(maBN, "LO_TRINH_CLS", "Phòng tiếp theo: " + loTrinhMoi.get(0).get("MaSoPhong"),
+                        LoTrinhClsService.moTa(loTrinhMoi), "LUOT_KHAM", maLK, false);
             }
             return;
         }

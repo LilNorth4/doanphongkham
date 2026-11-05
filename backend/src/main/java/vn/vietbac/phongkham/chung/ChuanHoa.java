@@ -15,7 +15,7 @@ public final class ChuanHoa {
     public static String email(String email) {
         String e = email == null ? "" : email.strip().toLowerCase();
         if (!EMAIL.matcher(e).matches() || e.length() > 100) {
-            throw new LoiNghiepVu("Email không hợp lệ");
+            throw new LoiNghiepVu("email", "Email không hợp lệ");
         }
         return e;
     }
@@ -26,14 +26,14 @@ public final class ChuanHoa {
             s = "0" + s.substring(3);
         }
         if (!SDT.matcher(s).matches()) {
-            throw new LoiNghiepVu("Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0");
+            throw new LoiNghiepVu("sdt", "Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0");
         }
         return s;
     }
 
     public static void cccd(String cccd) {
         if (cccd != null && !CCCD.matcher(cccd).matches()) {
-            throw new LoiNghiepVu("Số CCCD phải gồm 12 chữ số");
+            throw new LoiNghiepVu("cccd", "Số CCCD phải gồm 12 chữ số");
         }
     }
 
@@ -46,7 +46,7 @@ public final class ChuanHoa {
         try {
             return new String[] {"SDT", sdt(d)};
         } catch (LoiNghiepVu e) {
-            throw new LoiNghiepVu("Vui lòng nhập email hoặc số điện thoại hợp lệ");
+            throw new LoiNghiepVu("dinh_danh", "Vui lòng nhập email hoặc số điện thoại hợp lệ");
         }
     }
 
@@ -54,7 +54,7 @@ public final class ChuanHoa {
     public static void doManhMatKhau(String mk) {
         if (mk == null || mk.length() < 8 || mk.length() > 128
                 || mk.chars().noneMatch(Character::isLetter) || mk.chars().noneMatch(Character::isDigit)) {
-            throw new LoiNghiepVu("Mật khẩu phải có ít nhất 8 ký tự, gồm cả chữ và số");
+            throw new LoiNghiepVu("mat_khau", "Mật khẩu phải có ít nhất 8 ký tự, gồm cả chữ và số");
         }
     }
 

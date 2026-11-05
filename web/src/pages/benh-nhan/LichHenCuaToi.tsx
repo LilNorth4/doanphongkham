@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, LoiApi, type DangKyCho, type KhungGio, type LichHen } from '@/lib/api'
 import ChonKhungGio from '@/components/ChonKhungGio'
+import TheoDoiLuotKham from '@/components/TheoDoiLuotKham'
 import ChonNguoiKham, { useNguoiKham } from '@/components/ChonNguoiKham'
 import {
   coTheHuyDoi, gioKham, LICH_CON_HIEU_LUC, PHUT_HUY_SAU_KHI_DAT, TEN_BUOI, TEN_KENH, thuNgay, TRANG_THAI_LICH_HEN,
@@ -213,6 +214,7 @@ export default function LichHenCuaToi() {
         <Typography.Title level={4} style={{ margin: 0 }}>Lịch hẹn của tôi</Typography.Title>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate(locBn ? `/dat-lich?ma_bn=${locBn}` : '/dat-lich')}>Đặt lịch mới</Button>
       </Flex>
+      <div style={{ marginTop: 16 }}><TheoDoiLuotKham /></div>
       <div style={{ marginTop: 12 }}><ChonNguoiKham ds={dsNguoiKham} value={locBn} onChange={setLocBn} choPhepTatCa /></div>
       {dangMoi && tab !== 'cho' && (
         <Alert type="success" showIcon style={{ marginTop: 16 }} title="Có khung giờ trống đang được giữ cho bạn!"
@@ -228,7 +230,7 @@ export default function LichHenCuaToi() {
               <Flex vertical gap={12}>
                 {cho.map((d) => (
                   <TheDangKyCho key={d.MaDKC} d={d} bayGio={bayGio}
-                    onNhan={() => chay(() => api.nhanCho(d.MaDKC), 'Đã nhận lịch, lịch hẹn đang chờ lễ tân xác nhận')
+                    onNhan={() => chay(() => api.nhanCho(d.MaDKC), 'Đã nhận lịch, lịch hẹn đã được xác nhận')
                       .then((ok) => ok && setParams({ tab: 'sap-toi' }))}
                     onHuy={() => modal.confirm({
                       title: d.TrangThai === 'DANG_DUOC_MOI' ? 'Từ chối khung giờ được giữ?' : 'Hủy đăng ký chờ?',
@@ -274,7 +276,7 @@ export default function LichHenCuaToi() {
       <Modal title="Đổi lịch hẹn" open={!!lhDoi} onCancel={() => setLhDoi(null)} width={860} destroyOnHidden
         okText="Xác nhận đổi" okButtonProps={{ disabled: !kgMoi, loading: dangGui }} cancelText="Đóng"
         onOk={async () => {
-          if (await chay(() => api.doiLich(lhDoi!.MaLK, kgMoi!.MaKG), 'Đã đổi lịch, lịch mới đang chờ lễ tân xác nhận')) {
+          if (await chay(() => api.doiLich(lhDoi!.MaLK, kgMoi!.MaKG), 'Đã đổi lịch, lịch mới đã được xác nhận')) {
             setLhDoi(null)
           }
         }}>
@@ -287,7 +289,8 @@ export default function LichHenCuaToi() {
             <Segmented style={{ marginBottom: 16 }} value={cungBacSi ? 'cung' : 'bat-ky'}
               onChange={(v) => { setCungBacSi(v === 'cung'); setKgMoi(null) }}
               options={[{ value: 'cung', label: `Giữ ${lhDoi.BacSi}` }, { value: 'bat-ky', label: `Bác sĩ bất kỳ – ${lhDoi.TenCK}` }]} />
-            <ChonKhungGio maCk={lhDoi.MaCK} maBs={cungBacSi ? lhDoi.MaBS : undefined} value={kgMoi} onChange={setKgMoi} />
+            <ChonKhungGio maCk={lhDoi.MaCK} maBs={cungBacSi ? lhDoi.MaBS : undefined} maBn={lhDoi.MaBN} boQuaMaLk={lhDoi.MaLK}
+              value={kgMoi} onChange={setKgMoi} />
             {kgMoi && (
               <Alert type="info" showIcon style={{ marginTop: 12 }}
                 title={`Lịch mới: ${kgMoi.GioBatDau} ${thuNgay(kgMoi.NgayKham)} – ${kgMoi.BacSi}, phòng ${kgMoi.MaSoPhong}`} />

@@ -24,6 +24,10 @@ public interface TaiKhoanRepository extends JpaRepository<TaiKhoan, Integer> {
     @Query("select t from TaiKhoan t join fetch t.vaiTro where t.maTK = :ma")
     Optional<TaiKhoan> khoa(@Param("ma") Integer ma);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from TaiKhoan t join fetch t.vaiTro where t.googleId = :gid")
+    Optional<TaiKhoan> khoaTheoGoogleId(@Param("gid") String googleId);
+
     Optional<TaiKhoan> findByEmailAndMaTKNot(String email, Integer maTK);
 
     Optional<TaiKhoan> findBySdtAndMaTKNot(String sdt, Integer maTK);

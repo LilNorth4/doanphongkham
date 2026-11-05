@@ -12,7 +12,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** Hàng đợi gửi thông báo qua PUSH / EMAIL / TIN_NHAN; worker bên ngoài gửi thật và thử lại tối đa 3 lần. */
+/** Hàng đợi gửi thông báo qua PUSH / EMAIL / TIN_NHAN; EMAIL do GuiEmailService gửi qua SMTP, thử lại tối đa 3 lần. */
 @Entity
 @Table(name = "GuiThongBao")
 @DynamicInsert

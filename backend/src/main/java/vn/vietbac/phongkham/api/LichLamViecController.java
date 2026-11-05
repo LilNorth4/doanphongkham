@@ -79,7 +79,7 @@ public class LichLamViecController {
 
     /** Bác sĩ (không quản lý lịch) chỉ xem ca trong chuyên khoa của mình; lễ tân, quản trị viên xem tất cả. */
     private Integer khoaCuaBacSi(NguoiDung nd) {
-        if (!"BAC_SI".equals(nd.vaiTro()) || nd.co(QUAN_LY) || nd.maNV() == null) {
+        if (!nd.laBacSiKham() || nd.co(QUAN_LY) || nd.maNV() == null) {
             return null;
         }
         return lichLV.chuyenKhoaCua(nd.maNV());

@@ -1,6 +1,7 @@
 package vn.vietbac.phongkham.api;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -16,9 +17,12 @@ import org.springframework.web.bind.annotation.RestController;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import vn.vietbac.phongkham.chung.ChuanHoa;
+import vn.vietbac.phongkham.chung.DongHo;
+import vn.vietbac.phongkham.chung.Google;
 import vn.vietbac.phongkham.chung.KhongTimThay;
 import vn.vietbac.phongkham.chung.TruyVan;
 import vn.vietbac.phongkham.dichvu.XacThucService;
+import vn.vietbac.phongkham.xacthuc.CanQuyen;
 import vn.vietbac.phongkham.xacthuc.NguoiDung;
 
 /** Gói 1: đăng ký, xác thực email, đăng nhập, đăng xuất, đổi/khôi phục mật khẩu. */
@@ -28,10 +32,14 @@ public class XacThucController {
 
     private final XacThucService xacThuc;
     private final TruyVan tv;
+    private final DongHo dongHo;
+    private final Google google;
 
-    public XacThucController(XacThucService xacThuc, TruyVan tv) {
+    public XacThucController(XacThucService xacThuc, TruyVan tv, DongHo dongHo, Google google) {
         this.xacThuc = xacThuc;
         this.tv = tv;
+        this.dongHo = dongHo;
+        this.google = google;
     }
 
     @Value("${phongkham.che-do-thu}")
@@ -56,6 +64,15 @@ public class XacThucController {
     public record DangNhap(@JsonProperty("dinh_danh") String dinhDanh, @JsonProperty("mat_khau") String matKhau) {
     }
 
+    public record DangNhapGoogle(String credential) {
+    }
+
+    public record DangKyGoogle(String credential, @JsonProperty("ho_ten") String hoTen,
+                               @JsonProperty("ngay_sinh") LocalDate ngaySinh,
+                               @JsonProperty("gioi_tinh") String gioiTinh, String sdt, String cccd,
+                               @JsonProperty("dia_chi") String diaChi) {
+    }
+
     public record DatLaiMatKhau(@JsonProperty("dinh_danh") String dinhDanh, @JsonProperty("ma_otp") String maOtp,
                                 @JsonProperty("mat_khau_moi") String matKhauMoi) {
     }
@@ -67,16 +84,35 @@ public class XacThucController {
     static final Map<String, Object> OK = Map.of("ok", true);
 
     /**
-     * Chế độ thử còn trả tên CSDL đang kết nối, để giao diện và chay_phongkham.bat phát hiện backend
-     * đang chạy nhầm CSDL (dữ liệu nhập vào sẽ không nằm trong CSDL bạn đang xem).
+     * Chế độ thử còn trả tên CSDL đang kết nối (giao diện phát hiện backend đang chạy nhầm CSDL: dữ liệu nhập vào
+     * sẽ không nằm trong CSDL bạn đang xem) và giờ máy chủ (chay_phongkham.bat chờ API này để biết máy chủ đã lên).
+     * google_client_id (công khai) để giao diện hiện nút Google; rỗng là chưa bật.
      */
     @GetMapping("/cau-hinh")
     public Map<String, Object> cauHinh() {
         if (!batCheDoThu()) {
-            return Map.of("che_do_thu", false);
+            return Map.of("che_do_thu", false, "google_client_id", google.clientId());
         }
         String csdl = tv.giaTri("SELECT DATABASE()");
-        return Map.of("che_do_thu", true, "csdl", csdl == null ? "" : csdl);
+        return Map.of("che_do_thu", true, "csdl", csdl == null ? "" : csdl, "bay_gio", dongHo.bayGio().toString(),
+                "google_client_id", google.clientId());
+    }
+
+    public record DatGio(LocalDateTime den) {
+    }
+
+    /**
+     * Chế độ thử: đặt giờ máy chủ (den = null là về giờ thật), để kịch bản kiểm thử chạy luồng khám cả ngoài giờ làm việc.
+     * Tự về giờ thật sau 60 phút; tác vụ định kỳ tạm dừng trong lúc lệch giờ.
+     */
+    @PostMapping("/dev/dong-ho")
+    @CanQuyen("TAI_KHOAN.QUAN_LY")
+    public Map<String, Object> datDongHo(@RequestBody DatGio b) {
+        if (!batCheDoThu()) {
+            throw new KhongTimThay("Not Found");
+        }
+        dongHo.datGio(b.den());
+        return Map.of("bay_gio", dongHo.bayGio().toString());
     }
 
     /** Thông tin liên hệ của phòng khám cho chân trang (công khai, không kèm tài khoản ngân hàng). */
@@ -109,6 +145,20 @@ public class XacThucController {
     public Map<String, Object> dangNhap(@RequestBody DangNhap b,
                                         @RequestHeader(value = "User-Agent", required = false) String thietBi) {
         return xacThuc.dangNhap(b.dinhDanh(), b.matKhau(), thietBi);
+    }
+
+    /** Đăng nhập bằng ID token Google; chưa có tài khoản thì trả can_dang_ky = true kèm email, họ tên Google. */
+    @PostMapping("/auth/google")
+    public Map<String, Object> dangNhapGoogle(@RequestBody DangNhapGoogle b,
+                                              @RequestHeader(value = "User-Agent", required = false) String thietBi) {
+        return xacThuc.dangNhapGoogle(b.credential(), thietBi);
+    }
+
+    /** Đăng ký bệnh nhân bằng Google: tạo tài khoản chờ xác thực và gửi OTP tới email Google. */
+    @PostMapping("/auth/dang-ky-google")
+    public Map<String, Object> dangKyGoogle(@RequestBody DangKyGoogle b) {
+        return xacThuc.dangKyGoogle(b.credential(), b.hoTen(), b.ngaySinh(), b.gioiTinh(), b.sdt(), b.cccd(),
+                b.diaChi());
     }
 
     @GetMapping("/auth/toi")

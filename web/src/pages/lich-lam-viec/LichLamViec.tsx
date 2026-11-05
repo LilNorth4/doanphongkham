@@ -46,7 +46,7 @@ export default function LichLamViec() {
   const [params, setParams] = useSearchParams()
   const [tuan, setTuan] = useState<Dayjs>(dayjs().startOf('week'))
   const [maCk, setMaCk] = useState<number>()
-  const laBacSi = nguoiDung?.VaiTro === 'BAC_SI'
+  const laBacSi = nguoiDung?.VaiTro === 'BAC_SI' && nguoiDung.Khoa === 'KHAM_BENH'
   const [cuaToi, setCuaToi] = useState(laBacSi)
   const [dsCk, setDsCk] = useState<ChuyenKhoa[]>([])
   const [dsBs, setDsBs] = useState<BacSi[]>([])

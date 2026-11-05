@@ -1,56 +1,63 @@
 @echo off
-rem Mo phong kham tai http://localhost:8080 (giao dien va API chung mot cong).
-rem May chu tu chay khi dang nhap Windows (cai bang cai_dat_tu_chay.bat); file nay chi khoi dong lai neu no dang tat.
-rem Yeu cau: MySQL dang chay.
+rem Mo phong kham bang Docker (MySQL + backend + Nginx) tai http://localhost.
+rem   chay_phongkham.bat            bat he thong (Docker Desktop chua chay thi tu mo) roi mo trinh duyet
+rem   chay_phongkham.bat /capnhat   build lai sau khi sua code (docker compose up -d --build)
+rem   chay_phongkham.bat /tat       tat cac container (du lieu van giu trong volume db_data)
+rem Docker Desktop tu bat khi dang nhap Windows thi cac container (restart: unless-stopped) cung tu chay lai.
+cd /d "%~dp0"
 
-rem CSDL mong muon lay tu .env (mac dinh phongkham)
-set "DB_MONG_MUON=phongkham"
-for /f "tokens=1,* delims==" %%a in ('findstr /b /c:"DB_NAME=" "%~dp0.env" 2^>nul') do set "DB_MONG_MUON=%%b"
+rem Cong web lay tu .env (mac dinh 80)
+set "WEB_PORT=80"
+for /f "tokens=1,* delims==" %%a in ('findstr /b /c:"WEB_PORT=" ".env" 2^>nul') do set "WEB_PORT=%%b"
+set "DIA_CHI=http://localhost"
+if not "%WEB_PORT%"=="80" set "DIA_CHI=http://localhost:%WEB_PORT%"
 
-netstat -ano | findstr /r /c:":8080 .*LISTENING" >nul
-if %errorlevel%==0 goto dang_chay
-
-schtasks /query /tn PhongKhamVietBac >nul 2>&1
-if errorlevel 1 (
-  echo Chua cai che do tu chay. Hay chay cai_dat_tu_chay.bat mot lan.
-  pause
+if /i "%~1"=="/tat" (
+  docker compose stop
   goto :eof
 )
-echo May chu dang tat, dang khoi dong...
-schtasks /run /tn PhongKhamVietBac >nul
 
-rem Cho may chu mo cong 8080 (toi da ~90 giay)
+docker info >nul 2>&1
+if not errorlevel 1 goto docker_san
+echo Dang mo Docker Desktop...
+start "" "%ProgramFiles%\Docker\Docker\Docker Desktop.exe"
 set /a dem=0
-:cho
-netstat -ano | findstr /r /c:":8080 .*LISTENING" >nul && goto dang_chay
+:cho_docker
+rem ping thay cho timeout: timeout khong cho khi dau vao bi chuyen huong (chay tu script khac)
+ping -n 4 127.0.0.1 >nul
+docker info >nul 2>&1 && goto docker_san
 set /a dem+=1
-if %dem% geq 45 (
-  echo May chu chua len. Xem log tai %PUBLIC%\PhongKhamVietBac\backend.log
+if %dem% geq 60 (
+  echo Docker Desktop chua san sang sau 3 phut. Hay mo Docker Desktop roi chay lai file nay.
   pause
   goto :eof
 )
-rem ping thay cho timeout: timeout khong cho khi dau vao bi chuyen huong (chay tu script khac)
-ping -n 3 127.0.0.1 >nul
-goto cho
+goto cho_docker
 
-:dang_chay
-call :kiem_tra_csdl
-start "" http://localhost:8080
-goto :eof
-
-rem Backend dang chay san co the la ban khac (VD chay thu voi DB_NAME khac): du lieu nhap vao se nam o CSDL do.
-rem Chi kiem tra duoc khi backend bat CHE_DO_THU=1 (API /api/cau-hinh moi tra ten CSDL).
-:kiem_tra_csdl
-set "DB_DANG_DUNG="
-for /f "delims=" %%c in ('powershell -NoProfile -Command "try { (Invoke-RestMethod -TimeoutSec 5 http://localhost:8080/api/cau-hinh).csdl } catch { }"') do set "DB_DANG_DUNG=%%c"
-if not defined DB_DANG_DUNG goto :eof
-if /i "%DB_DANG_DUNG%"=="%DB_MONG_MUON%" (
-  echo Backend dang luu vao CSDL %DB_DANG_DUNG%.
+:docker_san
+if /i "%~1"=="/capnhat" (
+  docker compose up -d --build
+) else (
+  docker compose up -d
+)
+if errorlevel 1 (
+  pause
   goto :eof
 )
-echo.
-echo  CANH BAO: backend dang chay luu vao CSDL "%DB_DANG_DUNG%", khong phai "%DB_MONG_MUON%" trong .env.
-echo  Du lieu ban nhap se KHONG nam trong %DB_MONG_MUON%. Hay tat may chu do (cai_dat_tu_chay.bat chay lai se bao) roi thu lai.
-echo.
-pause
-goto :eof
+
+rem Cho backend khoi dong xong (toi da ~2 phut)
+set /a dem=0
+:cho_may_chu
+powershell -NoProfile -Command "try { Invoke-RestMethod -TimeoutSec 3 %DIA_CHI%/api/cau-hinh | Out-Null; exit 0 } catch { exit 1 }" >nul 2>&1 && goto xong
+set /a dem+=1
+if %dem% geq 40 (
+  echo May chu chua len. Xem log: docker compose logs backend
+  pause
+  goto :eof
+)
+ping -n 3 127.0.0.1 >nul
+goto cho_may_chu
+
+:xong
+echo Phong kham dang chay tai %DIA_CHI%
+start "" %DIA_CHI%

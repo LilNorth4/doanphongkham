@@ -1,9 +1,11 @@
-import { ClockCircleOutlined } from '@ant-design/icons'
-import { Alert, Button, Calendar, Col, Empty, Flex, Row, Skeleton, Typography, theme } from 'antd'
+import { CalendarOutlined, ClockCircleOutlined } from '@ant-design/icons'
+import { Alert, Col, Empty, Flex, Row, Select, Skeleton, Typography, theme } from 'antd'
+import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, type KhungGio, type NgayTrong } from '@/lib/api'
 import { thuNgay } from '@/lib/hangSo'
+import { khopGio } from '@/lib/timKiem'
 
 interface Props {
   maCk?: number
@@ -14,12 +16,16 @@ interface Props {
   onChange: (kg: KhungGio | null) => void
   /** Bỏ qua khung giờ này (đang là lịch hiện tại khi đổi lịch). */
   boQuaMaKg?: number
+  /** Người khám: khung trùng lịch hẹn khác của họ (BR03) bị khóa kèm lý do ngay khi chọn giờ. */
+  maBn?: number
+  /** Lịch đang đổi: không tính là trùng với chính nó. */
+  boQuaMaLk?: number
   /** Nội dung hiện khi ngày đã chọn hết chỗ, VD nút đăng ký danh sách chờ. */
   khiHetCho?: (ngay: Dayjs | null) => ReactNode
 }
 
 /** Chọn ngày (chỉ ngày còn chỗ trong 30 ngày tới, BR02) rồi chọn khung giờ theo ca. */
-export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQuaMaKg, khiHetCho }: Props) {
+export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQuaMaKg, maBn, boQuaMaLk, khiHetCho }: Props) {
   const { token } = theme.useToken()
   const [ngayTrong, setNgayTrong] = useState<NgayTrong[] | null>(null)
   const [ngay, setNgay] = useState<Dayjs | null>(vangLai ? dayjs() : null)
@@ -52,16 +58,24 @@ export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQ
     }
     let huy = false
     setKhung(null)
-    api.khungGio({ ngay: ngay.format('YYYY-MM-DD'), ma_ck: maCk, ma_bs: maBs, vang_lai: vangLai })
+    api.khungGio({ ngay: ngay.format('YYYY-MM-DD'), ma_ck: maCk, ma_bs: maBs, vang_lai: vangLai, ma_bn: maBn, bo_qua: boQuaMaLk })
       .then((ds) => !huy && setKhung(ds.filter((k) => k.MaKG !== boQuaMaKg)))
       .catch((e) => !huy && setLoi(e.message))
     return () => { huy = true }
-  }, [ngay, maCk, maBs, vangLai, boQuaMaKg])
+  }, [ngay, maCk, maBs, vangLai, boQuaMaKg, maBn, boQuaMaLk])
+
+  // Đổi người khám thì khung đã chọn có thể thành trùng lịch: bỏ chọn để không đi tiếp với khung không đặt được
+  useEffect(() => {
+    if (value && khung?.some((k) => k.MaKG === value.MaKG && k.LyDoTrung)) onChange(null)
+  }, [khung, value, onChange])
 
   if (loi) return <Alert type="error" showIcon title={loi} />
 
   const theoCa = (ca: KhungGio['CaLam']) => (khung ?? []).filter((k) => k.CaLam === ca)
   const nhieuBacSi = !maBs && new Set((khung ?? []).map((k) => k.MaBS)).size > 1
+  // Lý do trùng chung cho cả ngày (VD đã có lịch với bác sĩ này) để báo một lần thay vì chỉ hiện ở từng nút
+  const lyDoTrung = [...new Set((khung ?? []).map((k) => k.LyDoTrung).filter((l): l is string => !!l))]
+  const tatCaTrung = !!khung?.length && khung.every((k) => k.LyDoTrung)
 
   const lyDoHetCho = () => {
     if (vangLai) return 'Hôm nay không còn khung giờ trống'
@@ -72,9 +86,10 @@ export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQ
 
   const danhSachKhung = (
     <div>
-      <Typography.Title level={5} style={{ marginTop: 0 }}>
-        <ClockCircleOutlined /> {ngay ? thuNgay(ngay) : 'Chọn ngày khám'}
-      </Typography.Title>
+      <div style={{ marginBottom: 8 }}>
+        <Typography.Text strong><ClockCircleOutlined /> Giờ khám</Typography.Text>
+        {vangLai && ngay && <Typography.Text type="secondary"> · {thuNgay(ngay)}</Typography.Text>}
+      </div>
       {khung === null ? (
         <Skeleton active paragraph={{ rows: 4 }} />
       ) : khung.length === 0 ? (
@@ -83,27 +98,45 @@ export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQ
           {khiHetCho?.(ngay)}
         </>
       ) : (
-        (['SANG', 'CHIEU'] as const).map((ca) => theoCa(ca).length > 0 && (
-          <div key={ca} style={{ marginBottom: 16 }}>
-            <Typography.Text type="secondary">{ca === 'SANG' ? 'Buổi sáng' : 'Buổi chiều'}</Typography.Text>
-            <Flex wrap gap={8} style={{ marginTop: 8 }}>
-              {theoCa(ca).map((k) => {
-                const chon = value?.MaKG === k.MaKG
-                return (
-                  <Button key={k.MaKG} type={chon ? 'primary' : 'default'} onClick={() => onChange(chon ? null : k)}
-                    style={{ height: 'auto', padding: '6px 12px', minWidth: 76 }}>
-                    <Flex vertical align="center" style={{ lineHeight: 1.25 }}>
-                      <span style={{ fontWeight: 600 }}>{k.GioBatDau}</span>
-                      {nhieuBacSi && (
-                        <span style={{ fontSize: 11, opacity: 0.8 }}>{k.BacSi.replace(/^BS\.\s*/, '')}</span>
-                      )}
-                    </Flex>
-                  </Button>
-                )
-              })}
-            </Flex>
-          </div>
-        ))
+        <>
+          {lyDoTrung.length > 0 && (
+            <Alert type="warning" showIcon style={{ marginBottom: 12 }}
+              title={tatCaTrung ? `${lyDoTrung.join('; ')}. Hãy chọn ngày${maBs ? ' hoặc bác sĩ' : ''} khác.` : `Một số khung giờ bị khóa: ${lyDoTrung.join('; ').toLowerCase()}.`} />
+          )}
+          <Select<number>
+            size="large"
+            style={{ width: '100%' }}
+            placeholder="Chọn hoặc gõ giờ, VD: 8h45, 830, chiều"
+            value={value?.MaKG}
+            onChange={(ma) => onChange(khung.find((k) => k.MaKG === ma) ?? null)}
+            allowClear
+            onClear={() => onChange(null)}
+            suffixIcon={<ClockCircleOutlined />}
+            listHeight={320}
+            showSearch={{ filterOption: (nhap, opt) => !!opt && 'tim' in opt && khopGio(nhap, String(opt.gio), String(opt.tim)) }}
+            notFoundContent="Không có khung giờ phù hợp"
+            options={(['SANG', 'CHIEU'] as const).filter((ca) => theoCa(ca).length > 0).map((ca) => ({
+              label: `${ca === 'SANG' ? 'Buổi sáng' : 'Buổi chiều'} · còn ${theoCa(ca).filter((k) => !k.LyDoTrung).length} khung`,
+              options: theoCa(ca).map((k) => ({
+                value: k.MaKG,
+                disabled: !!k.LyDoTrung,
+                gio: k.GioBatDau,
+                tim: `${ca === 'SANG' ? 'sang' : 'chieu'} ${k.BacSi}`,
+                label: (
+                  <Flex justify="space-between" gap={12} title={k.LyDoTrung ?? undefined}>
+                    <span style={{ fontWeight: 600 }}>{k.GioBatDau}</span>
+                    <Typography.Text type="secondary" ellipsis style={{ fontSize: 13 }}>
+                      {k.LyDoTrung ?? (nhieuBacSi ? k.BacSi : '')}
+                    </Typography.Text>
+                  </Flex>
+                ),
+              })),
+            }))}
+          />
+          <Typography.Paragraph type="secondary" style={{ fontSize: 12, margin: '6px 0 0' }}>
+            Còn {khung.filter((k) => !k.LyDoTrung).length} khung giờ trống trong ngày, mỗi khung khoảng 15 phút.
+          </Typography.Paragraph>
+        </>
       )}
     </div>
   )
@@ -118,47 +151,52 @@ export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQ
     return <Empty description="Không còn lịch trống trong 30 ngày tới" />
   }
 
+  const soConTrong = ngay ? soKhung.get(ngay.format('YYYY-MM-DD')) : undefined
+
   return (
     <Row gutter={[24, 16]}>
-      <Col xs={24} md={11}>
-        <div style={{ border: `1px solid ${token.colorBorderSecondary}`, borderRadius: token.borderRadiusLG }}>
-          <Calendar
-            fullscreen={false}
-            value={ngay ?? dayjs()}
-            validRange={[dayjs().startOf('day'), dayjs().add(30, 'day').endOf('day')]}
-            disabledDate={(d) => !chonDuoc(d)}
-            onSelect={(d, { source }) => {
-              if (source === 'date' && chonDuoc(d)) {
-                setNgay(d)
-                onChange(null)
-              }
-            }}
-            fullCellRender={(d, info) => {
-              if (info.type !== 'date') return info.originNode
-              const n = soKhung.get(d.format('YYYY-MM-DD'))
-              const kin = n === 0
-              const chon = ngay?.isSame(d, 'day')
-              return (
-                <div style={{
-                  margin: '0 auto', width: 36, padding: '2px 0', borderRadius: 6, lineHeight: 1.2,
-                  background: chon ? token.colorPrimary : undefined,
-                  color: chon ? '#fff' : n ? token.colorText : token.colorTextDisabled,
-                }}>
-                  <div>{d.date()}</div>
-                  <div style={{ fontSize: 10, color: chon ? '#fff' : kin ? token.colorError : token.colorSuccess, minHeight: 12 }}>
-                    {kin ? 'Kín' : n || ''}
-                  </div>
-                </div>
-              )
-            }}
-          />
+      <Col xs={24} md={10}>
+        <div style={{ marginBottom: 8 }}>
+          <Typography.Text strong><CalendarOutlined /> Ngày khám</Typography.Text>
         </div>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          Số nhỏ dưới mỗi ngày là số khung giờ còn trống, "Kín" là ngày đã hết chỗ. Đặt được mọi khung giờ chưa bắt đầu.
+        <ONhapNgay choGoThieuNam
+          size="large"
+          style={{ width: '100%' }}
+          value={ngay}
+          allowClear={false}
+          placeholder="Chọn hoặc gõ ngày, VD: 12/11"
+          format="DD/MM/YYYY"
+          minDate={dayjs().startOf('day')}
+          maxDate={dayjs().add(30, 'day').endOf('day')}
+          disabledDate={(d) => !chonDuoc(d)}
+          showToday={false}
+          onChange={(d) => {
+            if (d && chonDuoc(d)) {
+              setNgay(d)
+              onChange(null)
+            }
+          }}
+          cellRender={(d, info) => {
+            if (info.type !== 'date' || !dayjs.isDayjs(d)) return info.originNode
+            const n = soKhung.get(d.format('YYYY-MM-DD'))
+            const chon = ngay?.isSame(d, 'day')
+            return (
+              <div className="ant-picker-cell-inner" style={{ height: 'auto', lineHeight: 1.15, padding: '2px 4px', minWidth: 30 }}>
+                <div>{d.date()}</div>
+                <div style={{ fontSize: 9, minHeight: 10, color: chon ? '#fff' : n === 0 ? token.colorError : token.colorSuccess }}>
+                  {n === 0 ? 'Kín' : n || ''}
+                </div>
+              </div>
+            )
+          }}
+        />
+        <Typography.Paragraph type="secondary" style={{ fontSize: 12, margin: '6px 0 0' }}>
+          {ngay && <><b>{thuNgay(ngay)}</b>{soConTrong === 0 ? ' · đã kín lịch' : soConTrong ? ` · còn ${soConTrong} khung trống` : ''}. </>}
+          Số nhỏ dưới mỗi ngày trong lịch là số khung còn trống.
           {khiHetCho && ' Ngày đã kín chỗ có thể đăng ký danh sách chờ.'}
-        </Typography.Text>
+        </Typography.Paragraph>
       </Col>
-      <Col xs={24} md={13}>{danhSachKhung}</Col>
+      <Col xs={24} md={14}>{danhSachKhung}</Col>
     </Row>
   )
 }

@@ -20,7 +20,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import vn.vietbac.phongkham.chung.LoiNghiepVu;
 import vn.vietbac.phongkham.chung.TruyVan;
+import vn.vietbac.phongkham.dichvu.PhanQuyenService;
 import vn.vietbac.phongkham.dichvu.QuanLyTaiKhoanService;
+import vn.vietbac.phongkham.dichvu.TraCuuNhatKyService;
 import vn.vietbac.phongkham.xacthuc.CanQuyen;
 import vn.vietbac.phongkham.xacthuc.NguoiDung;
 
@@ -33,10 +35,15 @@ public class QuanLyTaiKhoanController {
     private static final Map<String, Object> OK = Map.of("ok", true);
 
     private final QuanLyTaiKhoanService qlTaiKhoan;
+    private final PhanQuyenService phanQuyen;
+    private final TraCuuNhatKyService traCuuNhatKy;
     private final TruyVan tv;
 
-    public QuanLyTaiKhoanController(QuanLyTaiKhoanService qlTaiKhoan, TruyVan tv) {
+    public QuanLyTaiKhoanController(QuanLyTaiKhoanService qlTaiKhoan, PhanQuyenService phanQuyen,
+                                    TraCuuNhatKyService traCuuNhatKy, TruyVan tv) {
         this.qlTaiKhoan = qlTaiKhoan;
+        this.phanQuyen = phanQuyen;
+        this.traCuuNhatKy = traCuuNhatKy;
         this.tv = tv;
     }
 
@@ -47,14 +54,14 @@ public class QuanLyTaiKhoanController {
                               @JsonProperty("hoc_ham_hoc_vi") String hocHamHocVi,
                               @JsonProperty("so_nam_kinh_nghiem") Integer soNamKinhNghiem,
                               @JsonProperty("gioi_thieu") String gioiThieu,
-                              @JsonProperty("ma_phong_phu_trach") Integer maPhongPhuTrach) {
+                              @JsonProperty("ma_phong_phu_trach") Integer maPhongPhuTrach, String khoa) {
     }
 
     public record LyDo(@JsonProperty("ly_do") String lyDo) {
     }
 
     public record VaiTroMoi(@JsonProperty("vai_tro") String vaiTro, @JsonProperty("ma_ck") Integer maCK,
-                            @JsonProperty("ma_phong_phu_trach") Integer maPhongPhuTrach) {
+                            @JsonProperty("ma_phong_phu_trach") Integer maPhongPhuTrach, String khoa) {
     }
 
     public record QuyenVaiTro(List<String> quyen) {
@@ -75,7 +82,7 @@ public class QuanLyTaiKhoanController {
     public Map<String, Object> taoNhanVien(@RequestBody NhanVienMoi b, NguoiDung nd) {
         return qlTaiKhoan.taoNhanVien(nd.maTK(), new QuanLyTaiKhoanService.NhanVienMoi(b.hoTen(), b.email(), b.sdt(),
                 b.loaiNhanVien(), b.ngaySinh(), b.gioiTinh(), b.maCK(), b.hocHamHocVi(), b.soNamKinhNghiem(),
-                b.gioiThieu(), b.maPhongPhuTrach()));
+                b.gioiThieu(), b.maPhongPhuTrach(), b.khoa()));
     }
 
     @PostMapping("/tai-khoan/{maTK}/khoa")
@@ -108,7 +115,7 @@ public class QuanLyTaiKhoanController {
     @PostMapping("/tai-khoan/{maTK}/vai-tro")
     @CanQuyen(QUAN_TRI)
     public Map<String, Object> ganVaiTro(@PathVariable Integer maTK, @RequestBody VaiTroMoi b, NguoiDung nd) {
-        qlTaiKhoan.ganVaiTro(maTK, b.vaiTro(), nd.maTK(), b.maCK(), b.maPhongPhuTrach());
+        qlTaiKhoan.ganVaiTro(maTK, b.vaiTro(), nd.maTK(), b.maCK(), b.maPhongPhuTrach(), b.khoa());
         return OK;
     }
 
@@ -146,20 +153,20 @@ public class QuanLyTaiKhoanController {
     @GetMapping("/phan-quyen")
     @CanQuyen("VAI_TRO.QUAN_LY")
     public Map<String, Object> bangPhanQuyen() {
-        return qlTaiKhoan.bangPhanQuyen();
+        return phanQuyen.bangPhanQuyen();
     }
 
     @PutMapping("/phan-quyen/{vaiTro}")
     @CanQuyen("VAI_TRO.QUAN_LY")
     public Map<String, Object> luuPhanQuyen(@PathVariable String vaiTro, @RequestBody QuyenVaiTro b, NguoiDung nd) {
-        qlTaiKhoan.capNhatQuyenVaiTro(vaiTro, b.quyen() == null ? List.of() : b.quyen(), nd.maTK());
+        phanQuyen.capNhatQuyenVaiTro(vaiTro, b.quyen() == null ? List.of() : b.quyen(), nd.maTK());
         return OK;
     }
 
     @PutMapping("/phan-quyen/tai-khoan/{maTK}")
     @CanQuyen("VAI_TRO.QUAN_LY")
     public Map<String, Object> luuQuyenTaiKhoan(@PathVariable Integer maTK, @RequestBody QuyenVaiTro b, NguoiDung nd) {
-        qlTaiKhoan.capNhatQuyenTaiKhoan(maTK, b.quyen() == null ? List.of() : b.quyen(), nd.maTK());
+        phanQuyen.capNhatQuyenTaiKhoan(maTK, b.quyen() == null ? List.of() : b.quyen(), nd.maTK());
         return OK;
     }
 
@@ -170,7 +177,7 @@ public class QuanLyTaiKhoanController {
             @RequestParam(value = "den_ngay", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate denNgay,
             @RequestParam(value = "hanh_dong", required = false) String hanhDong,
             @RequestParam(value = "tu_khoa", required = false) String tuKhoa) {
-        return qlTaiKhoan.nhatKyThaoTac(tuNgay, denNgay, hanhDong, null, null, tuKhoa, 500);
+        return traCuuNhatKy.nhatKyThaoTac(tuNgay, denNgay, hanhDong, null, null, tuKhoa, 500);
     }
 
     @GetMapping("/nhat-ky/truy-cap-ho-so")
@@ -181,7 +188,7 @@ public class QuanLyTaiKhoanController {
             @RequestParam(value = "thao_tac", required = false) String thaoTac,
             @RequestParam(value = "tu_khoa", required = false) String tuKhoa,
             @RequestParam(value = "ngoai_dieu_tri", defaultValue = "false") boolean ngoaiDieuTri) {
-        return qlTaiKhoan.nhatKyTruyCap(tuNgay, denNgay, thaoTac, tuKhoa, ngoaiDieuTri);
+        return traCuuNhatKy.nhatKyTruyCap(tuNgay, denNgay, thaoTac, tuKhoa, ngoaiDieuTri);
     }
 
     // ---------- Danh mục ----------

@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import vn.vietbac.phongkham.chung.ChuanHoa;
 import vn.vietbac.phongkham.chung.DongHo;
+import vn.vietbac.phongkham.chung.KhoaBacSi;
 import vn.vietbac.phongkham.chung.LoiNghiepVu;
 import vn.vietbac.phongkham.chung.MatKhau;
 import vn.vietbac.phongkham.chung.TruyVan;
@@ -38,11 +39,6 @@ import vn.vietbac.phongkham.thucthe.VaiTro;
 @Service
 public class QuanLyTaiKhoanService {
 
-    /** BR11: bác sĩ cận lâm sàng phụ trách đúng loại phòng. */
-    static final Map<String, List<String>> PHONG_CUA_VAI_TRO = Map.of(
-            "BS_XET_NGHIEM", List.of("XET_NGHIEM"),
-            "BS_CDHA", List.of("X_QUANG", "SIEU_AM"),
-            "BS_NOI_SOI", List.of("NOI_SOI"));
     /** Bỏ các quyền này khỏi quản trị viên sẽ khóa luôn màn hình quản trị. */
     static final Set<String> QUYEN_GIU_CHO_QUAN_TRI = Set.of("TAI_KHOAN.QUAN_LY", "VAI_TRO.QUAN_LY");
     static final String TEN_NGUOI = "COALESCE(nv.HoTen, bn.HoTen, tk.Email, tk.SDT)";
@@ -56,8 +52,10 @@ public class QuanLyTaiKhoanService {
     private final NhatKyService nhatKy;
     private final TruyVan tv;
     private final DongHo dongHo;
+    private final TraCuuNhatKyService traCuuNhatKy;
 
-    public QuanLyTaiKhoanService(TaiKhoanRepository taiKhoanRepo, NhanVienRepository nhanVienRepo, VaiTroRepository vaiTroRepo, QuyenRepository quyenRepo, XacThucService xacThuc, ThongBaoService thongBao, NhatKyService nhatKy, TruyVan tv, DongHo dongHo) {
+    public QuanLyTaiKhoanService(TaiKhoanRepository taiKhoanRepo, NhanVienRepository nhanVienRepo, VaiTroRepository vaiTroRepo, QuyenRepository quyenRepo, XacThucService xacThuc, ThongBaoService thongBao, NhatKyService nhatKy, TruyVan tv, DongHo dongHo,
+                                 TraCuuNhatKyService traCuuNhatKy) {
         this.taiKhoanRepo = taiKhoanRepo;
         this.nhanVienRepo = nhanVienRepo;
         this.vaiTroRepo = vaiTroRepo;
@@ -67,11 +65,16 @@ public class QuanLyTaiKhoanService {
         this.nhatKy = nhatKy;
         this.tv = tv;
         this.dongHo = dongHo;
+        this.traCuuNhatKy = traCuuNhatKy;
     }
 
     public record NhanVienMoi(String hoTen, String email, String sdt, String loaiNhanVien, LocalDate ngaySinh,
                               String gioiTinh, Integer maCK, String hocHamHocVi, Integer soNamKinhNghiem,
-                              String gioiThieu, Integer maPhongPhuTrach) {
+                              String gioiThieu, Integer maPhongPhuTrach, String khoa) {
+    }
+
+    /** Chuyên môn đã kiểm tra: khoa (bác sĩ), chuyên khoa (khoa Khám bệnh), phòng phụ trách (khoa cận lâm sàng). */
+    record ChuyenMon(String khoa, Integer maCK, Integer maPhong) {
     }
 
     // ================= Hàm dùng chung =================
@@ -92,24 +95,34 @@ public class QuanLyTaiKhoanService {
         return vaiTroRepo.findByMaCode(maCode).map(VaiTro::getTenVaiTro).orElse(maCode);
     }
 
-    /** Bác sĩ lâm sàng cần chuyên khoa; bác sĩ CLS cần phòng phụ trách đúng loại (BR11). Trả về {MaCK, MaPhong}. */
-    private Integer[] kiemTraChuyenMon(String loai, Integer maCK, Integer maPhong) {
+    /**
+     * Bác sĩ chọn khoa (mặc định Khám bệnh): khoa Khám bệnh cần chuyên khoa; khoa cận lâm sàng cần phòng phụ trách
+     * đúng loại (BR11). Vai trò khác không có khoa, chuyên khoa, phòng phụ trách.
+     */
+    private ChuyenMon kiemTraChuyenMon(String loai, String khoa, Integer maCK, Integer maPhong) {
         if (!XacThucService.VAI_TRO_NHAN_VIEN.contains(loai)) {
             throw new LoiNghiepVu("Vai trò nhân viên không hợp lệ");
         }
-        if (loai.equals("BAC_SI") && (maCK == null || tv.dem(
-                "SELECT COUNT(*) FROM ChuyenKhoa WHERE MaCK = ? AND TrangThai = 'HOAT_DONG'", maCK) == 0)) {
-            throw new LoiNghiepVu("Bác sĩ phải thuộc một chuyên khoa đang hoạt động");
+        if (!loai.equals("BAC_SI")) {
+            return new ChuyenMon(null, null, null);
         }
-        List<String> loaiPhong = PHONG_CUA_VAI_TRO.get(loai);
-        if (loaiPhong != null) {
-            String lp = maPhong == null ? null
-                    : tv.giaTri("SELECT LoaiPhong FROM Phong WHERE MaPhong = ? AND TrangThai = 'HOAT_DONG'", maPhong);
-            if (lp == null || !loaiPhong.contains(lp)) {
-                throw new LoiNghiepVu("Phòng phụ trách không phù hợp với vai trò của bác sĩ");
+        String k = khoa == null || khoa.isBlank() ? KhoaBacSi.KHAM_BENH : khoa;
+        if (!KhoaBacSi.hopLe(k)) {
+            throw new LoiNghiepVu("Khoa của bác sĩ không hợp lệ");
+        }
+        if (!KhoaBacSi.laCanLamSang(k)) {
+            if (maCK == null || tv.dem("SELECT COUNT(*) FROM ChuyenKhoa WHERE MaCK = ? AND TrangThai = 'HOAT_DONG'",
+                    maCK) == 0) {
+                throw new LoiNghiepVu("Bác sĩ khoa Khám bệnh phải thuộc một chuyên khoa đang hoạt động");
             }
+            return new ChuyenMon(k, maCK, null);
         }
-        return new Integer[] {loai.equals("BAC_SI") ? maCK : null, loaiPhong != null ? maPhong : null};
+        String lp = maPhong == null ? null
+                : tv.giaTri("SELECT LoaiPhong FROM Phong WHERE MaPhong = ? AND TrangThai = 'HOAT_DONG'", maPhong);
+        if (lp == null || !KhoaBacSi.LOAI_PHONG.get(k).contains(lp)) {
+            throw new LoiNghiepVu("Phòng phụ trách không thuộc khoa " + KhoaBacSi.TEN.get(k));
+        }
+        return new ChuyenMon(k, null, maPhong);
     }
 
     // ================= Danh sách, tạo, khóa, xóa tài khoản =================
@@ -133,7 +146,7 @@ public class QuanLyTaiKhoanService {
         return tv.ds("""
                 SELECT tk.MaTK, tk.Email, tk.SDT, vt.MaCode AS VaiTro, vt.TenVaiTro, tk.TrangThai, tk.LyDoKhoa,
                        tk.KhoaDen, tk.LanDangNhapCuoi, tk.NgayTao, nv.MaNV, bn.MaBN,
-                       COALESCE(nv.HoTen, bn.HoTen) AS HoTen
+                       COALESCE(nv.HoTen, bn.HoTen) AS HoTen, nv.Khoa
                 FROM TaiKhoan tk JOIN VaiTro vt ON vt.MaVaiTro = tk.MaVaiTro
                 LEFT JOIN NhanVien nv ON nv.MaTK = tk.MaTK LEFT JOIN BenhNhan bn ON bn.MaTK = tk.MaTK
                 WHERE %s ORDER BY tk.MaTK""".formatted(String.join(" AND ", dk)), ts.toArray());
@@ -152,7 +165,7 @@ public class QuanLyTaiKhoanService {
         String email = ChuanHoa.email(b.email());
         String sdt = ChuanHoa.sdt(b.sdt());
         String matKhau = MatKhau.matKhauTam();
-        Integer[] cm = kiemTraChuyenMon(b.loaiNhanVien(), b.maCK(), b.maPhongPhuTrach());
+        ChuyenMon cm = kiemTraChuyenMon(b.loaiNhanVien(), b.khoa(), b.maCK(), b.maPhongPhuTrach());
         xacThuc.kiemTraTrungTaiKhoan(email, sdt, null);
 
         TaiKhoan tk = new TaiKhoan();
@@ -173,11 +186,12 @@ public class QuanLyTaiKhoanService {
         nv.setSdt(sdt);
         nv.setEmail(email);
         nv.setLoaiNhanVien(b.loaiNhanVien());
-        nv.setMaCK(cm[0]);
+        nv.setKhoa(cm.khoa());
+        nv.setMaCK(cm.maCK());
         nv.setHocHamHocVi(ChuanHoa.rongLaNull(b.hocHamHocVi()));
         nv.setSoNamKinhNghiem(b.soNamKinhNghiem());
         nv.setGioiThieu(ChuanHoa.rongLaNull(b.gioiThieu()));
-        nv.setMaPhongPhuTrach(cm[1]);
+        nv.setMaPhongPhuTrach(cm.maPhong());
         nhanVienRepo.save(nv);
 
         nhatKy.taiKhoan(maTKQuanTri, "TAO_TAI_KHOAN", tk.getMaTK(), "Tạo tài khoản nhân viên " + hoTen);
@@ -272,7 +286,7 @@ public class QuanLyTaiKhoanService {
         nhatKy.taiKhoan(maTKQuanTri, "XOA_TAI_KHOAN", maTK, chiTiet);
     }
 
-    private static boolean viPhamKhoaNgoai(Throwable e) {
+    static boolean viPhamKhoaNgoai(Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause()) {
             if (t instanceof SQLIntegrityConstraintViolationException) {
                 return true;
@@ -303,9 +317,13 @@ public class QuanLyTaiKhoanService {
         return matKhau;
     }
 
-    /** UC2.6: đổi vai trò nhân viên (bệnh nhân không đổi sang vai trò nhân viên), có ghi nhật ký. */
+    /**
+     * UC2.6: đổi vai trò nhân viên (bệnh nhân không đổi sang vai trò nhân viên), hoặc đổi khoa, chuyên khoa, phòng
+     * phụ trách của bác sĩ; có ghi nhật ký.
+     */
     @Transactional
-    public void ganVaiTro(Integer maTK, String vaiTroMoi, Integer maTKQuanTri, Integer maCK, Integer maPhong) {
+    public void ganVaiTro(Integer maTK, String vaiTroMoi, Integer maTKQuanTri, Integer maCK, Integer maPhong,
+                          String khoa) {
         if (maTK.equals(maTKQuanTri)) {
             throw new LoiNghiepVu("Không thể tự đổi vai trò của mình");
         }
@@ -314,154 +332,35 @@ public class QuanLyTaiKhoanService {
         if (nv == null) {
             throw new LoiNghiepVu("Chỉ đổi được vai trò của tài khoản nhân viên");
         }
-        Integer[] cm = kiemTraChuyenMon(vaiTroMoi, maCK, maPhong);
+        ChuyenMon cm = kiemTraChuyenMon(vaiTroMoi, khoa, maCK, maPhong);
         String cu = tk.getVaiTro().getMaCode();
+        boolean dangKham = KhoaBacSi.KHAM_BENH.equals(nv.getKhoa());
         if (cu.equals("QUAN_TRI") && !vaiTroMoi.equals("QUAN_TRI") && !conQuanTriKhac(maTK)) {
             throw new LoiNghiepVu("Phải còn ít nhất một quản trị viên hoạt động");
         }
-        if (cu.equals("BAC_SI") && !vaiTroMoi.equals("BAC_SI") && tv.dem(
+        if (dangKham && !KhoaBacSi.KHAM_BENH.equals(cm.khoa()) && tv.dem(
                 "SELECT COUNT(*) FROM CaLamViec WHERE MaBS = ? AND NgayLam >= ?", nv.getMaNV(), dongHo.homNay()) > 0) {
-            throw new LoiNghiepVu("Bác sĩ còn ca làm việc sắp tới, hãy xử lý lịch trước khi đổi vai trò");
+            throw new LoiNghiepVu("Bác sĩ còn ca làm việc sắp tới, hãy xử lý lịch trước khi đổi vai trò hoặc khoa");
         }
+        String truoc = tenVaiTro(cu) + (nv.getKhoa() != null ? " (" + KhoaBacSi.TEN.get(nv.getKhoa()) + ")" : "");
         tk.setVaiTro(xacThuc.vaiTro(vaiTroMoi));
-        tv.capNhat("DELETE FROM TaiKhoanBoQuyen WHERE MaTK = ?", maTK); // vai trò mới: nhận đủ quyền của vai trò
+        if (!cu.equals(vaiTroMoi)) {
+            tv.capNhat("DELETE FROM TaiKhoanBoQuyen WHERE MaTK = ?", maTK); // vai trò mới: nhận đủ quyền của vai trò
+        }
         nv.setLoaiNhanVien(vaiTroMoi);
-        nv.setMaCK(cm[0]);
-        nv.setMaPhongPhuTrach(cm[1]);
-        nhatKy.taiKhoan(maTKQuanTri, "GAN_VAI_TRO", maTK, tenVaiTro(cu) + " -> " + tenVaiTro(vaiTroMoi));
+        nv.setKhoa(cm.khoa());
+        nv.setMaCK(cm.maCK());
+        nv.setMaPhongPhuTrach(cm.maPhong());
+        String sau = tenVaiTro(vaiTroMoi) + (cm.khoa() != null ? " (" + KhoaBacSi.TEN.get(cm.khoa()) + ")" : "");
+        nhatKy.taiKhoan(maTKQuanTri, "GAN_VAI_TRO", maTK, truoc + " -> " + sau);
         thongBao.taiKhoan(maTK, "TAI_KHOAN", "Vai trò đã thay đổi",
                 "Vai trò tài khoản của bạn đã được cập nhật, vui lòng đăng nhập lại để dùng chức năng mới.");
-    }
-
-    // ================= Phân quyền (UC2.7) =================
-
-    /** Vai trò (kèm số tài khoản), danh mục quyền theo nhóm chức năng và quyền đang gán. */
-    @Transactional(readOnly = true)
-    public Map<String, Object> bangPhanQuyen() {
-        List<Map<String, Object>> vaiTro = tv.ds("""
-                SELECT vt.MaVaiTro, vt.MaCode, vt.TenVaiTro, vt.MoTa, COUNT(tk.MaTK) AS SoTaiKhoan
-                FROM VaiTro vt LEFT JOIN TaiKhoan tk ON tk.MaVaiTro = vt.MaVaiTro
-                GROUP BY vt.MaVaiTro ORDER BY vt.MaVaiTro""");
-        List<Map<String, Object>> quyen = tv.ds("SELECT MaQuyen, MaCode, TenQuyen, NhomChucNang FROM Quyen ORDER BY MaQuyen");
-        Map<String, List<String>> gan = new LinkedHashMap<>();
-        vaiTro.forEach(v -> gan.put((String) v.get("MaCode"), new ArrayList<>()));
-        for (Map<String, Object> r : tv.ds("""
-                SELECT vt.MaCode AS VaiTro, q.MaCode AS Quyen FROM VaiTroQuyen vq
-                JOIN VaiTro vt ON vt.MaVaiTro = vq.MaVaiTro JOIN Quyen q ON q.MaQuyen = vq.MaQuyen""")) {
-            gan.get((String) r.get("VaiTro")).add((String) r.get("Quyen"));
-        }
-        Map<String, List<String>> nhomVaiTro = new LinkedHashMap<>();
-        vaiTro.forEach(v -> nhomVaiTro.put((String) v.get("MaCode"), new ArrayList<>()));
-        for (Map<String, Object> r : tv.ds("""
-                SELECT vt.MaCode AS VaiTro, n.NhomChucNang FROM VaiTroNhomChucNang n
-                JOIN VaiTro vt ON vt.MaVaiTro = n.MaVaiTro""")) {
-            nhomVaiTro.get((String) r.get("VaiTro")).add((String) r.get("NhomChucNang"));
-        }
-        Map<Integer, List<String>> boRieng = new LinkedHashMap<>();
-        for (Map<String, Object> r : tv.ds("""
-                SELECT b.MaTK, q.MaCode FROM TaiKhoanBoQuyen b JOIN Quyen q ON q.MaQuyen = b.MaQuyen
-                ORDER BY b.MaTK, q.MaQuyen""")) {
-            boRieng.computeIfAbsent((Integer) r.get("MaTK"), k -> new ArrayList<>()).add((String) r.get("MaCode"));
-        }
-        Map<String, Object> kq = new LinkedHashMap<>();
-        kq.put("vai_tro", vaiTro);
-        kq.put("quyen", quyen);
-        kq.put("gan", gan);
-        kq.put("nhom_vai_tro", nhomVaiTro);
-        kq.put("bo_rieng", boRieng);
-        return kq;
-    }
-
-    /** Thay toàn bộ quyền của một vai trò; nhật ký ghi phần thêm/bỏ bằng tên quyền. */
-    @Transactional
-    public void capNhatQuyenVaiTro(String maVaiTro, List<String> dsQuyen, Integer maTKQuanTri) {
-        Set<String> moi = new HashSet<>(dsQuyen);
-        if (maVaiTro.equals("QUAN_TRI") && !moi.containsAll(QUYEN_GIU_CHO_QUAN_TRI)) {
-            throw new LoiNghiepVu("Không thể bỏ quyền quản lý tài khoản, vai trò của quản trị viên");
-        }
-        VaiTro vt = xacThuc.vaiTro(maVaiTro);
-        List<Quyen> timThay = moi.isEmpty() ? List.of() : quyenRepo.findByMaCodeIn(moi);
-        Set<String> thieu = new TreeSet<>(moi);
-        timThay.forEach(q -> thieu.remove(q.getMaCode()));
-        if (!thieu.isEmpty()) {
-            throw new LoiNghiepVu("Không có quyền: " + String.join(", ", thieu));
-        }
-        // Chỉ gán được quyền thuộc nhóm chức năng của vai trò (VaiTroNhomChucNang)
-        Set<String> nhomDuocPhep = tv.ds("SELECT NhomChucNang FROM VaiTroNhomChucNang WHERE MaVaiTro = ?", vt.getMaVaiTro())
-                .stream().map(r -> (String) r.get("NhomChucNang")).collect(Collectors.toSet());
-        List<String> ngoaiNhom = timThay.stream().filter(q -> !nhomDuocPhep.contains(q.getNhomChucNang()))
-                .map(Quyen::getTenQuyen).sorted().toList();
-        if (!ngoaiNhom.isEmpty()) {
-            throw new LoiNghiepVu("Vai trò " + vt.getTenVaiTro() + " không có nhóm chức năng của quyền: "
-                    + String.join(", ", ngoaiNhom));
-        }
-        Set<String> cu = vt.getQuyen().stream().map(Quyen::getMaCode).collect(Collectors.toSet());
-        vt.getQuyen().clear();
-        vt.getQuyen().addAll(timThay);
-        // Quyền đã bỏ khỏi vai trò thì dòng bỏ riêng của quyền đó không còn ý nghĩa
-        List<Object> thamSo = new ArrayList<>(List.of(vt.getMaVaiTro()));
-        thamSo.addAll(moi);
-        tv.capNhat("""
-                DELETE b FROM TaiKhoanBoQuyen b JOIN TaiKhoan tk ON tk.MaTK = b.MaTK JOIN Quyen q ON q.MaQuyen = b.MaQuyen
-                WHERE tk.MaVaiTro = ?""" + (moi.isEmpty() ? "" : " AND q.MaCode NOT IN ("
-                        + String.join(",", Collections.nCopies(moi.size(), "?")) + ")"), thamSo.toArray());
-
-        Map<String, String> ten = quyenRepo.findAll().stream()
-                .collect(Collectors.toMap(Quyen::getMaCode, Quyen::getTenQuyen));
-        List<String> them = new TreeSet<>(moi).stream().filter(q -> !cu.contains(q)).map(ten::get).toList();
-        List<String> bo = new TreeSet<>(cu).stream().filter(q -> !moi.contains(q)).map(ten::get).toList();
-        List<String> phan = new ArrayList<>();
-        if (!them.isEmpty()) phan.add("Thêm: " + String.join(", ", them));
-        if (!bo.isEmpty()) phan.add("Bỏ: " + String.join(", ", bo));
-        nhatKy.ghi(maTKQuanTri, "CAP_NHAT_QUYEN", "VaiTro", vt.getMaVaiTro(),
-                phan.isEmpty() ? "Không thay đổi" : String.join("; ", phan));
-    }
-
-    /**
-     * Phân quyền riêng một tài khoản: chỉ chọn trong các quyền của vai trò, quyền không chọn bị bỏ riêng
-     * với tài khoản này. Có hiệu lực ngay ở yêu cầu kế tiếp của tài khoản đó.
-     */
-    @Transactional
-    public void capNhatQuyenTaiKhoan(Integer maTK, List<String> dsQuyen, Integer maTKQuanTri) {
-        TaiKhoan tk = taiKhoan(maTK);
-        VaiTro vt = tk.getVaiTro();
-        Set<String> moi = new HashSet<>(dsQuyen);
-        Map<String, Quyen> cuaVaiTro = vt.getQuyen().stream()
-                .collect(Collectors.toMap(Quyen::getMaCode, Function.identity()));
-        Set<String> ngoai = new TreeSet<>(moi);
-        ngoai.removeAll(cuaVaiTro.keySet());
-        if (!ngoai.isEmpty()) {
-            throw new LoiNghiepVu("Chỉ chọn được quyền thuộc vai trò " + vt.getTenVaiTro() + ": " + String.join(", ", ngoai));
-        }
-        if (vt.getMaCode().equals("QUAN_TRI") && !moi.containsAll(QUYEN_GIU_CHO_QUAN_TRI)) {
-            throw new LoiNghiepVu("Không thể bỏ quyền quản lý tài khoản, vai trò của quản trị viên");
-        }
-        Set<String> cu = new HashSet<>(cuaVaiTro.keySet());
-        tv.ds("""
-                SELECT q.MaCode FROM TaiKhoanBoQuyen b JOIN Quyen q ON q.MaQuyen = b.MaQuyen WHERE b.MaTK = ?""", maTK)
-                .forEach(r -> cu.remove((String) r.get("MaCode")));
-
-        tv.capNhat("DELETE FROM TaiKhoanBoQuyen WHERE MaTK = ?", maTK);
-        for (Quyen q : cuaVaiTro.values()) {
-            if (!moi.contains(q.getMaCode())) {
-                tv.capNhat("INSERT INTO TaiKhoanBoQuyen (MaTK, MaQuyen) VALUES (?, ?)", maTK, q.getMaQuyen());
-            }
-        }
-
-        List<String> them = new TreeSet<>(moi).stream().filter(q -> !cu.contains(q))
-                .map(q -> cuaVaiTro.get(q).getTenQuyen()).toList();
-        List<String> bo = new TreeSet<>(cu).stream().filter(q -> !moi.contains(q))
-                .map(q -> cuaVaiTro.get(q).getTenQuyen()).toList();
-        List<String> phan = new ArrayList<>();
-        if (!them.isEmpty()) phan.add("Thêm: " + String.join(", ", them));
-        if (!bo.isEmpty()) phan.add("Bỏ: " + String.join(", ", bo));
-        nhatKy.taiKhoan(maTKQuanTri, "CAP_NHAT_QUYEN", maTK, phan.isEmpty() ? "Không thay đổi" : String.join("; ", phan));
     }
 
     // ================= Hồ sơ nhân viên, chi tiết tài khoản =================
 
     /** Các trường sửa được và cách đọc/ghi trên entity NhanVien. */
-    private static final Map<String, Function<NhanVien, Object>> DOC = Map.of(
+    static final Map<String, Function<NhanVien, Object>> DOC = Map.of(
             "HoTen", NhanVien::getHoTen, "NgaySinh", NhanVien::getNgaySinh, "GioiTinh", NhanVien::getGioiTinh,
             "SDT", NhanVien::getSdt, "Email", NhanVien::getEmail, "DiaChi", NhanVien::getDiaChi,
             "HocHamHocVi", NhanVien::getHocHamHocVi, "SoNamKinhNghiem", NhanVien::getSoNamKinhNghiem,
@@ -523,11 +422,11 @@ public class QuanLyTaiKhoanService {
                 .collect(Collectors.joining("; ")));
     }
 
-    private static String hien(Object v) {
+    static String hien(Object v) {
         return v == null ? "—" : String.valueOf(v);
     }
 
-    private static void ghi(NhanVien nv, String truong, Object v) {
+    static void ghi(NhanVien nv, String truong, Object v) {
         switch (truong) {
             case "HoTen" -> nv.setHoTen((String) v);
             case "NgaySinh" -> nv.setNgaySinh(v == null ? null : LocalDate.parse(String.valueOf(v)));
@@ -562,7 +461,7 @@ public class QuanLyTaiKhoanService {
         tk.put("Phien", tv.ds("""
                 SELECT MaPhien, ThietBi, NgayTao, HetHan FROM PhienDangNhap
                 WHERE MaTK = ? AND DaThuHoi = FALSE AND HetHan > ? ORDER BY NgayTao DESC""", maTK, dongHo.bayGio()));
-        tk.put("NhatKy", nhatKyThaoTac(null, null, null, null, maTK, null, 50));
+        tk.put("NhatKy", traCuuNhatKy.nhatKyThaoTac(null, null, null, null, maTK, null, 50));
         return tk;
     }
 
@@ -575,97 +474,4 @@ public class QuanLyTaiKhoanService {
         return so;
     }
 
-    // ================= Nhật ký (UC2.8) =================
-
-    /**
-     * Nhật ký thao tác quản trị. maTK: người thực hiện; maTKLienQuan: tài khoản là người thực hiện
-     * hoặc đối tượng bị tác động.
-     */
-    @Transactional(readOnly = true)
-    public List<Map<String, Object>> nhatKyThaoTac(LocalDate tuNgay, LocalDate denNgay, String hanhDong, Integer maTK,
-                                                   Integer maTKLienQuan, String tuKhoa, int gioiHan) {
-        List<String> dk = new ArrayList<>(List.of("1 = 1"));
-        List<Object> ts = new ArrayList<>();
-        if (tuNgay != null) {
-            dk.add("nk.ThoiGian >= ?");
-            ts.add(tuNgay);
-        }
-        if (denNgay != null) {
-            dk.add("nk.ThoiGian < ?");
-            ts.add(denNgay.plusDays(1));
-        }
-        if (hanhDong != null && !hanhDong.isBlank()) {
-            dk.add("nk.HanhDong = ?");
-            ts.add(hanhDong);
-        }
-        if (maTK != null) {
-            dk.add("nk.MaTK = ?");
-            ts.add(maTK);
-        }
-        if (maTKLienQuan != null) {
-            dk.add("(nk.MaTK = ? OR (nk.DoiTuong = 'TaiKhoan' AND nk.MaDoiTuong = ?))");
-            ts.add(maTKLienQuan);
-            ts.add(String.valueOf(maTKLienQuan));
-        }
-        if (tuKhoa != null && !tuKhoa.isBlank()) {
-            dk.add("(nk.ChiTiet LIKE ? OR nk.MaDoiTuong LIKE ? OR " + TEN_NGUOI
-                    + " LIKE ? OR COALESCE(nv2.HoTen, bn2.HoTen, tk2.Email) LIKE ?)");
-            for (int i = 0; i < 4; i++) ts.add("%" + tuKhoa + "%");
-        }
-        ts.add(gioiHan);
-        return tv.ds("""
-                SELECT nk.MaNK, nk.ThoiGian, nk.HanhDong, nk.DoiTuong, nk.MaDoiTuong, nk.ChiTiet, nk.MaTK,
-                       %s AS NguoiThucHien, vt.MaCode AS VaiTroNguoiThucHien,
-                       COALESCE(nv2.HoTen, bn2.HoTen, tk2.Email, tk2.SDT, CONCAT('Vai trò ', vt2.TenVaiTro)) AS TenDoiTuong
-                FROM NhatKyThaoTac nk
-                LEFT JOIN TaiKhoan tk ON tk.MaTK = nk.MaTK LEFT JOIN VaiTro vt ON vt.MaVaiTro = tk.MaVaiTro
-                LEFT JOIN NhanVien nv ON nv.MaTK = tk.MaTK LEFT JOIN BenhNhan bn ON bn.MaTK = tk.MaTK
-                LEFT JOIN TaiKhoan tk2 ON nk.DoiTuong = 'TaiKhoan' AND tk2.MaTK = nk.MaDoiTuong
-                LEFT JOIN NhanVien nv2 ON nv2.MaTK = tk2.MaTK LEFT JOIN BenhNhan bn2 ON bn2.MaTK = tk2.MaTK
-                LEFT JOIN VaiTro vt2 ON nk.DoiTuong = 'VaiTro' AND vt2.MaVaiTro = nk.MaDoiTuong
-                WHERE %s ORDER BY nk.ThoiGian DESC, nk.MaNK DESC LIMIT ?""".formatted(TEN_NGUOI, String.join(" AND ", dk)),
-                ts.toArray());
-    }
-
-    /**
-     * Ai đã truy cập hồ sơ bệnh án của ai, khi nào. ngoaiDieuTri=true: chỉ các lần người truy cập không phải
-     * bác sĩ điều trị và cũng không phải chính bệnh nhân (dấu hiệu cần rà soát).
-     */
-    @Transactional(readOnly = true)
-    public List<Map<String, Object>> nhatKyTruyCap(LocalDate tuNgay, LocalDate denNgay, String thaoTac, String tuKhoa,
-                                                   boolean ngoaiDieuTri) {
-        List<String> dk = new ArrayList<>(List.of("1 = 1"));
-        List<Object> ts = new ArrayList<>();
-        if (tuNgay != null) {
-            dk.add("nk.ThoiGian >= ?");
-            ts.add(tuNgay);
-        }
-        if (denNgay != null) {
-            dk.add("nk.ThoiGian < ?");
-            ts.add(denNgay.plusDays(1));
-        }
-        if (thaoTac != null && !thaoTac.isBlank()) {
-            dk.add("nk.ThaoTac = ?");
-            ts.add(thaoTac);
-        }
-        if (tuKhoa != null && !tuKhoa.isBlank()) {
-            dk.add("(" + TEN_NGUOI + " LIKE ? OR bnhs.HoTen LIKE ? OR lk.MaLichHen LIKE ?)");
-            for (int i = 0; i < 3; i++) ts.add("%" + tuKhoa + "%");
-        }
-        if (ngoaiDieuTri) {
-            dk.add("nk.MaTK <> bsdt.MaTK AND (bnhs.MaTK IS NULL OR nk.MaTK <> bnhs.MaTK)");
-        }
-        return tv.ds("""
-                SELECT nk.MaNK, nk.ThoiGian, nk.ThaoTac, nk.MaTK, %s AS NguoiTruyCap,
-                       vt.MaCode AS VaiTro, hs.MaHSBA, lk.MaLK, lk.MaLichHen, lk.NgayKham,
-                       bnhs.MaBN, bnhs.HoTen AS BenhNhan, bsdt.HoTen AS BacSiDieuTri,
-                       (nk.MaTK = bsdt.MaTK) AS LaBacSiDieuTri, (nk.MaTK = bnhs.MaTK) AS LaChinhBenhNhan
-                FROM NhatKyTruyCapHoSo nk
-                JOIN HoSoBenhAn hs ON hs.MaHSBA = nk.MaHSBA JOIN LuotKham lk ON lk.MaLK = hs.MaLK
-                JOIN BenhNhan bnhs ON bnhs.MaBN = lk.MaBN JOIN NhanVien bsdt ON bsdt.MaNV = lk.MaBS
-                JOIN TaiKhoan tk ON tk.MaTK = nk.MaTK JOIN VaiTro vt ON vt.MaVaiTro = tk.MaVaiTro
-                LEFT JOIN NhanVien nv ON nv.MaTK = tk.MaTK LEFT JOIN BenhNhan bn ON bn.MaTK = tk.MaTK
-                WHERE %s ORDER BY nk.ThoiGian DESC, nk.MaNK DESC LIMIT 500""".formatted(TEN_NGUOI, String.join(" AND ", dk)),
-                ts.toArray());
-    }
 }

@@ -1,15 +1,16 @@
 import { CheckCircleFilled, LeftOutlined, LinkOutlined, PrinterOutlined, ReloadOutlined, RightOutlined, WalletOutlined } from '@ant-design/icons'
 import {
-  Alert, App, Badge, Button, Card, Col, DatePicker, Divider, Flex, Input, InputNumber, Modal, QRCode, Radio, Row, Skeleton,
+  Alert, App, Badge, Button, Card, Col, Divider, Flex, Input, InputNumber, Modal, QRCode, Radio, Row, Skeleton,
   Space, Tabs, Tag, Typography, type TableProps,
 } from 'antd'
+import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import BangThichUng from '@/components/BangThichUng'
 import LapPhieuHoan from '@/components/LapPhieuHoan'
 import XemHoaDon, { inHoaDon } from '@/components/XemHoaDon'
-import { api, LoiApi, type DongHoaDon, type HinhThucThu, type HoaDon, type LenhMoMo } from '@/lib/api'
+import { api, LoiApi, type DongHoaDon, type HinhThucThu, type HoaDon, type HoaDonChoXacMinh, type LenhMoMo } from '@/lib/api'
 import { usePhien } from '@/lib/auth'
 import { goiYTienDua, SU_KIEN_SO_HOA_DON, TEN_HINH_THUC, tien, tuoi } from '@/lib/hangSo'
 
@@ -31,6 +32,8 @@ export default function ThanhToan() {
   const [dsCho, setDsCho] = useState<DongHoaDon[]>([])
   const [dsDaThu, setDsDaThu] = useState<DongHoaDon[]>([])
   const [dsHuy, setDsHuy] = useState<DongHoaDon[]>([])
+  const [dsBhyt, setDsBhyt] = useState<HoaDonChoXacMinh[]>([])
+  const [dangXacMinh, setDangXacMinh] = useState<number | null>(null)
   const [dangTai, setDangTai] = useState(false)
   const [moHd, setMoHd] = useState<number | null>(Number(params.get('hd')) || null)
 
@@ -46,19 +49,42 @@ export default function ThanhToan() {
       setDsCho(cho)
       setDsDaThu(da)
       setDsHuy(huy)
+      if (thuTien) setDsBhyt(await api.dsChoXacMinhBhyt())
       if (!tk) window.dispatchEvent(new CustomEvent(SU_KIEN_SO_HOA_DON, { detail: cho.length }))
     } catch (e) {
       message.error(e instanceof LoiApi ? e.message : 'Không tải được hóa đơn')
     } finally {
       setDangTai(false)
     }
-  }, [tuKhoa, ngay, message])
+  }, [tuKhoa, ngay, message, thuTien])
 
   useEffect(() => { tai() }, [tai])
   useEffect(() => {
     const id = setInterval(tai, 30_000)
     return () => clearInterval(id)
   }, [tai])
+
+  /** BR27: tra lại thẻ trên cổng giám định; hợp lệ thì hệ thống lập phiếu hoàn phần BHYT (chi ở trang Hoàn tiền). */
+  const xacMinh = async (h: HoaDonChoXacMinh) => {
+    setDangXacMinh(h.MaHD)
+    try {
+      const kq = await api.xacMinhBhyt(h.MaHD)
+      if (kq.TrangThaiBHYT === 'HOP_LE') {
+        message.success(Number(kq.so_tien_hoan) > 0
+          ? `Thẻ hợp lệ: đã lập phiếu hoàn ${tien(kq.so_tien_hoan)} cho ${h.HoTen}, chi tiền ở trang Hoàn tiền`
+          : 'Thẻ hợp lệ, không có khoản BHYT phải hoàn')
+      } else if (kq.TrangThaiBHYT === 'CHO_XAC_MINH') {
+        message.warning('Cổng giám định vẫn chưa có thẻ này, thử lại sau')
+      } else {
+        message.error(`Thẻ không hợp lệ: ${kq.ly_do}. Hóa đơn giữ theo giá dịch vụ`)
+      }
+      tai()
+    } catch (e) {
+      message.error(e instanceof LoiApi ? e.message : 'Không xác minh được thẻ')
+    } finally {
+      setDangXacMinh(null)
+    }
+  }
 
   const cot = (daThu: boolean): TableProps<DongHoaDon>['columns'] => [
     {
@@ -121,7 +147,7 @@ export default function ThanhToan() {
               <Flex gap={12} wrap align="center" justify="space-between" style={{ marginBottom: 12 }}>
                 <Space.Compact>
                   <Button icon={<LeftOutlined />} onClick={() => setNgay(ngay.subtract(1, 'day'))} aria-label="Ngày trước" />
-                  <DatePicker value={ngay} onChange={(d) => d && setNgay(d)} format="DD/MM/YYYY" allowClear={false}
+                  <ONhapNgay choGoThieuNam value={ngay} onChange={(d) => d && setNgay(d)} format="DD/MM/YYYY" allowClear={false}
                     style={{ width: 140 }} disabledDate={(d) => d.isAfter(dayjs(), 'day')} />
                   <Button icon={<RightOutlined />} onClick={() => setNgay(ngay.add(1, 'day'))} aria-label="Ngày sau"
                     disabled={ngay.isSame(dayjs(), 'day')} />
@@ -137,6 +163,37 @@ export default function ThanhToan() {
             </>
           ),
         },
+        ...(thuTien ? [{
+          key: 'bhyt', label: <Badge count={dsBhyt.length} offset={[10, -2]} size="small" color="gold">BHYT chờ xác minh</Badge>,
+          children: (
+            <>
+              <Typography.Paragraph type="secondary">
+                Thẻ BHYT chưa tra được trên cổng giám định lúc check-in (VD thẻ mới cấp): bệnh nhân thanh toán theo giá
+                dịch vụ, khi thẻ được xác minh thì hoàn phần BHYT chi trả (BR27).
+              </Typography.Paragraph>
+              <BangThichUng soCotTieuDe={1} rowKey="MaHD" size="middle" dataSource={dsBhyt} loading={dangTai}
+                locale={{ emptyText: 'Không có thẻ BHYT nào chờ xác minh' }} pagination={{ pageSize: 20, hideOnSinglePage: true }}
+                scroll={{ x: 'max-content' }}
+                columns={[
+                  { title: 'Bệnh nhân', key: 'bn', render: (_, h) => <div><Typography.Text strong>{h.HoTen}</Typography.Text><div><Typography.Text type="secondary" style={{ fontSize: 12 }}>{h.SDT}</Typography.Text></div></div> },
+                  { title: 'Hóa đơn', key: 'hd', render: (_, h) => <div>{h.MaSoHoaDon}<div><Typography.Text type="secondary" style={{ fontSize: 12 }}>{h.MaLichHen} · {dayjs(h.NgayKham).format('DD/MM')}</Typography.Text></div></div> },
+                  { title: 'Số thẻ', dataIndex: 'SoTheChoXacMinh' },
+                  { title: 'Tổng tiền', key: 'tong', align: 'right', render: (_, h) => tien(h.TongTien) },
+                  {
+                    title: '', key: 'thao_tac', align: 'right',
+                    render: (_, h) => (
+                      <Space>
+                        <Button size="small" onClick={() => setMoHd(h.MaHD)}>Xem</Button>
+                        {h.TrangThai === 'DA_THANH_TOAN'
+                          ? <Button size="small" type="primary" loading={dangXacMinh === h.MaHD} onClick={() => xacMinh(h)}>Xác minh lại thẻ</Button>
+                          : <Tag>Thu tiền trước khi xác minh</Tag>}
+                      </Space>
+                    ),
+                  },
+                ] satisfies TableProps<HoaDonChoXacMinh>['columns']} />
+            </>
+          ),
+        }] : []),
         {
           key: 'huy', label: 'Đã hủy',
           children: (

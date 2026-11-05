@@ -1,5 +1,6 @@
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
-import { App, Button, Card, Col, DatePicker, Flex, Form, Input, Radio, Row, Space, Tag, Typography, type TableProps } from 'antd'
+import { App, Button, Card, Col, Flex, Form, Input, Radio, Row, Space, Tag, Typography, type TableProps } from 'antd'
+import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -95,7 +96,7 @@ export default function DangKyCa() {
         <Card title={<><PlusOutlined /> Đăng ký ca mới</>}>
           <Form form={form} layout="vertical" onFinish={gui} initialValues={{ ca_lam: 'SANG' }} requiredMark={false}>
             <Form.Item name="ngay" label="Ngày làm" rules={[{ required: true, message: 'Chọn ngày' }]}>
-              <DatePicker format={(d) => thuNgay(d)} style={{ width: '100%' }} placeholder="Chọn ngày"
+              <ONhapNgay choGoThieuNam format="dd, DD/MM/YYYY" style={{ width: '100%' }} placeholder="Chọn ngày"
                 disabledDate={(d) => !d.isAfter(dayjs(), 'day') || d.isAfter(dayjs().add(62, 'day')) || d.day() === 0} />
             </Form.Item>
             <Form.Item name="ca_lam" label="Ca">

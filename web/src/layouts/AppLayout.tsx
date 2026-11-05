@@ -1,17 +1,18 @@
 import {
   AppstoreOutlined, AuditOutlined, BarChartOutlined, CalendarOutlined, ClusterOutlined, FileProtectOutlined, CarryOutOutlined, DollarOutlined, DownOutlined, ExperimentOutlined, EyeOutlined, FileSearchOutlined, FormOutlined, HomeOutlined, KeyOutlined,
   LogoutOutlined, MedicineBoxOutlined, MenuOutlined, MonitorOutlined, MoreOutlined, PhoneOutlined, SafetyCertificateOutlined, ScheduleOutlined, SettingOutlined, SolutionOutlined,
-  RollbackOutlined, TableOutlined, TeamOutlined, UserOutlined, WalletOutlined, CommentOutlined, LikeOutlined, StarOutlined,
+  MessageOutlined, RollbackOutlined, TableOutlined, TeamOutlined, UserOutlined, WalletOutlined, CommentOutlined, LikeOutlined, StarOutlined, RobotOutlined, DesktopOutlined,
 } from '@ant-design/icons'
 import { Badge, Button, ConfigProvider, Drawer, Dropdown, Flex, Layout, Menu, Popover, Space, Spin, Tag, Tooltip, type MenuProps } from 'antd'
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import AnhDaiDien from '@/components/AnhDaiDien'
+import BongBongTroLy from '@/components/BongBongTroLy'
 import ChuongThongBao from '@/components/ChuongThongBao'
 import { useManHinhNho } from '@/hooks/manHinh'
 import { api } from '@/lib/api'
 import { usePhien } from '@/lib/auth'
-import { SU_KIEN_SO_CHO, SU_KIEN_SO_CLS, SU_KIEN_SO_DANG_KY_CA, SU_KIEN_SO_HOA_DON, SU_KIEN_SO_HOAN, SU_KIEN_SO_TAM_THU, SU_KIEN_SO_DANH_GIA, SU_KIEN_SO_GOP_Y, TEN_VAI_TRO } from '@/lib/hangSo'
+import { SU_KIEN_SO_CHO, SU_KIEN_SO_CLS, SU_KIEN_SO_DANG_KY_CA, SU_KIEN_SO_HOA_DON, SU_KIEN_SO_HOAN, SU_KIEN_SO_TAM_THU, SU_KIEN_SO_DANH_GIA, SU_KIEN_SO_GOP_Y, SU_KIEN_SO_TIN_NHAN, tenVaiTroKhoa } from '@/lib/hangSo'
 import ChanTrang from './ChanTrang'
 import Logo from './Logo'
 
@@ -36,6 +37,8 @@ function useSoDem(bat: boolean, tai: () => Promise<{ so_luong: number }>, suKien
 }
 
 const soChoDanhGia = () => api.danhGiaCuaToi().then((d) => ({ so_luong: d.ChoDanhGia.length }))
+// Bệnh nhân: số hóa đơn chưa thanh toán (của bản thân và người thân) hiện trên mục Hóa đơn
+const soHoaDonChuaTra = () => api.hoaDonCuaToi().then((ds) => ({ so_luong: ds.filter((h) => h.TrangThai === 'CHUA_THANH_TOAN').length }))
 
 /** Một chức năng trong menu: đường dẫn, tên, mô tả ngắn hiện trong bảng thả xuống, số việc đang chờ. */
 interface Muc { den: string; ten: string; moTa: string; icon: ReactNode; so?: number }
@@ -90,8 +93,10 @@ export default function AppLayout() {
   const [moNhom, setMoNhom] = useState<string | null>(null)
   const co = (q: string) => !!nguoiDung?.Quyen.includes(q)
   const laLeTan = co('LICH_HEN.DUYET')
+  const datHo = laLeTan || co('LICH_HEN.DAT_HO')
   const duyetCa = co('LICH_LV.QUAN_LY')
   const soCho = useSoDem(laLeTan, api.soChoXacNhan, SU_KIEN_SO_CHO, 30_000)
+  const soTinNhan = useSoDem(laLeTan, api.soYeuCauDatLich, SU_KIEN_SO_TIN_NHAN, 30_000)
   const soDangKyCa = useSoDem(duyetCa, api.soDangKyChoDuyet, SU_KIEN_SO_DANG_KY_CA, 60_000)
   const thuTien = co('THANH_TOAN.THU')
   const lamCls = co('CLS.THUC_HIEN')
@@ -104,6 +109,7 @@ export default function AppLayout() {
   const soGopY = useSoDem(xuLyGopY, api.soGopYCho, SU_KIEN_SO_GOP_Y, 60_000)
   const danhGia = co('DANH_GIA.GUI')
   const soDanhGia = useSoDem(danhGia, soChoDanhGia, SU_KIEN_SO_DANH_GIA, 300_000)
+  const soHoaDonBn = useSoDem(co('HO_SO.XEM_CUA_MINH') && !!nguoiDung?.MaBN, soHoaDonChuaTra, 'phongkham:so-hoa-don-bn', 300_000)
 
   // Quyền có thể bị quản trị viên đổi trong lúc đang dùng (UC2.7): làm mới mỗi phút và khi quay lại tab
   useEffect(() => {
@@ -125,15 +131,23 @@ export default function AppLayout() {
   const nhomMenu = useMemo<Nhom[]>(() => {
     const ds: Nhom[] = [
       // Bệnh nhân: mỗi chức năng là một mục riêng trên thanh, đặt lịch là nút nổi bật bên phải
+      // Mọi tác nhân: bấm "Đặt lịch" là vào quy trình đặt lịch (cho mình, hộ người thân, hộ bệnh nhân)
+      { khoa: 'dat-lich', ten: 'Đặt lịch', moTa: 'Đặt lịch khám cho bản thân hoặc đặt hộ', icon: <CalendarOutlined />, cot: [{ muc: loc([
+        co('LICH_HEN.DAT') && { den: '/dat-lich', ten: 'Đặt lịch khám', moTa: 'Chọn chuyên khoa, bác sĩ, ngày giờ cho bản thân', icon: <CalendarOutlined /> },
+        co('LICH_HEN.DAT') && { den: '/dat-lich?ho=1', ten: 'Đặt lịch hộ người thân', moTa: 'Đặt cho con, bố mẹ trong danh sách người thân', icon: <TeamOutlined /> },
+        datHo && { den: '/le-tan/dat-lich', ten: 'Đặt lịch hộ bệnh nhân', moTa: 'Qua điện thoại, tin nhắn hoặc vãng lai tại quầy', icon: <PhoneOutlined /> },
+      ]) }] },
       { khoa: 'lich-hen', ten: 'Lịch hẹn', moTa: '', icon: <ScheduleOutlined />, cot: [{ muc: loc([
         co('LICH_HEN.DAT') && { den: '/lich-hen-cua-toi', ten: 'Lịch hẹn của tôi', moTa: 'Xem, đổi, hủy lịch và danh sách chờ', icon: <ScheduleOutlined /> },
         co('LICH_HEN.DAT') && { den: '/nguoi-than', ten: 'Người thân', moTa: 'Đặt lịch, xem hồ sơ cho con, bố mẹ', icon: <TeamOutlined /> },
       ]) }] },
-      { khoa: 'ho-so-suc-khoe', ten: 'Hồ sơ sức khỏe', moTa: '', icon: <FileProtectOutlined />, cot: [{ muc: loc([
-        co('HO_SO.XEM_CUA_MINH') && { den: '/ho-so-suc-khoe', ten: 'Hồ sơ sức khỏe', moTa: 'Chẩn đoán, đơn thuốc, kết quả xét nghiệm', icon: <FileProtectOutlined /> },
+      // Hồ sơ sức khỏe và hóa đơn gộp một mục để thanh ngang không tràn ở màn 1280-1366px (mục cuối bị đẩy khuất)
+      { khoa: 'ho-so-suc-khoe', ten: 'Hồ sơ', moTa: 'Kết quả khám và chi phí', icon: <FileProtectOutlined />, cot: [{ muc: loc([
+        co('HO_SO.XEM_CUA_MINH') && { den: '/ho-so-suc-khoe', ten: 'Hồ sơ sức khỏe', moTa: 'Chẩn đoán, đơn thuốc, kết quả xét nghiệm, biểu đồ chỉ số', icon: <FileProtectOutlined /> },
+        co('HO_SO.XEM_CUA_MINH') && { den: '/hoa-don', ten: 'Hóa đơn', moTa: 'Hóa đơn, thanh toán MoMo', icon: <DollarOutlined />, so: soHoaDonBn },
       ]) }] },
-      { khoa: 'hoa-don', ten: 'Hóa đơn', moTa: '', icon: <DollarOutlined />, cot: [{ muc: loc([
-        co('HO_SO.XEM_CUA_MINH') && { den: '/hoa-don', ten: 'Hóa đơn', moTa: 'Hóa đơn, thanh toán MoMo', icon: <DollarOutlined /> },
+      { khoa: 'tro-ly', ten: 'Trợ lý', moTa: '', icon: <RobotOutlined />, cot: [{ muc: loc([
+        co('AI.TU_VAN') && { den: '/tro-ly', ten: 'Trợ lý sức khỏe', moTa: 'Triệu chứng, sơ cứu, đọc kết quả xét nghiệm', icon: <RobotOutlined /> },
       ]) }] },
       { khoa: 'phan-hoi', ten: 'Đánh giá & góp ý', moTa: 'Ý kiến của bạn sau mỗi lượt khám', icon: <StarOutlined />, cot: [{ muc: loc([
         danhGia && { den: '/danh-gia', ten: 'Đánh giá', moTa: 'Cơ sở vật chất, dịch vụ, lễ tân, bác sĩ', icon: <StarOutlined />, so: soDanhGia },
@@ -142,7 +156,8 @@ export default function AppLayout() {
       // Nhân viên
       { khoa: 'tiep-don', ten: 'Tiếp đón', moTa: 'Lịch hẹn, check-in, đặt lịch cho bệnh nhân', icon: <SolutionOutlined />, cot: [{ muc: loc([
         laLeTan && { den: '/le-tan/lich-hen', ten: 'Quản lý lịch hẹn', moTa: 'Duyệt lịch, check-in bệnh nhân', icon: <SolutionOutlined />, so: soCho },
-        laLeTan && { den: '/le-tan/dat-lich', ten: 'Đặt lịch hộ', moTa: 'Điện thoại, tin nhắn, vãng lai', icon: <PhoneOutlined /> },
+        laLeTan && { den: '/le-tan/hop-thu', ten: 'Hộp thư đặt lịch', moTa: 'Yêu cầu đặt lịch qua Zalo, Messenger', icon: <MessageOutlined />, so: soTinNhan },
+        laLeTan && { den: '/man-hinh-goi-so', ten: 'Màn hình gọi số', moTa: 'Mở trên TV sảnh: gọi số, mã QR check-in', icon: <DesktopOutlined /> },
       ]) }] },
       { khoa: 'kham', ten: 'Khám bệnh', moTa: 'Khám lâm sàng và cận lâm sàng', icon: <MedicineBoxOutlined />, cot: [{ muc: loc([
         co('KHAM.THUC_HIEN') && { den: '/bac-si/lich-kham', ten: 'Lịch khám', moTa: 'Gọi bệnh nhân, khám, kê đơn, chỉ định CLS', icon: <FormOutlined /> },
@@ -174,18 +189,18 @@ export default function AppLayout() {
           co('TAI_KHOAN.QUAN_LY') && { den: '/quan-ly/tai-khoan', ten: 'Quản lý tài khoản', moTa: 'Nhân viên, bệnh nhân, khóa, mật khẩu', icon: <TeamOutlined /> },
           co('VAI_TRO.QUAN_LY') && { den: '/quan-ly/phan-quyen', ten: 'Phân quyền', moTa: 'Quyền của từng vai trò', icon: <SafetyCertificateOutlined /> },
           co('DANH_MUC.QUAN_LY') && { den: '/quan-ly/danh-muc', ten: 'Danh mục', moTa: 'Chuyên khoa, phòng, dịch vụ, thuốc, ICD', icon: <AppstoreOutlined /> },
+          co('CHATBOT.TRI_THUC') && { den: '/quan-ly/kien-thuc', ten: 'Kho kiến thức trợ lý', moTa: 'Nội dung trợ lý sức khỏe dùng để trả lời', icon: <RobotOutlined /> },
           co('MAT_BANG.QUAN_LY') && { den: '/quan-ly/mat-bang', ten: 'Sơ đồ mặt bằng', moTa: 'Vị trí phòng, đường đi, chỉ đường', icon: <ClusterOutlined /> },
           co('NHAT_KY.XEM') && { den: '/quan-ly/nhat-ky', ten: 'Nhật ký hệ thống', moTa: 'Thao tác quản trị, truy cập hồ sơ', icon: <FileSearchOutlined /> },
         ]) },
       ] },
     ]
     return ds.map((n) => ({ ...n, cot: n.cot.filter((c) => c.muc.length) })).filter((n) => n.cot.length)
-  }, [co, danhGia, duyetCa, laLeTan, lamCls, soCho, soCls, soDangKyCa, soDanhGia, soGopY, soHoaDon, soHoan, soTamThu, thuTien, xuLyGopY])
+  }, [co, danhGia, datHo, duyetCa, laLeTan, lamCls, soCho, soCls, soDangKyCa, soDanhGia, soGopY, soHoaDon, soHoaDonBn, soHoan, soTamThu, soTinNhan, thuTien, xuLyGopY])
 
   // Ngăn menu điện thoại: cùng các nhóm, hiện dạng danh sách dọc
   const menuDoc = useMemo<MucMenu[]>(() => [
     { key: '/', icon: <HomeOutlined />, label: 'Trang chủ' },
-    ...(co('LICH_HEN.DAT') ? [{ key: '/dat-lich', icon: <CalendarOutlined />, label: 'Đặt lịch khám' }] : []),
     ...nhomMenu.flatMap((n): MucMenu[] => {
       const muc = dsMuc(n).map((m) => ({ key: m.den, icon: m.icon, label: nhanSo(m.ten, m.so) }))
       return muc.length === 1 ? muc : [{ type: 'group', label: n.ten.toUpperCase(), children: muc }]
@@ -214,7 +229,7 @@ export default function AppLayout() {
   // Ngăn menu điện thoại: nền tối, danh sách dọc và tài khoản ở cuối
   const thanhBen = (
     <div className="thanh-ben">
-      <Logo phu={TEN_VAI_TRO[nguoiDung.VaiTro]} den="/" onClick={() => setMoMenu(false)} />
+      <Logo phu={tenVaiTroKhoa(nguoiDung.VaiTro, nguoiDung.Khoa)} den="/" onClick={() => setMoMenu(false)} />
       <Menu theme="dark" mode="inline" selectedKeys={[hienTai]} items={menuDoc} className="thanh-ben-menu"
         onClick={({ key }) => { setMoMenu(false); navigate(key) }} />
       <Dropdown menu={{ items: menuTaiKhoan, onClick: chonTaiKhoan }} trigger={['click']} placement="topLeft">
@@ -222,7 +237,7 @@ export default function AppLayout() {
           {anhDaiDien}
           <span className="thanh-ben-toi-ten">
             <strong>{nguoiDung.HoTen}</strong>
-            <small>{TEN_VAI_TRO[nguoiDung.VaiTro]}</small>
+            <small>{tenVaiTroKhoa(nguoiDung.VaiTro, nguoiDung.Khoa)}</small>
           </span>
           <MoreOutlined aria-hidden style={{ opacity: 0.7 }} />
         </button>
@@ -275,8 +290,8 @@ export default function AppLayout() {
           <Logo den="/" />
           {!nho && menuNgang}
           <Space className="dau-trang-phai" size={8}>
-            {/* Điện thoại: chỉ hiện khi đang ghi nhầm CSDL, để không chiếm chỗ của logo */}
-            {csdl && (!nho || csdl !== 'phongkham') && (
+            {/* Chỉ hiện khi backend đang ghi sang CSDL khác phongkham, để không chiếm chỗ của menu */}
+            {csdl && csdl !== 'phongkham' && (
               <Tooltip title="Chế độ thử: dữ liệu nhập trên giao diện được lưu vào CSDL này">
                 <Tag color={csdl === 'phongkham' ? 'default' : 'orange'}
                   className={csdl === 'phongkham' ? 'dau-trang-csdl csdl-chinh' : 'dau-trang-csdl'}>
@@ -296,7 +311,7 @@ export default function AppLayout() {
                   {anhDaiDien}
                   <span className="thanh-ben-toi-ten">
                     <strong>{nguoiDung.HoTen}</strong>
-                    <small>{TEN_VAI_TRO[nguoiDung.VaiTro]}</small>
+                    <small>{tenVaiTroKhoa(nguoiDung.VaiTro, nguoiDung.Khoa)}</small>
                   </span>
                   <DownOutlined className="menu-ngang-mui" />
                 </button>
@@ -316,6 +331,8 @@ export default function AppLayout() {
         </ConfigProvider>
       </Layout.Content>
       <ChanTrang />
+      {/* Bong bóng chat trợ lý sức khỏe cho bệnh nhân (UC14.1) */}
+      {co('AI.TU_VAN') && <BongBongTroLy />}
     </Layout>
   )
 }

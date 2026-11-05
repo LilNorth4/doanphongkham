@@ -1,20 +1,19 @@
-import { CheckOutlined, TeamOutlined } from '@ant-design/icons'
+import { CheckOutlined } from '@ant-design/icons'
 import {
-  Alert, App, Avatar, Button, Card, Col, Descriptions, Flex, Form, Input, Modal, Rate, Result, Row, Segmented,
+  Alert, App, Button, Card, Col, Descriptions, Flex, Form, Input, Modal, Result, Row, Segmented,
   Skeleton, Steps, Tag, Typography, theme,
 } from 'antd'
 import type { Dayjs } from 'dayjs'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useKieuBuoc, useManHinhNho } from '@/hooks/manHinh'
 import { anhChuyenKhoa } from '@/lib/anh'
 import { api, LoiApi, type BacSi, type ChuyenKhoa, type DangKyCho, type KhungGio, type LichHen } from '@/lib/api'
 import AnhDaiDien from '@/components/AnhDaiDien'
+import ChonBacSi from '@/components/ChonBacSi'
 import ChonKhungGio from '@/components/ChonKhungGio'
 import ChonNguoiKham, { tenNguoiKham, useNguoiKham } from '@/components/ChonNguoiKham'
 import { LICH_CON_HIEU_LUC, TEN_BUOI, thuNgay, tien } from '@/lib/hangSo'
-
-const BAT_KY = 0 // "Bác sĩ bất kỳ" trong chuyên khoa
 
 /** Thẻ lựa chọn có viền nổi bật khi được chọn, có thể kèm ảnh đầu thẻ. */
 function TheChon({ chon, onClick, anh, children }: {
@@ -35,7 +34,39 @@ function TheChon({ chon, onClick, anh, children }: {
   )
 }
 
-/** UC6.1: bệnh nhân đặt lịch khám trên web, lịch chờ lễ tân xác nhận. */
+/** Tóm tắt lựa chọn ở các bước trước (chuyên khoa, bác sĩ), kèm nút đổi nhanh. */
+function DaChon({ ck, bacSi, doiCk, doiBs }: {
+  ck: ChuyenKhoa; bacSi?: BacSi | null; doiCk: () => void; doiBs: () => void
+}) {
+  const { token } = theme.useToken()
+  const o = (nhan: string, noiDung: React.ReactNode, doi: () => void) => (
+    <Flex align="center" gap={12} style={{ flex: '1 1 260px', minWidth: 0 }}>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>{nhan}</Typography.Text>
+        <div>{noiDung}</div>
+      </div>
+      <Button type="link" size="small" onClick={doi}>Đổi</Button>
+    </Flex>
+  )
+  return (
+    <Flex wrap gap={16} style={{
+      padding: '12px 16px', marginBottom: 16, borderRadius: token.borderRadiusLG,
+      background: token.colorFillQuaternary, border: `1px solid ${token.colorBorderSecondary}`,
+    }}>
+      {o('Chuyên khoa', <><Typography.Text strong>{ck.TenCK}</Typography.Text>
+        <Typography.Text type="secondary"> · phí khám từ {tien(ck.PhiKhamCoBan)}</Typography.Text></>, doiCk)}
+      {bacSi !== undefined && o('Bác sĩ', bacSi ? (
+        <Flex align="center" gap={8} style={{ minWidth: 0 }}>
+          <div style={{ flex: 'none' }}><AnhDaiDien anh={bacSi.AnhDaiDien} hoTen={bacSi.HoTen} co={28} /></div>
+          <Typography.Text strong ellipsis>{bacSi.HoTen}</Typography.Text>
+          {bacSi.HocHamHocVi && <Tag style={{ margin: 0 }}>{bacSi.HocHamHocVi}</Tag>}
+        </Flex>
+      ) : <Typography.Text strong>Bác sĩ bất kỳ trong chuyên khoa</Typography.Text>, doiBs)}
+    </Flex>
+  )
+}
+
+/** UC6.1: bệnh nhân đặt lịch khám trên web, lịch được xác nhận ngay (không qua lễ tân duyệt). */
 export default function DatLich() {
   const { message } = App.useApp()
   const navigate = useNavigate()
@@ -53,6 +84,23 @@ export default function DatLich() {
   const dsNguoiKham = useNguoiKham()
   const [maBn, setMaBn] = useState<number | undefined>(thamSo.get('ma_bn') ? Number(thamSo.get('ma_bn')) : undefined)
   const nguoiKham = dsNguoiKham.find((n) => n.MaBN === maBn) ?? dsNguoiKham[0]
+  // Mở từ menu "Đặt lịch hộ người thân" (?ho=1): chọn sẵn người thân đầu tiên, chỉ một lần để vẫn đổi lại được
+  const datHo = thamSo.get('ho') === '1'
+  const coNguoiThan = dsNguoiKham.length > 1
+  const daChonSan = useRef(false)
+  useEffect(() => {
+    // Cùng một trang cho /dat-lich và /dat-lich?ho=1: chuyển về "Đặt lịch khám" thì trả lại người khám là bản thân
+    if (!datHo) {
+      if (daChonSan.current) {
+        daChonSan.current = false
+        setMaBn(undefined)
+      }
+      return
+    }
+    if (daChonSan.current || !coNguoiThan || maBn !== undefined) return
+    daChonSan.current = true
+    setMaBn(dsNguoiKham[1].MaBN)
+  }, [datHo, coNguoiThan, maBn, dsNguoiKham])
   // BR03 tính riêng từng người khám
   const soLichHieuLuc = dsLich.filter((l) => l.MaBN === nguoiKham?.MaBN && LICH_CON_HIEU_LUC.includes(l.TrangThai)).length
   const [dangGui, setDangGui] = useState(false)
@@ -63,9 +111,18 @@ export default function DatLich() {
   const [formCho] = Form.useForm<{ buoi: DangKyCho['Buoi']; ly_do?: string }>()
 
   useEffect(() => {
-    api.dsChuyenKhoa().then(setDsCk).catch((e) => setLoi(e.message))
+    // Mở từ gợi ý của trợ lý sức khỏe (?ma_ck=): chọn sẵn chuyên khoa, sang bước chọn bác sĩ
+    const maCkGoiY = Number(thamSo.get('ma_ck'))
+    api.dsChuyenKhoa().then((ds) => {
+      setDsCk(ds)
+      const goiY = ds.find((c) => c.MaCK === maCkGoiY)
+      if (goiY) {
+        setCk(goiY)
+        setBuoc(1)
+      }
+    }).catch((e) => setLoi(e.message))
     api.lichHenCuaToi().then(setDsLich).catch(() => {})
-  }, [])
+  }, [thamSo])
 
   useEffect(() => {
     if (!ck) return
@@ -113,7 +170,7 @@ export default function DatLich() {
       <Card>
         <Result status="success" title="Đặt lịch thành công!"
           subTitle={<>Mã lịch hẹn <b>{maLichHen}</b> · {kg && `${kg.GioBatDau} ${thuNgay(kg.NgayKham)}`}.
-            Lịch đang chờ lễ tân xác nhận, bạn sẽ nhận được thông báo khi lịch được xác nhận.</>}
+            Lịch đã được xác nhận. Hãy đến quầy lễ tân check-in trước giờ khám 15 phút, mang theo CCCD và thẻ BHYT nếu có.</>}
           extra={[
             <Button type="primary" key="xem" onClick={() => navigate('/lich-hen-cua-toi')}>Xem lịch hẹn của tôi</Button>,
             <Button key="moi" onClick={() => { setMaLichHen(null); setKg(null); setBuoc(0); form.resetFields() }}>
@@ -129,6 +186,13 @@ export default function DatLich() {
   return (
     <Card>
       <Typography.Title level={4} style={{ marginTop: 0 }}>Đặt lịch khám</Typography.Title>
+      {datHo && (
+        <Alert type="info" showIcon style={{ marginBottom: 12 }}
+          title={coNguoiThan ? 'Đặt lịch hộ người thân: chọn người được khám ở ô "Người khám" bên dưới'
+            : 'Bạn chưa có hồ sơ người thân để đặt lịch hộ'}
+          description={!coNguoiThan && <>Thêm hồ sơ cho con, bố mẹ trong <Link to="/nguoi-than">Người thân</Link>,
+            rồi quay lại đây để đặt lịch.</>} />
+      )}
       <div style={{ marginBottom: 8 }}><ChonNguoiKham ds={dsNguoiKham} value={maBn} onChange={setMaBn} /></div>
       <Steps current={buoc} size="small" style={{ margin: '8px 0 24px' }} {...kieuBuoc}
         items={[{ title: 'Chuyên khoa' }, { title: 'Bác sĩ' }, { title: 'Ngày giờ' }, { title: 'Xác nhận' }]} />
@@ -140,6 +204,11 @@ export default function DatLich() {
             trong <Link to="/lich-hen-cua-toi">Lịch hẹn của tôi</Link> trước khi đặt thêm.</>} />
       )}
       {loi && <Alert type="error" showIcon title={loi} style={{ marginBottom: 16 }} closable={{ onClose: () => setLoi(null) }} />}
+
+      {(buoc === 1 || buoc === 2) && ck && (
+        <DaChon ck={ck} bacSi={buoc === 2 ? (bacSi ?? null) : undefined}
+          doiCk={() => setBuoc(0)} doiBs={() => setBuoc(1)} />
+      )}
 
       {buoc === 0 && (dsCk === null ? <Skeleton active /> : (
         <Row gutter={[16, 16]}>
@@ -159,51 +228,13 @@ export default function DatLich() {
       ))}
 
       {buoc === 1 && (dsBs === null ? <Skeleton active /> : (
-        <Row gutter={[16, 16]}>
-          <Col xs={24} sm={12} lg={8}>
-            <TheChon chon={maBs === BAT_KY} onClick={() => { setMaBs(BAT_KY); setKg(null); setBuoc(2) }}>
-              <Flex gap={12} align="center">
-                <Avatar size={48} icon={<TeamOutlined />} />
-                <div>
-                  <Typography.Text strong>Bác sĩ bất kỳ</Typography.Text>
-                  <div><Typography.Text type="secondary">Xem lịch trống của tất cả bác sĩ {ck?.TenCK}</Typography.Text></div>
-                </div>
-              </Flex>
-            </TheChon>
-          </Col>
-          {dsBs.map((b) => (
-            <Col xs={24} sm={12} lg={8} key={b.MaBS}>
-              <TheChon chon={maBs === b.MaBS} onClick={() => { setMaBs(b.MaBS); setKg(null); setBuoc(2) }}>
-                <Flex gap={12} align="flex-start">
-                  <AnhDaiDien anh={b.AnhDaiDien} hoTen={b.HoTen} co={48} />
-                  <div style={{ minWidth: 0 }}>
-                    {b.HocHamHocVi && <Tag style={{ marginBottom: 4 }}>{b.HocHamHocVi}</Tag>}
-                    <div><Typography.Text strong>{b.HoTen}</Typography.Text></div>
-                    {b.SoNamKinhNghiem != null && (
-                      <Typography.Text type="secondary">{b.SoNamKinhNghiem} năm kinh nghiệm</Typography.Text>
-                    )}
-                    <Flex align="center" gap={6}>
-                      <Rate disabled allowHalf value={Number(b.DiemDanhGiaTB ?? 0)} style={{ fontSize: 13 }} />
-                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                        {b.SoLuotDanhGia ? `${Number(b.DiemDanhGiaTB).toFixed(1)} (${b.SoLuotDanhGia})` : 'Chưa có đánh giá'}
-                      </Typography.Text>
-                    </Flex>
-                    {b.GioiThieu && (
-                      <Typography.Paragraph type="secondary" ellipsis={{ rows: 2 }} style={{ margin: '4px 0 0', fontSize: 13 }}>
-                        {b.GioiThieu}
-                      </Typography.Paragraph>
-                    )}
-                  </div>
-                </Flex>
-              </TheChon>
-            </Col>
-          ))}
-        </Row>
+        <ChonBacSi ds={dsBs} tenCk={ck?.TenCK} value={maBs}
+          onChange={(ma) => { setMaBs(ma); setKg(null); setBuoc(2) }} />
       ))}
 
       {buoc === 2 && ck && (
-        <ChonKhungGio maCk={ck.MaCK} maBs={maBs || undefined} value={kg}
-          onChange={(k) => { setKg(k); if (k) setBuoc(3) }}
+        <ChonKhungGio maCk={ck.MaCK} maBs={maBs || undefined} maBn={nguoiKham?.MaBN} value={kg}
+          onChange={setKg}
           khiHetCho={(ngay) => (
             <Flex justify="center" style={{ marginTop: 12 }}>
               <Button disabled={!ngay} onClick={() => {
@@ -230,7 +261,7 @@ export default function DatLich() {
             ]} />
             <Alert type="info" showIcon style={{ marginTop: 16 }} title="Lưu ý" description={
               <ul style={{ margin: 0, paddingInlineStart: 18 }}>
-                <li>Lịch đặt trên web cần lễ tân xác nhận.</li>
+                <li>Lịch được xác nhận ngay khi bạn bấm Xác nhận đặt lịch.</li>
                 <li>Chỉ hủy hoặc đổi lịch trước giờ khám ít nhất 4 giờ, đổi tối đa 2 lần. Đặt nhầm thì được hủy trong 15 phút sau khi đặt.</li>
                 <li>Vui lòng đến trước giờ hẹn 15 phút, mang theo CCCD và thẻ BHYT (nếu có).</li>
               </ul>

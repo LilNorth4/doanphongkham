@@ -3,6 +3,7 @@ import { Alert, Button, Descriptions, Empty, Flex, Image, List, Popconfirm, Tabl
 import dayjs from 'dayjs'
 import { useState } from 'react'
 import BangThichUng from '@/components/BangThichUng'
+import DongGuiKetQua from '@/components/DongGuiKetQua'
 import type { HoSoBenhAn, LanKham, PhieuChiDinh, TepKetQua } from '@/lib/api'
 import { TEN_LOAI_DV, thuNgay, TRANG_THAI_PHIEU_CLS } from '@/lib/hangSo'
 
@@ -102,6 +103,11 @@ export function DsKetQuaCls({ ds, anTrangThai }: { ds: PhieuChiDinh[]; anTrangTh
             <div><Typography.Text type="secondary">Sinh thiết: </Typography.Text>{p.SoMauSinhThiet} mẫu · {p.ViTriSinhThiet}</div>
           )}
           {p.Tep && p.Tep.length > 0 && <div style={{ marginTop: 6 }}><DsTep ds={p.Tep} /></div>}
+          {p.GuiBS && p.GuiBS.some((g) => g.LoiNhan || g.KhanCap) && (
+            <Flex vertical gap={6} style={{ margin: '8px 0 4px' }}>
+              {p.GuiBS.filter((g) => g.LoiNhan || g.KhanCap).map((g) => <DongGuiKetQua key={g.MaGui} g={g} phia="bac-si" />)}
+            </Flex>
+          )}
           {p.BacSiThucHien && p.TrangThai === 'CO_KET_QUA' && (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               {p.BacSiThucHien}{p.ThoiDiemCoKetQua && ` · ${dayjs(p.ThoiDiemCoKetQua).format('HH:mm DD/MM/YYYY')}`}

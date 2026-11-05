@@ -294,23 +294,7 @@ public class MatBangService {
     public Map<String, Object> chiDuong(Integer tu, Integer den, boolean tranhCauThang) {
         Map<String, Object> diemTu = timThay(diem(tu), "điểm xuất phát");
         timThay(diem(den), "điểm đến");
-        Map<Integer, List<int[]>> ke = new HashMap<>();          // điểm -> [điểm kề, mã đoạn, thời gian giây]
-        for (Map<String, Object> d : tv.ds("SELECT MaDoan, MaDiemDau, MaDiemCuoi, LoaiDoan, DoDai, SoTang FROM DoanDuong")) {
-            String loai = (String) d.get("LoaiDoan");
-            if (tranhCauThang && "CAU_THANG".equals(loai)) {
-                continue;
-            }
-            int giay = switch (loai) {
-                case "CAU_THANG" -> 30 * ((Number) d.get("SoTang")).intValue();
-                case "THANG_MAY" -> 60;
-                default -> (int) Math.round(((Number) d.get("DoDai")).doubleValue());
-            };
-            int a = (Integer) d.get("MaDiemDau");
-            int b = (Integer) d.get("MaDiemCuoi");
-            int ma = (Integer) d.get("MaDoan");
-            ke.computeIfAbsent(a, k -> new ArrayList<>()).add(new int[] {b, ma, giay});
-            ke.computeIfAbsent(b, k -> new ArrayList<>()).add(new int[] {a, ma, giay});
-        }
+        Map<Integer, List<int[]>> ke = doThi(tranhCauThang);
         Map<Integer, Integer> kc = new HashMap<>();
         Map<Integer, int[]> truoc = new HashMap<>();            // điểm -> [điểm trước, mã đoạn]
         PriorityQueue<int[]> hang = new PriorityQueue<>((x, y) -> Integer.compare(x[1], y[1]));
@@ -350,5 +334,54 @@ public class MatBangService {
         kq.put("Diem", diem);
         kq.put("Doan", doan);
         return kq;
+    }
+
+    /** Thời gian đi nhanh nhất (giây) từ điểm tu tới mọi điểm đi được (Dijkstra, BR22); dùng gợi ý lộ trình CLS. */
+    @Transactional(readOnly = true)
+    public Map<Integer, Integer> thoiGianTu(Integer tu) {
+        Map<Integer, List<int[]>> ke = doThi(false);
+        Map<Integer, Integer> kc = new HashMap<>();
+        PriorityQueue<int[]> hang = new PriorityQueue<>((x, y) -> Integer.compare(x[1], y[1]));
+        kc.put(tu, 0);
+        hang.add(new int[] {tu, 0});
+        while (!hang.isEmpty()) {
+            int[] u = hang.poll();
+            if (u[1] > kc.getOrDefault(u[0], Integer.MAX_VALUE)) {
+                continue;
+            }
+            for (int[] e : ke.getOrDefault(u[0], List.of())) {
+                int moi = u[1] + e[2];
+                if (moi < kc.getOrDefault(e[0], Integer.MAX_VALUE)) {
+                    kc.put(e[0], moi);
+                    hang.add(new int[] {e[0], moi});
+                }
+            }
+        }
+        return kc;
+    }
+
+    /**
+     * Đồ thị đoạn đường, trọng số là thời gian (BR22): đi bộ 1 m/giây, mỗi tầng cầu thang bộ 30 giây, thang máy 60 giây.
+     * Điểm -> [điểm kề, mã đoạn, thời gian giây]; tranhCauThang bỏ các đoạn cầu thang bộ.
+     */
+    private Map<Integer, List<int[]>> doThi(boolean tranhCauThang) {
+        Map<Integer, List<int[]>> ke = new HashMap<>();
+        for (Map<String, Object> d : tv.ds("SELECT MaDoan, MaDiemDau, MaDiemCuoi, LoaiDoan, DoDai, SoTang FROM DoanDuong")) {
+            String loai = (String) d.get("LoaiDoan");
+            if (tranhCauThang && "CAU_THANG".equals(loai)) {
+                continue;
+            }
+            int giay = switch (loai) {
+                case "CAU_THANG" -> 30 * ((Number) d.get("SoTang")).intValue();
+                case "THANG_MAY" -> 60;
+                default -> (int) Math.round(((Number) d.get("DoDai")).doubleValue());
+            };
+            int a = (Integer) d.get("MaDiemDau");
+            int b = (Integer) d.get("MaDiemCuoi");
+            int ma = (Integer) d.get("MaDoan");
+            ke.computeIfAbsent(a, k -> new ArrayList<>()).add(new int[] {b, ma, giay});
+            ke.computeIfAbsent(b, k -> new ArrayList<>()).add(new int[] {a, ma, giay});
+        }
+        return ke;
     }
 }

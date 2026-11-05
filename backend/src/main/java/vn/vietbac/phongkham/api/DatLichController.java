@@ -75,12 +75,23 @@ public class DatLichController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ngay,
             @RequestParam(value = "ma_ck", required = false) Integer maCK,
             @RequestParam(value = "ma_bs", required = false) Integer maBS,
-            @RequestParam(value = "vang_lai", defaultValue = "false") boolean vangLai, NguoiDung nd) {
-        if (vangLai && !nd.co("LICH_HEN.DUYET")) {
+            @RequestParam(value = "vang_lai", defaultValue = "false") boolean vangLai,
+            @RequestParam(value = "ma_bn", required = false) Integer maBN,
+            @RequestParam(value = "bo_qua", required = false) Integer boQua, NguoiDung nd) {
+        if (vangLai && !datHo(nd)) {
             throw new LoiQuyen("Chỉ lễ tân được xếp bệnh nhân vãng lai");
         }
+        // Bệnh nhân chỉ được xem trùng lịch của mình và người thân; lễ tân xem cho bệnh nhân bất kỳ
+        if (maBN != null && !datHo(nd)) {
+            maBN = nguoiThan.chon(nd, maBN);
+        }
         datLich.xuLyGiuChoHetHan();
-        return datLich.lichTrong(ngay, maBS, maCK, vangLai);
+        return datLich.lichTrong(ngay, maBS, maCK, vangLai, maBN, boQua);
+    }
+
+    /** Nhân viên được đặt lịch hộ (lễ tân, bác sĩ, quản trị viên): xem khung giờ cho bệnh nhân bất kỳ, xếp vãng lai. */
+    private static boolean datHo(NguoiDung nd) {
+        return nd.co("LICH_HEN.DUYET") || nd.co("LICH_HEN.DAT_HO");
     }
 
     // ---------- Bệnh nhân (gói 6) ----------

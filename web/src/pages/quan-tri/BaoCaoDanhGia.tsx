@@ -7,8 +7,8 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
 import BieuDoCot, { MAU_COT } from '@/components/BieuDoCot'
 import { useManHinhNho } from '@/hooks/manHinh'
-import { api, LoiApi, type BacSi, type BaoCaoDanhGia as BaoCao, type CamXuc, type ChuyenKhoa, type DanhGia } from '@/lib/api'
-import { CAM_XUC, taiCsv, TEN_CHU_DE_DANH_GIA, TIEU_CHI_DANH_GIA } from '@/lib/hangSo'
+import { api, LoiApi, type BacSi, type BaoCaoDanhGia as BaoCao, type CamXuc, type ChuyenKhoa, type DanhGia, type KhoaBacSi } from '@/lib/api'
+import { CAM_XUC, taiCsv, TEN_CHU_DE_DANH_GIA, TEN_KHOA, TIEU_CHI_DANH_GIA } from '@/lib/hangSo'
 import { XemDanhGia } from '@/pages/benh-nhan/DanhGiaCuaToi'
 
 /** Màu ngữ nghĩa cho phần tiêu cực (đỏ lỗi của giao diện); phần tích cực dùng màu cột chung. */
@@ -80,8 +80,12 @@ export default function BaoCaoDanhGia() {
   ] : []
   const maxChuDe = Math.max(1, ...(kq?.ChuDe ?? []).map((c) => Number(c.TichCuc) + Number(c.TrungTinh) + Number(c.TieuCuc)))
 
+  /** Chuyên khoa (bác sĩ khám), khoa cận lâm sàng hoặc Lễ tân */
+  const boPhan = (r: BaoCao['BacSi'][number]) => r.TenCK
+    ?? (r.LoaiNhanVien === 'LE_TAN' ? 'Lễ tân' : r.Khoa && r.Khoa !== 'KHAM_BENH' ? TEN_KHOA[r.Khoa as KhoaBacSi] : '')
+
   const cotBacSi: TableColumnsType<BaoCao['BacSi'][number]> = [
-    { title: 'Nhân viên', key: 'bs', render: (_, r) => <div>{r.HoTen}<div><Typography.Text type="secondary" style={{ fontSize: 12 }}>{r.TenCK ?? (r.LoaiNhanVien === 'LE_TAN' ? 'Lễ tân' : r.LoaiNhanVien === 'BAC_SI' || !r.LoaiNhanVien ? '' : 'Cận lâm sàng')}</Typography.Text></div></div> },
+    { title: 'Nhân viên', key: 'bs', render: (_, r) => <div>{r.HoTen}<div><Typography.Text type="secondary" style={{ fontSize: 12 }}>{boPhan(r)}</Typography.Text></div></div> },
     { title: 'Số đánh giá', dataIndex: 'SoDanhGia', align: 'right' },
     { title: 'Điểm TB', dataIndex: 'DiemBacSi', align: 'right', render: (v) => `${so2(v)} ★` },
     { title: 'Tiêu cực', dataIndex: 'TieuCuc', align: 'right' },
@@ -89,7 +93,7 @@ export default function BaoCaoDanhGia() {
 
   const xuatCsv = () => kq && taiCsv(`bao-cao-danh-gia-${khoang[0].format('YYYYMMDD')}-${khoang[1].format('YYYYMMDD')}.csv`, [
     { ten: 'Bác sĩ', lay: (r: BaoCao['BacSi'][number]) => r.HoTen },
-    { ten: 'Chuyên khoa / bộ phận', lay: (r) => r.TenCK ?? (r.LoaiNhanVien === 'LE_TAN' ? 'Lễ tân' : '') },
+    { ten: 'Chuyên khoa / bộ phận', lay: (r) => boPhan(r) },
     { ten: 'Số đánh giá', lay: (r) => r.SoDanhGia },
     { ten: 'Điểm trung bình', lay: (r) => r.DiemBacSi ?? '' },
     { ten: 'Đánh giá tiêu cực', lay: (r) => r.TieuCuc },
@@ -160,7 +164,8 @@ export default function BaoCaoDanhGia() {
                   </Col>
                 </Row>
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  Tổng hợp tự động từ điểm số và kết quả phân tích theo từ khóa trong kỳ.
+                  Tổng hợp tự động từ điểm số và kết quả phân tích nhận xét trong kỳ
+                  ({kq.PhanTichAI ? 'phân tích bằng AI Claude' : 'phân tích theo từ khóa, chưa cấu hình AI'}).
                 </Typography.Text>
               </Flex>
             ) : <Typography.Text type="secondary">{kq.TongHop.LyDo}. Bảng số liệu bên dưới vẫn đầy đủ.</Typography.Text>}

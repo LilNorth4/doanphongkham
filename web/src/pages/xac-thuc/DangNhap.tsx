@@ -7,6 +7,7 @@ import { usePhien } from '@/lib/auth'
 import AuthLayout from '@/layouts/AuthLayout'
 import { KHONG_TU_SUA, TU_DONG_FOCUS } from '@/hooks/manHinh'
 import { quyTac } from '@/lib/hangSo'
+import NutGoogle, { emailTuCredential } from '@/components/NutGoogle'
 
 interface GiaTri {
   dinh_danh: string
@@ -14,22 +15,45 @@ interface GiaTri {
 }
 
 export default function DangNhap() {
-  const { dangNhap } = usePhien()
+  const { dangNhap, dangNhapGoogle } = usePhien()
   const navigate = useNavigate()
   const state = useLocation().state as { tu?: string; dinhDanh?: string; thongBao?: string } | null
   const [form] = Form.useForm<GiaTri>()
   const [dangGui, setDangGui] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
+  const [coGoogle, setCoGoogle] = useState(false)
+  // Email cần nhập OTP khi tài khoản chưa xác thực (từ ô nhập hoặc từ tài khoản Google vừa chọn)
+  const [emailXacThuc, setEmailXacThuc] = useState('')
 
   const gui = async ({ dinh_danh, mat_khau }: GiaTri) => {
     setDangGui(true)
     setLoi(null)
+    setEmailXacThuc(dinh_danh.trim())
     try {
       const nd = await dangNhap(dinh_danh.trim(), mat_khau)
       navigate(nd.PhaiDoiMatKhau ? '/doi-mat-khau' : state?.tu || '/', { replace: true })
     } catch (e) {
       setLoi(e instanceof LoiApi ? e.message : 'Đăng nhập thất bại')
       form.setFieldValue('mat_khau', '')
+    } finally {
+      setDangGui(false)
+    }
+  }
+
+  // Đã có tài khoản (đăng ký bằng Google hoặc cùng email) thì vào luôn; chưa có thì sang trang đăng ký
+  const guiGoogle = async (credential: string) => {
+    setDangGui(true)
+    setLoi(null)
+    setEmailXacThuc(emailTuCredential(credential))
+    try {
+      const kq = await dangNhapGoogle(credential)
+      if ('can_dang_ky' in kq) {
+        navigate('/dang-ky', { state: { google: { credential, email: kq.email, ho_ten: kq.ho_ten } } })
+        return
+      }
+      navigate(kq.PhaiDoiMatKhau ? '/doi-mat-khau' : state?.tu || '/', { replace: true })
+    } catch (e) {
+      setLoi(e instanceof LoiApi ? e.message : 'Đăng nhập bằng Google thất bại')
     } finally {
       setDangGui(false)
     }
@@ -51,7 +75,7 @@ export default function DangNhap() {
           style={{ marginBottom: 16 }}
           action={chuaXacThuc && (
             <Button size="small" type="primary"
-              onClick={() => navigate(`/xac-thuc-email?dinh_danh=${encodeURIComponent(form.getFieldValue('dinh_danh'))}`)}>
+              onClick={() => navigate(`/xac-thuc-email?dinh_danh=${encodeURIComponent(emailXacThuc)}`)}>
               Xác thực ngay
             </Button>
           )}
@@ -76,6 +100,13 @@ export default function DangNhap() {
           Đăng nhập
         </Button>
       </Form>
+
+      {coGoogle && (
+        <Divider plain style={{ margin: '16px 0' }}>
+          <Typography.Text type="secondary">hoặc</Typography.Text>
+        </Divider>
+      )}
+      <NutGoogle kieu="signin_with" onCredential={guiGoogle} onSanSang={() => setCoGoogle(true)} />
 
       <Divider plain>
         <Typography.Text type="secondary">Lần đầu đến phòng khám?</Typography.Text>

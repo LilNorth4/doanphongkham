@@ -9,39 +9,46 @@ import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
 import BangThichUng from '@/components/BangThichUng'
-import { api, LoiApi, type ChuyenKhoa, type Phong, type TaiKhoan, type VaiTroNhanVien } from '@/lib/api'
+import { api, LoiApi, type ChuyenKhoa, type KhoaBacSi, type Phong, type TaiKhoan, type VaiTroNhanVien } from '@/lib/api'
 import { usePhien } from '@/lib/auth'
 import ChiTietTaiKhoan from '@/pages/quan-tri/ChiTietTaiKhoan'
 import {
-  chuanHoaSdt, MAU_VAI_TRO, PHONG_CUA_VAI_TRO, quyTac, TEN_VAI_TRO, TRANG_THAI, VAI_TRO_NHAN_VIEN,
+  chuanHoaSdt, MAU_KHOA, MAU_VAI_TRO, PHONG_CUA_KHOA, quyTac, TEN_KHOA, TEN_VAI_TRO, TRANG_THAI, tenVaiTroKhoa,
+  VAI_TRO_NHAN_VIEN,
 } from '@/lib/hangSo'
 
-const VAI_TRO_BAC_SI: VaiTroNhanVien[] = ['BAC_SI', 'BS_XET_NGHIEM', 'BS_CDHA', 'BS_NOI_SOI']
 const thongBaoLoi = (e: unknown) => (e instanceof LoiApi ? e.message : 'Có lỗi xảy ra')
 
-/** Chuyên khoa (bác sĩ) hoặc phòng phụ trách (bác sĩ CLS) hiện theo vai trò đang chọn. */
+/**
+ * Bác sĩ chọn khoa: khoa Khám bệnh chọn chuyên khoa, khoa cận lâm sàng chọn phòng phụ trách đúng loại (BR11).
+ * Vai trò khác không có các trường này.
+ */
 function TruongChuyenMon({ form, ten, chuyenKhoa, phong }: {
   form: FormInstance; ten: string; chuyenKhoa: ChuyenKhoa[]; phong: Phong[]
 }) {
   const vaiTro = Form.useWatch(ten, form) as VaiTroNhanVien | undefined
-  if (vaiTro === 'BAC_SI') {
-    return (
-      <Form.Item name="ma_ck" label="Chuyên khoa" rules={[{ required: true, message: 'Chọn chuyên khoa' }]}>
-        <Select placeholder="Chọn chuyên khoa" options={chuyenKhoa.map((c) => ({ value: c.MaCK, label: c.TenCK }))} />
+  const khoa = Form.useWatch('khoa', form) as KhoaBacSi | undefined
+  if (vaiTro !== 'BAC_SI') return null
+  const loaiPhong = khoa && PHONG_CUA_KHOA[khoa]
+  return (
+    <>
+      <Form.Item name="khoa" label="Khoa" initialValue="KHAM_BENH" rules={[{ required: true, message: 'Chọn khoa' }]}>
+        <Select options={Object.entries(TEN_KHOA).map(([value, label]) => ({ value, label }))}
+          onChange={() => form.setFieldsValue({ ma_ck: undefined, ma_phong_phu_trach: undefined })} />
       </Form.Item>
-    )
-  }
-  const loaiPhong = vaiTro && PHONG_CUA_VAI_TRO[vaiTro]
-  if (loaiPhong) {
-    return (
-      <Form.Item name="ma_phong_phu_trach" label="Phòng phụ trách"
-        rules={[{ required: true, message: 'Chọn phòng phụ trách' }]}>
-        <Select placeholder="Chọn phòng" options={phong.filter((p) => loaiPhong.includes(p.LoaiPhong))
-          .map((p) => ({ value: p.MaPhong, label: `${p.MaSoPhong} – ${p.TenPhong}` }))} />
-      </Form.Item>
-    )
-  }
-  return null
+      {loaiPhong ? (
+        <Form.Item name="ma_phong_phu_trach" label="Phòng phụ trách"
+          rules={[{ required: true, message: 'Chọn phòng phụ trách' }]}>
+          <Select placeholder="Chọn phòng" options={phong.filter((p) => loaiPhong.includes(p.LoaiPhong))
+            .map((p) => ({ value: p.MaPhong, label: `${p.MaSoPhong} – ${p.TenPhong}` }))} />
+        </Form.Item>
+      ) : (
+        <Form.Item name="ma_ck" label="Chuyên khoa" rules={[{ required: true, message: 'Chọn chuyên khoa' }]}>
+          <Select placeholder="Chọn chuyên khoa" options={chuyenKhoa.map((c) => ({ value: c.MaCK, label: c.TenCK }))} />
+        </Form.Item>
+      )}
+    </>
+  )
 }
 
 interface NhanVienForm {
@@ -49,6 +56,7 @@ interface NhanVienForm {
   email: string
   sdt: string
   loai_nhan_vien: VaiTroNhanVien
+  khoa?: KhoaBacSi
   ngay_sinh?: Dayjs
   gioi_tinh?: 'NAM' | 'NU'
   ma_ck?: number
@@ -72,7 +80,7 @@ export default function QuanLyTaiKhoan() {
   const [tkKhoa, setTkKhoa] = useState<TaiKhoan | null>(null)
   const [formKhoa] = Form.useForm<{ ly_do: string }>()
   const [tkVaiTro, setTkVaiTro] = useState<TaiKhoan | null>(null)
-  const [formVaiTro] = Form.useForm<{ vai_tro: VaiTroNhanVien; ma_ck?: number; ma_phong_phu_trach?: number }>()
+  const [formVaiTro] = Form.useForm<{ vai_tro: VaiTroNhanVien; khoa?: KhoaBacSi; ma_ck?: number; ma_phong_phu_trach?: number }>()
   const [dangLuu, setDangLuu] = useState(false)
   const [xemTk, setXemTk] = useState<number | null>(null)
 
@@ -134,9 +142,9 @@ export default function QuanLyTaiKhoan() {
     setTkKhoa(null)
   })
 
-  const doiVaiTro = (v: { vai_tro: VaiTroNhanVien; ma_ck?: number; ma_phong_phu_trach?: number }) => luu(async () => {
+  const doiVaiTro = (v: { vai_tro: VaiTroNhanVien; khoa?: KhoaBacSi; ma_ck?: number; ma_phong_phu_trach?: number }) => luu(async () => {
     await api.ganVaiTro(tkVaiTro!.MaTK, v)
-    message.success('Đã cập nhật vai trò')
+    message.success('Đã cập nhật vai trò, khoa')
     setTkVaiTro(null)
   })
 
@@ -180,7 +188,9 @@ export default function QuanLyTaiKhoan() {
         }),
       })
     } else if (key === 'vai-tro') {
-      formVaiTro.setFieldsValue({ vai_tro: tk.VaiTro as VaiTroNhanVien, ma_ck: undefined, ma_phong_phu_trach: undefined })
+      formVaiTro.setFieldsValue({
+        vai_tro: tk.VaiTro as VaiTroNhanVien, khoa: tk.Khoa ?? undefined, ma_ck: undefined, ma_phong_phu_trach: undefined,
+      })
       setTkVaiTro(tk)
     }
   }
@@ -212,7 +222,9 @@ export default function QuanLyTaiKhoan() {
     },
     {
       title: 'Vai trò', dataIndex: 'VaiTro',
-      render: (vt: TaiKhoan['VaiTro']) => <Tag color={MAU_VAI_TRO[vt]}>{TEN_VAI_TRO[vt]}</Tag>,
+      render: (vt: TaiKhoan['VaiTro'], tk) => (
+        <Tag color={tk.Khoa ? MAU_KHOA[tk.Khoa] : MAU_VAI_TRO[vt]}>{tenVaiTroKhoa(vt, tk.Khoa)}</Tag>
+      ),
     },
     {
       title: 'Trạng thái', dataIndex: 'TrangThai',
@@ -337,7 +349,7 @@ export default function QuanLyTaiKhoan() {
               <TruongChuyenMon form={formTao} ten="loai_nhan_vien" chuyenKhoa={chuyenKhoa} phong={phong} />
             </Col>
             <Form.Item noStyle dependencies={['loai_nhan_vien']}>
-              {({ getFieldValue }) => VAI_TRO_BAC_SI.includes(getFieldValue('loai_nhan_vien')) && (
+              {({ getFieldValue }) => getFieldValue('loai_nhan_vien') === 'BAC_SI' && (
                 <>
                   <Col xs={12} sm={6}>
                     <Form.Item name="hoc_ham_hoc_vi" label="Học hàm/vị">
@@ -368,7 +380,7 @@ export default function QuanLyTaiKhoan() {
       </Modal>
 
       {/* Đổi vai trò (UC2.6) */}
-      <Modal title={`Đổi vai trò: ${tkVaiTro?.HoTen ?? ''}`} open={!!tkVaiTro} onCancel={() => setTkVaiTro(null)}
+      <Modal title={`Đổi vai trò, khoa: ${tkVaiTro?.HoTen ?? ''}`} open={!!tkVaiTro} onCancel={() => setTkVaiTro(null)}
         okText="Lưu" confirmLoading={dangLuu} onOk={() => formVaiTro.submit()}>
         <Form form={formVaiTro} layout="vertical" onFinish={doiVaiTro}>
           <Form.Item name="vai_tro" label="Vai trò mới" rules={[{ required: true }]}>

@@ -66,18 +66,18 @@ public class TiepDonService {
                                 String diaChi, String nguoiLienHe, String sdtNguoiLienHe, NhapThe the, Integer maTK) {
         String ten = ChuanHoa.hoTen(hoTen);
         if (ten.isEmpty()) {
-            throw new LoiNghiepVu("Vui lòng nhập họ tên bệnh nhân");
+            throw new LoiNghiepVu("ho_ten", "Vui lòng nhập họ tên bệnh nhân");
         }
         String soDt = ChuanHoa.sdt(sdt);
         String trungSdt = tv.giaTri("SELECT HoTen FROM BenhNhan WHERE SDT = ?", soDt);
         if (trungSdt != null) {
-            throw new LoiNghiepVu("Số điện thoại đã có hồ sơ (" + trungSdt + "), hãy tìm theo SĐT thay vì tạo mới");
+            throw new LoiNghiepVu("sdt", "Số điện thoại đã có hồ sơ (" + trungSdt + "), hãy tìm theo SĐT thay vì tạo mới");
         }
         String soCccd = rong(cccd);
         if (soCccd != null) {
             ChuanHoa.cccd(soCccd);
             if (tv.dem("SELECT COUNT(*) FROM BenhNhan WHERE CCCD = ?", soCccd) > 0) {
-                throw new LoiNghiepVu("Số CCCD đã có hồ sơ, hãy tìm theo CCCD thay vì tạo mới");
+                throw new LoiNghiepVu("cccd", "Số CCCD đã có hồ sơ, hãy tìm theo CCCD thay vì tạo mới");
             }
         }
         tv.capNhat("""
@@ -222,7 +222,9 @@ public class TiepDonService {
                 ORDER BY t.NgayHetHan DESC LIMIT 1""",
                 soThe, soThe);
         if (the == null) {
-            return new KetQuaBhyt("KHONG_HOP_LE", "Không tìm thấy thẻ trên cổng giám định (giả lập). Nhập thẻ cho bệnh nhân trước", null);
+            // BR27: số thẻ đúng định dạng nhưng cổng chưa có (thẻ mới cấp): tạm tính theo giá dịch vụ, xác minh lại sau
+            return new KetQuaBhyt("CHO_XAC_MINH", "Chưa tra được thẻ trên cổng giám định: thanh toán theo giá dịch vụ, "
+                    + "hoàn phần BHYT sau khi thẻ được xác minh (BR27)", null);
         }
         String ma = (String) the.get("MaThe");
         if (!maBN.equals(the.get("MaBN"))) {
@@ -277,10 +279,12 @@ public class TiepDonService {
         int stt = ((Number) so.get("stt")).intValue();
         tv.capNhat("""
                 UPDATE LuotKham SET TrangThai = 'DA_CHECK_IN', ThoiDiemCheckIn = ?, MaLeTanCheckIn = ?, SoThuTu = ?,
-                       ThuTuHangCho = ?, MaThe = ?, TrangThaiBHYT = ?, MucHuong = ?, MaMucHuong = ?, MienCungChiTra = ?
+                       ThuTuHangCho = ?, MaThe = ?, SoTheChoXacMinh = ?, TrangThaiBHYT = ?, MucHuong = ?, MaMucHuong = ?,
+                       MienCungChiTra = ?
                 WHERE MaLK = ?""",
-                bayGio, maNVLeTan, stt, so.get("vt"), bhyt.maThe(), bhyt.trangThai(), bhyt.mucHuong(), bhyt.maMuc(),
-                bhyt.mien(), maLK);
+                bayGio, maNVLeTan, stt, so.get("vt"), bhyt.maThe(),
+                "CHO_XAC_MINH".equals(bhyt.trangThai()) ? BaoHiemYTe.chuanHoa(maThe) : null, bhyt.trangThai(),
+                bhyt.mucHuong(), bhyt.maMuc(), bhyt.mien(), maLK);
         taoTomTatTienSu(maLK, maBN);
         capNhatThoiGianCho(maBS);
         nhatKy.ghi(maTK, "CHECK_IN", "LuotKham", maLK, lk.get("MaLichHen") + " - "

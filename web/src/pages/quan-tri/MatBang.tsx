@@ -2,30 +2,19 @@ import {
   AimOutlined, DeleteOutlined, EditOutlined, NodeIndexOutlined, PictureOutlined, PlusOutlined, ReloadOutlined, SelectOutlined,
 } from '@ant-design/icons'
 import {
-  Alert, App, Button, Card, Checkbox, Col, Descriptions, Empty, Flex, Form, Input, InputNumber, Modal, Popconfirm, Row,
-  Segmented, Select, Space, Tag, Timeline, Typography, Upload,
+  Alert, App, Button, Card, Col, Empty, Flex, Form, Input, InputNumber, Modal, Popconfirm, Row,
+  Segmented, Space, Tag, Typography, Upload,
 } from 'antd'
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as SuKienChuot } from 'react'
 import { useManHinhNho } from '@/hooks/manHinh'
-import {
-  api, LoiApi, type DiemNut, type DoanDuong, type DuongDi, type LoaiDiem, type PhongQuanLy, type SoDoMatBang,
-} from '@/lib/api'
+import { api, type DiemNut, type PhongQuanLy, type SoDoMatBang } from '@/lib/api'
 import { TEN_LOAI_DIEM } from '@/lib/hangSo'
+import ChiTietDiem from './mat-bang/ChiTietDiem'
+import ChiTietDoan from './mat-bang/ChiTietDoan'
+import { thongBaoLoi, type CheDo, type GiaTriDiem, type ThuDuong } from './mat-bang/chung'
+import FormDiem from './mat-bang/FormDiem'
+import ThuChiDuong from './mat-bang/ThuChiDuong'
 
-type CheDo = 'chon' | 'them' | 'noi' | 'chi-duong'
-const thongBaoLoi = (e: unknown) => (e instanceof LoiApi ? e.message : 'Có lỗi xảy ra')
-const TEN_DOAN = { DI_BO: 'Đi bộ', CAU_THANG: 'Cầu thang bộ', THANG_MAY: 'Thang máy' }
-
-interface GiaTriDiem { ten_diem?: string; loai_diem: LoaiDiem; ma_phong?: number | null; x: number; y: number }
-
-/** Thời gian đi một đoạn (giây), khớp trọng số Dijkstra ở MatBangService.chiDuong (BR22). */
-function thoiGianDoan(d: DoanDuong) {
-  return d.LoaiDoan === 'CAU_THANG' ? 30 * d.SoTang : d.LoaiDoan === 'THANG_MAY' ? 60 : Math.round(Number(d.DoDai))
-}
-
-function phutGiay(giay: number) {
-  return giay < 60 ? `${giay} giây` : `${Math.floor(giay / 60)} phút${giay % 60 ? ` ${giay % 60} giây` : ''}`
-}
 
 /**
  * UC3.9: sơ đồ mặt bằng từng tầng. Điểm nút (cửa phòng, hành lang, cầu thang...) đặt trên ảnh mặt bằng,
@@ -44,7 +33,7 @@ export default function MatBang() {
   const [suaTang, setSuaTang] = useState<'moi' | 'sua' | null>(null)
   const [keo, setKeo] = useState<{ ma: number; x: number; y: number } | null>(null)
   const [kichThuocAnh, setKichThuocAnh] = useState<{ w: number; h: number } | null>(null)
-  const [duong, setDuong] = useState<{ tu?: number; den?: number; tranh: boolean; kq: DuongDi | null }>({ tranh: false, kq: null })
+  const [duong, setDuong] = useState<ThuDuong>({ tranh: false, kq: null })
   const [formDiem] = Form.useForm<GiaTriDiem>()
   const [formTang] = Form.useForm<{ so_tang: number; ten_tang: string; ti_le: number }>()
   const svg = useRef<SVGSVGElement>(null)
@@ -423,225 +412,5 @@ export default function MatBang() {
         </Form>
       </Modal>
     </Flex>
-  )
-}
-
-function FormDiem({ form, onFinish, dsPhong }: {
-  form: ReturnType<typeof Form.useForm<GiaTriDiem>>[0]; onFinish: (v: GiaTriDiem) => void; dsPhong: PhongQuanLy[]
-}) {
-  const loai = Form.useWatch('loai_diem', form)
-  return (
-    <Form form={form} layout="vertical" onFinish={onFinish}>
-      <Form.Item name="loai_diem" label="Loại điểm" rules={[{ required: true }]}>
-        <Select options={Object.entries(TEN_LOAI_DIEM).map(([value, l]) => ({ value, label: l.ten }))} />
-      </Form.Item>
-      {loai === 'PHONG' && (
-        <Form.Item name="ma_phong" label="Phòng" rules={[{ required: true, message: 'Chọn phòng' }]}
-          extra={dsPhong.length === 0 ? 'Mọi phòng của tầng đã có điểm trên sơ đồ' : undefined}>
-          <Select options={dsPhong.map((p) => ({ value: p.MaPhong, label: `${p.MaSoPhong} – ${p.TenPhong}` }))} />
-        </Form.Item>
-      )}
-      <Form.Item name="ten_diem" label="Tên điểm" extra={loai === 'PHONG' ? 'Để trống sẽ đặt là "Cửa <mã phòng>"' : undefined}
-        rules={[{ required: loai !== 'PHONG', whitespace: true, message: 'Nhập tên điểm' }]}>
-        <Input maxLength={100} />
-      </Form.Item>
-      <Flex gap={12}>
-        <Form.Item name="x" label="X" rules={[{ required: true }]}><InputNumber min={0} max={10000} /></Form.Item>
-        <Form.Item name="y" label="Y" rules={[{ required: true }]}><InputNumber min={0} max={10000} /></Form.Item>
-      </Flex>
-    </Form>
-  )
-}
-
-type DiemCoTang = DiemNut & { TenTang: string }
-
-/** Sửa / xóa điểm; điểm cầu thang, thang máy được nối sang điểm cùng loại ở tầng khác. */
-function ChiTietDiem({ diem, soDo, moiDiem, dsPhong, onXong, onXoa }: {
-  diem: DiemCoTang; soDo: SoDoMatBang; moiDiem: Map<number, DiemCoTang>; dsPhong: PhongQuanLy[]
-  onXong: () => void; onXoa: () => void
-}) {
-  const { message } = App.useApp()
-  const [form] = Form.useForm<GiaTriDiem>()
-  const [sangTang, setSangTang] = useState<number>()
-  useEffect(() => {
-    form.setFieldsValue({ ten_diem: diem.TenDiem, loai_diem: diem.LoaiDiem, ma_phong: diem.MaPhong, x: diem.ToaDoX, y: diem.ToaDoY })
-  }, [diem, form])
-
-  const luu = async (v: GiaTriDiem) => {
-    try {
-      await api.suaDiem(diem.MaDiem, v)
-      message.success('Đã lưu điểm')
-      onXong()
-    } catch (e) {
-      message.error(thongBaoLoi(e))
-    }
-  }
-  const xoa = async () => {
-    try {
-      await api.xoaDiem(diem.MaDiem)
-      message.success('Đã xóa điểm')
-      onXoa()
-    } catch (e) {
-      message.error(thongBaoLoi(e))
-    }
-  }
-  const noiTang = async () => {
-    if (!sangTang) return
-    try {
-      await api.themDoan({ ma_diem_dau: diem.MaDiem, ma_diem_cuoi: sangTang, loai_doan: diem.LoaiDiem as 'CAU_THANG' | 'THANG_MAY' })
-      message.success('Đã nối sang tầng khác')
-      setSangTang(undefined)
-      onXong()
-    } catch (e) {
-      message.error(thongBaoLoi(e))
-    }
-  }
-
-  const doanNoi = soDo.Doan.filter((d) => d.MaDiemDau === diem.MaDiem || d.MaDiemCuoi === diem.MaDiem)
-  const laLienTang = diem.LoaiDiem === 'CAU_THANG' || diem.LoaiDiem === 'THANG_MAY'
-  const ungVien = laLienTang ? [...moiDiem.values()].filter((d) => d.LoaiDiem === diem.LoaiDiem && d.MaTang !== diem.MaTang
-    && !doanNoi.some((x) => x.MaDiemDau === d.MaDiem || x.MaDiemCuoi === d.MaDiem)) : []
-
-  return (
-    <Card size="small" title={diem.TenDiem} extra={<Tag color={TEN_LOAI_DIEM[diem.LoaiDiem].mau}>{TEN_LOAI_DIEM[diem.LoaiDiem].ten}</Tag>}>
-      <FormDiem form={form} onFinish={luu}
-        dsPhong={dsPhong.filter((p) => p.MaTang === diem.MaTang && (!p.CoTrenSoDo || p.MaPhong === diem.MaPhong))} />
-      <Space>
-        <Button type="primary" onClick={() => form.submit()}>Lưu</Button>
-        <Popconfirm title="Xóa điểm này?" description={doanNoi.length ? `${doanNoi.length} đoạn đường nối vào điểm cũng bị xóa.` : undefined}
-          okText="Xóa" okButtonProps={{ danger: true }} cancelText="Đóng" onConfirm={xoa}>
-          <Button danger icon={<DeleteOutlined />}>Xóa</Button>
-        </Popconfirm>
-      </Space>
-      <Typography.Title level={5} style={{ marginTop: 16 }}>Nối với ({doanNoi.length})</Typography.Title>
-      {doanNoi.length === 0 ? <Typography.Text type="warning">Điểm chưa nối với điểm nào</Typography.Text> : (
-        <Flex vertical gap={4}>
-          {doanNoi.map((d) => {
-            const kia = moiDiem.get(d.MaDiemDau === diem.MaDiem ? d.MaDiemCuoi : d.MaDiemDau)
-            return (
-              <div key={d.MaDoan} style={{ fontSize: 13 }}>
-                {kia?.TenDiem}{kia && kia.MaTang !== diem.MaTang && ` (${kia.TenTang})`} ·{' '}
-                <Typography.Text type="secondary">
-                  {d.LoaiDoan === 'DI_BO' ? `${Number(d.DoDai)} m` : TEN_DOAN[d.LoaiDoan]} · {phutGiay(thoiGianDoan(d))}
-                </Typography.Text>
-              </div>
-            )
-          })}
-        </Flex>
-      )}
-      {laLienTang && (
-        <>
-          <Typography.Title level={5} style={{ marginTop: 16 }}>
-            Nối {diem.LoaiDiem === 'CAU_THANG' ? 'cầu thang' : 'thang máy'} sang tầng khác
-          </Typography.Title>
-          <Space.Compact style={{ width: '100%' }}>
-            <Select style={{ flex: 1 }} placeholder={ungVien.length ? 'Chọn điểm ở tầng khác' : 'Không còn điểm cùng loại để nối'}
-              value={sangTang} onChange={setSangTang} disabled={!ungVien.length}
-              options={ungVien.map((d) => ({ value: d.MaDiem, label: `${d.TenTang} – ${d.TenDiem}` }))} />
-            <Button type="primary" disabled={!sangTang} onClick={noiTang}>Nối</Button>
-          </Space.Compact>
-        </>
-      )}
-    </Card>
-  )
-}
-
-function ChiTietDoan({ doan, moiDiem, onXong, onXoa }: {
-  doan: DoanDuong; moiDiem: Map<number, DiemCoTang>; onXong: () => void; onXoa: () => void
-}) {
-  const { message } = App.useApp()
-  const [doDai, setDoDai] = useState<number | null>(Number(doan.DoDai))
-  const a = moiDiem.get(doan.MaDiemDau)
-  const b = moiDiem.get(doan.MaDiemCuoi)
-  const luu = async () => {
-    try {
-      await api.suaDoDai(doan.MaDoan, doDai ?? 0)
-      message.success('Đã lưu độ dài')
-      onXong()
-    } catch (e) {
-      message.error(thongBaoLoi(e))
-    }
-  }
-  const xoa = async () => {
-    try {
-      await api.xoaDoan(doan.MaDoan)
-      message.success('Đã xóa đoạn đường')
-      onXoa()
-    } catch (e) {
-      message.error(thongBaoLoi(e))
-    }
-  }
-  return (
-    <Card size="small" title="Đoạn đường">
-      <Descriptions column={1} size="small">
-        <Descriptions.Item label="Từ">{a?.TenDiem} ({a?.TenTang})</Descriptions.Item>
-        <Descriptions.Item label="Đến">{b?.TenDiem} ({b?.TenTang})</Descriptions.Item>
-        <Descriptions.Item label="Loại">{TEN_DOAN[doan.LoaiDoan]}</Descriptions.Item>
-        <Descriptions.Item label="Thời gian đi">{phutGiay(thoiGianDoan(doan))}</Descriptions.Item>
-      </Descriptions>
-      {doan.LoaiDoan === 'DI_BO' && (
-        <Space.Compact style={{ marginBottom: 12 }}>
-          <InputNumber min={0} max={99999} step={0.5} value={doDai} onChange={setDoDai} suffix="m" style={{ width: 140 }} />
-          <Button onClick={luu}>Lưu độ dài</Button>
-        </Space.Compact>
-      )}
-      {doan.LoaiDoan === 'DI_BO' && (
-        <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
-          Độ dài tự tính theo khoảng cách trên ảnh x tỉ lệ tầng; sửa tay khi đường thực tế dài hơn (VD vòng qua cửa).
-          Kéo điểm sẽ tính lại theo tọa độ.
-        </Typography.Paragraph>
-      )}
-      <Popconfirm title="Xóa đoạn đường này?" okText="Xóa" okButtonProps={{ danger: true }} cancelText="Đóng" onConfirm={xoa}>
-        <Button danger icon={<DeleteOutlined />}>Xóa đoạn</Button>
-      </Popconfirm>
-    </Card>
-  )
-}
-
-/** Thử thuật toán chỉ đường (Dijkstra, BR22) giữa hai điểm bất kỳ, kể cả khác tầng. */
-function ThuChiDuong({ soDo, moiDiem, duong, setDuong, onChonTang }: {
-  soDo: SoDoMatBang; moiDiem: Map<number, DiemCoTang>
-  duong: { tu?: number; den?: number; tranh: boolean; kq: DuongDi | null }
-  setDuong: (f: (x: { tu?: number; den?: number; tranh: boolean; kq: DuongDi | null }) => typeof x) => void
-  onChonTang: (maTang: number) => void
-}) {
-  const luaChon = soDo.Tang.map((t) => ({
-    label: t.TenTang,
-    options: t.Diem.map((d) => ({ value: d.MaDiem, label: d.MaSoPhong ? `${d.MaSoPhong} – ${d.TenPhong}` : d.TenDiem })),
-  }))
-  const doanTheoMa = new Map(soDo.Doan.map((d) => [d.MaDoan, d]))
-  return (
-    <Card size="small" title="Thử chỉ đường">
-      <Flex vertical gap={8}>
-        <Select showSearch optionFilterProp="label" placeholder="Điểm xuất phát" value={duong.tu} options={luaChon}
-          onChange={(tu) => setDuong((x) => ({ ...x, tu, kq: null }))} />
-        <Select showSearch optionFilterProp="label" placeholder="Điểm đến" value={duong.den} options={luaChon}
-          onChange={(den) => setDuong((x) => ({ ...x, den, kq: null }))} />
-        <Checkbox checked={duong.tranh} onChange={(e) => setDuong((x) => ({ ...x, tranh: e.target.checked }))}>
-          Tránh cầu thang bộ (người đi lại khó khăn)
-        </Checkbox>
-      </Flex>
-      {duong.kq && (
-        <>
-          <Typography.Paragraph style={{ marginTop: 12 }}>
-            Thời gian dự kiến: <Typography.Text strong>{phutGiay(duong.kq.TongGiay)}</Typography.Text>
-          </Typography.Paragraph>
-          <Timeline items={duong.kq.Diem.map((ma, i) => {
-            const d = moiDiem.get(ma)
-            const doan = i > 0 ? doanTheoMa.get(duong.kq!.Doan[i - 1]) : undefined
-            return {
-              color: i === 0 ? 'green' : i === duong.kq!.Diem.length - 1 ? 'red' : 'blue',
-              content: (
-                <span style={{ cursor: 'pointer' }} onClick={() => d && onChonTang(d.MaTang)}>
-                  {d?.TenDiem} <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    {d?.TenTang}{doan && ` · ${doan.LoaiDoan === 'DI_BO' ? `${Number(doan.DoDai)} m` : TEN_DOAN[doan.LoaiDoan]}`}
-                  </Typography.Text>
-                </span>
-              ),
-            }
-          })} />
-        </>
-      )}
-    </Card>
   )
 }

@@ -1,12 +1,13 @@
-import { ExperimentOutlined, LineChartOutlined, MedicineBoxOutlined, ReloadOutlined, UnorderedListOutlined } from '@ant-design/icons'
+import { ExperimentOutlined, LineChartOutlined, MedicineBoxOutlined, ReloadOutlined, RobotOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import { Alert, App, Button, Card, Col, Drawer, Empty, Flex, List, Row, Select, Skeleton, Space, Table, Tabs, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import BieuDoChiSo, { danhGia } from '@/components/BieuDoChiSo'
 import ChonNguoiKham, { useNguoiKham } from '@/components/ChonNguoiKham'
 import XemLanKham from '@/components/XemLanKham'
 import { api, LoiApi, type DayChiSo, type DongHoSoSucKhoe, type LanKham } from '@/lib/api'
+import { usePhien } from '@/lib/auth'
 import { thuNgay } from '@/lib/hangSo'
 
 const giaTriChu = (v: string | number | undefined) => (v == null ? '' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 2 }))
@@ -83,6 +84,8 @@ export default function HoSoSucKhoe() {
   const dsNguoiKham = useNguoiKham()
   const [maBn, setMaBn] = useState<number | undefined>(thamSo.get('ma_bn') ? Number(thamSo.get('ma_bn')) : undefined)
   const [tab, setTab] = useState('lan-kham')
+  const navigate = useNavigate()
+  const coTroLy = !!usePhien().nguoiDung?.Quyen.includes('AI.TU_VAN')
 
   const tai = useCallback(async () => {
     setDs(null)
@@ -164,7 +167,13 @@ export default function HoSoSucKhoe() {
         { key: 'chi-so', label: <><LineChartOutlined /> Biểu đồ chỉ số</>, children: <TabChiSo key={maBn ?? 0} maBn={maBn} /> },
       ]} />
       <Drawer open={!!chiTiet} onClose={() => setChiTiet(null)} size="min(720px, 100vw)" destroyOnHidden
-        title={chiTiet ? `Lần khám ${dayjs(chiTiet.NgayKham).format('DD/MM/YYYY')}` : ''}>
+        title={chiTiet ? `Lần khám ${dayjs(chiTiet.NgayKham).format('DD/MM/YYYY')}` : ''}
+        extra={chiTiet && coTroLy && (
+          <Button type="primary" icon={<RobotOutlined />}
+            onClick={() => navigate(`/tro-ly?luot=${chiTiet.MaLK}${maBn ? `&ma_bn=${maBn}` : ''}`)}>
+            Hỏi AI về kết quả này
+          </Button>
+        )}>
         {chiTiet && <XemLanKham lk={chiTiet} />}
       </Drawer>
     </Card>

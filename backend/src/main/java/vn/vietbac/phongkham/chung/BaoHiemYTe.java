@@ -17,8 +17,10 @@ import java.util.Map;
  * cơ sở, hoặc khi có giấy miễn cùng chi trả trong năm (đủ 5 năm liên tục, cùng chi trả trong năm vượt 6 tháng lương cơ sở).
  * <p>
  * Ghi chú phát triển: thẻ thật tra qua cổng giám định BHXH; ở đây cổng được giả lập bằng bảng TheBHYT. Cổng thật còn
- * cho xem lịch sử khám, hồ sơ bệnh án ở mọi cơ sở (chưa làm do ngoài phạm vi một phòng khám), và kiểm tra tuyến
- * (nơi đăng ký KCB ban đầu) - hiện chỉ lưu nơi đăng ký để tham khảo, chưa giảm mức hưởng khi khám trái tuyến.
+ * cho xem lịch sử khám, hồ sơ bệnh án ở mọi cơ sở (cần tài khoản kết nối cổng BHXH, ngoài phạm vi một phòng khám).
+ * Tuyến: phòng khám đa khoa là cơ sở cấp khám bệnh ban đầu; từ 01/01/2025 (Luật 51/2024/QH15 sửa đổi Luật BHYT) người
+ * có thẻ khám ở cơ sở cấp ban đầu, cơ bản trong toàn quốc không bị coi là trái tuyến, nên không giảm mức hưởng theo nơi
+ * đăng ký KCB ban đầu; nơi đăng ký chỉ lưu để tham khảo.
  */
 public final class BaoHiemYTe {
 

@@ -43,13 +43,17 @@ public class CanLamSangController {
                          @JsonProperty("co_sinh_thiet") Boolean coSinhThiet,
                          @JsonProperty("so_mau_sinh_thiet") Integer soMauSinhThiet,
                          @JsonProperty("vi_tri_sinh_thiet") String viTriSinhThiet,
-                         @JsonProperty("ly_do_dieu_chinh") String lyDoDieuChinh) {
+                         @JsonProperty("ly_do_dieu_chinh") String lyDoDieuChinh,
+                         @JsonProperty("loi_nhan") String loiNhan, @JsonProperty("khan_cap") Boolean khanCap) {
 
         KetQuaNhap nhap() {
             return new KetQuaNhap(moTa, ketLuan, nhanXet, chiSo == null ? null
                     : chiSo.stream().map(c -> new ChiSoNhap(c.maChiSo(), c.giaTri())).toList(),
-                    daNhinAn, daKyDongY, coSinhThiet, soMauSinhThiet, viTriSinhThiet);
+                    daNhinAn, daKyDongY, coSinhThiet, soMauSinhThiet, viTriSinhThiet, loiNhan, khanCap);
         }
+    }
+
+    public record GuiBacSi(@JsonProperty("loi_nhan") String loiNhan, @JsonProperty("khan_cap") Boolean khanCap) {
     }
 
     @GetMapping("/hang-cho")
@@ -94,6 +98,14 @@ public class CanLamSangController {
     @CanQuyen("CLS.THUC_HIEN")
     public Map<String, Object> capNhatKetQua(@PathVariable Integer maPCD, @RequestBody KetQua b, NguoiDung nd) {
         cls.capNhatKetQua(maPCD, nd.maNV(), b.nhap(), b.lyDoDieuChinh(), nd.maTK());
+        return XacThucController.OK;
+    }
+
+    /** Gửi kết quả đã trả cho bác sĩ chỉ định kèm lời nhắn. */
+    @PostMapping("/phieu/{maPCD}/gui-bac-si")
+    @CanQuyen("CLS.THUC_HIEN")
+    public Map<String, Object> guiBacSi(@PathVariable Integer maPCD, @RequestBody GuiBacSi b, NguoiDung nd) {
+        cls.guiBacSi(maPCD, nd.maNV(), b.loiNhan(), Boolean.TRUE.equals(b.khanCap()), nd.maTK());
         return XacThucController.OK;
     }
 

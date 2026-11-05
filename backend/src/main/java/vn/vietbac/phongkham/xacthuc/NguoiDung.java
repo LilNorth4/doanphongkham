@@ -4,13 +4,23 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Người dùng của phiên hiện tại: vai trò, hồ sơ gắn kèm và quyền (UC2.7), đọc mới ở mỗi yêu cầu. */
+import vn.vietbac.phongkham.chung.KhoaBacSi;
+
+/**
+ * Người dùng của phiên hiện tại: vai trò, hồ sơ gắn kèm và quyền (UC2.7), đọc mới ở mỗi yêu cầu.
+ * khoa: khoa của bác sĩ (KhoaBacSi), null với vai trò khác.
+ */
 public record NguoiDung(Integer maTK, String email, String sdt, boolean phaiDoiMatKhau, String vaiTro,
                         String tenVaiTro, Integer maNV, Integer maBN, String hoTen, String anhDaiDien, List<String> quyen,
-                        String token) {
+                        String khoa, String token) {
 
     public boolean co(String maQuyen) {
         return quyen.contains(maQuyen);
+    }
+
+    /** Bác sĩ khoa Khám bệnh (có lịch làm việc, khám bệnh); bác sĩ cận lâm sàng không tính. */
+    public boolean laBacSiKham() {
+        return "BAC_SI".equals(vaiTro) && KhoaBacSi.KHAM_BENH.equals(khoa);
     }
 
     /** Dạng JSON giao diện đang dùng (không kèm token). */
@@ -27,10 +37,13 @@ public record NguoiDung(Integer maTK, String email, String sdt, boolean phaiDoiM
         m.put("HoTen", hoTen);
         m.put("AnhDaiDien", anhDaiDien);
         m.put("Quyen", quyen);
+        m.put("Khoa", khoa);
+        m.put("TenKhoa", khoa == null ? null : KhoaBacSi.TEN.get(khoa));
         return m;
     }
 
     public NguoiDung voiToken(String t) {
-        return new NguoiDung(maTK, email, sdt, phaiDoiMatKhau, vaiTro, tenVaiTro, maNV, maBN, hoTen, anhDaiDien, quyen, t);
+        return new NguoiDung(maTK, email, sdt, phaiDoiMatKhau, vaiTro, tenVaiTro, maNV, maBN, hoTen, anhDaiDien, quyen,
+                khoa, t);
     }
 }

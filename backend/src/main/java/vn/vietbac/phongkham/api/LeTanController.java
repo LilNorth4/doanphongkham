@@ -20,6 +20,7 @@ import vn.vietbac.phongkham.chung.TruyVan;
 import vn.vietbac.phongkham.dichvu.DatLichService;
 import vn.vietbac.phongkham.dichvu.DatLichService.LocLichHen;
 import vn.vietbac.phongkham.dichvu.NguoiThanService;
+import vn.vietbac.phongkham.dichvu.NhanTinService;
 import vn.vietbac.phongkham.dichvu.TiepDonService;
 import vn.vietbac.phongkham.xacthuc.CanQuyen;
 import vn.vietbac.phongkham.xacthuc.NguoiDung;
@@ -34,17 +35,21 @@ public class LeTanController {
     private final DatLichService datLich;
     private final TiepDonService tiepDon;
     private final NguoiThanService nguoiThan;
+    private final NhanTinService nhanTin;
     private final TruyVan tv;
 
-    public LeTanController(DatLichService datLich, TiepDonService tiepDon, NguoiThanService nguoiThan, TruyVan tv) {
+    public LeTanController(DatLichService datLich, TiepDonService tiepDon, NguoiThanService nguoiThan,
+                           NhanTinService nhanTin, TruyVan tv) {
         this.datLich = datLich;
         this.tiepDon = tiepDon;
         this.nguoiThan = nguoiThan;
+        this.nhanTin = nhanTin;
         this.tv = tv;
     }
 
     public record DatLichHo(@JsonProperty("ma_bn") Integer maBN, @JsonProperty("ma_kg") Integer maKG, String kenh,
-                            @JsonProperty("ly_do") String lyDo, @JsonProperty("trieu_chung") String trieuChung) {
+                            @JsonProperty("ly_do") String lyDo, @JsonProperty("trieu_chung") String trieuChung,
+                            @JsonProperty("ma_yc") Integer maYC) {
     }
 
     public record CheckIn(@JsonProperty("ma_the") String maThe) {
@@ -93,13 +98,26 @@ public class LeTanController {
 
     /** UC7.13 điện thoại, UC7.14 tin nhắn, UC7.7 vãng lai: xác nhận ngay (BR23). */
     @PostMapping("/lich-hen")
-    @CanQuyen("LICH_HEN.DUYET")
+    @CanQuyen({"LICH_HEN.DUYET", "LICH_HEN.DAT_HO"})
     public Map<String, Object> datLichHo(@RequestBody DatLichHo b, NguoiDung nd) {
         if (!KENH_LE_TAN.contains(b.kenh())) {
             throw new LoiNghiepVu("Kênh đặt lịch không hợp lệ");
         }
-        return Map.of("ma_lk", datLich.datLich(b.maBN(), b.maKG(), b.kenh(), DatLichController.rong(b.lyDo()),
-                DatLichController.rong(b.trieuChung()), nd.maTK()));
+        // Đặt từ yêu cầu trong hộp thư tin nhắn (UC7.14): kiểm tra yêu cầu còn chờ trước khi đặt, đặt xong gắn lịch vào
+        if (b.maYC() != null) {
+            if (!"TIN_NHAN".equals(b.kenh())) {
+                throw new LoiNghiepVu("Lịch đặt từ yêu cầu tin nhắn phải chọn kênh Tin nhắn");
+            }
+            if (!"CHO_XU_LY".equals(nhanTin.chiTiet(b.maYC()).get("TrangThai"))) {
+                throw new LoiNghiepVu("Yêu cầu đặt lịch đã được xử lý");
+            }
+        }
+        Integer maLK = datLich.datLich(b.maBN(), b.maKG(), b.kenh(), DatLichController.rong(b.lyDo()),
+                DatLichController.rong(b.trieuChung()), nd.maTK());
+        if (b.maYC() != null) {
+            nhanTin.ganLichHen(b.maYC(), maLK, nd.maNV(), nd.maTK());
+        }
+        return Map.of("ma_lk", maLK);
     }
 
     @PostMapping("/lich-hen/{maLK}/duyet")
@@ -138,14 +156,14 @@ public class LeTanController {
     }
 
     @GetMapping("/benh-nhan")
-    @CanQuyen("BENH_NHAN.QUAN_LY")
+    @CanQuyen({"BENH_NHAN.QUAN_LY", "LICH_HEN.DAT_HO"})
     public List<Map<String, Object>> timBenhNhan(@RequestParam(required = false) String sdt,
                                                  @RequestParam(required = false) String cccd) {
         return tiepDon.timBenhNhan(sdt, cccd);
     }
 
     @PostMapping("/benh-nhan")
-    @CanQuyen("BENH_NHAN.QUAN_LY")
+    @CanQuyen({"BENH_NHAN.QUAN_LY", "LICH_HEN.DAT_HO"})
     public Map<String, Object> themBenhNhan(@RequestBody BenhNhanMoi b, NguoiDung nd) {
         return Map.of("ma_bn", tiepDon.themBenhNhan(b.hoTen(), b.ngaySinh(), b.gioiTinh(), b.sdt(), b.cccd(),
                 b.diaChi(), b.nguoiLienHe(), b.sdtNguoiLienHe(), b.theBhyt() == null ? null : b.theBhyt().sangDichVu(),
@@ -153,14 +171,14 @@ public class LeTanController {
     }
 
     @GetMapping("/benh-nhan/{maBN}/the-bhyt")
-    @CanQuyen({"TIEP_DON.CHECK_IN", "BENH_NHAN.QUAN_LY"})
+    @CanQuyen({"TIEP_DON.CHECK_IN", "BENH_NHAN.QUAN_LY", "LICH_HEN.DAT_HO"})
     public List<Map<String, Object>> theBhyt(@PathVariable Integer maBN) {
         return tiepDon.theBhyt(maBN);
     }
 
     /** Nhập thẻ mới hoặc cập nhật thẻ (gia hạn, giấy miễn cùng chi trả) cho bệnh nhân đã có hồ sơ. */
     @PostMapping("/benh-nhan/{maBN}/the-bhyt")
-    @CanQuyen("BENH_NHAN.QUAN_LY")
+    @CanQuyen({"BENH_NHAN.QUAN_LY", "LICH_HEN.DAT_HO"})
     public Map<String, Object> luuTheBhyt(@PathVariable Integer maBN, @RequestBody TheBhyt b, NguoiDung nd) {
         return Map.of("ma_the", tiepDon.luuThe(maBN, b.sangDichVu(), nd.maTK()));
     }
@@ -182,7 +200,7 @@ public class LeTanController {
 
     /** Cổng giám định giả lập: kiểm tra định dạng 15 ký tự, giải mã 4 ô, xem thẻ đã có trên cổng chưa. */
     @GetMapping("/bhyt/tra-cuu")
-    @CanQuyen({"TIEP_DON.CHECK_IN", "BENH_NHAN.QUAN_LY"})
+    @CanQuyen({"TIEP_DON.CHECK_IN", "BENH_NHAN.QUAN_LY", "LICH_HEN.DAT_HO"})
     public Map<String, Object> traCuuThe(@RequestParam("so_the") String soThe) {
         return tiepDon.traCuuThe(soThe);
     }

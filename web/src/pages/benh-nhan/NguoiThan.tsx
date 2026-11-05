@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 import ONhapNgay from '@/components/ONhapNgay'
 import { api, LoiApi, type KetQuaThemNguoiThan, type NguoiThan as NguoiThanKieu } from '@/lib/api'
 import { chuanHoaSdt, quyTac, tuoi } from '@/lib/hangSo'
+import { ganLoiVaoForm } from '@/lib/loiForm'
 
 const QUAN_HE = ['Con', 'Bố', 'Mẹ', 'Vợ', 'Chồng', 'Ông', 'Bà', 'Anh', 'Chị', 'Em', 'Cháu', 'Khác']
 const TOI_DA = 5
@@ -62,6 +63,7 @@ export default function NguoiThan() {
       }
       tai()
     } catch (e) {
+      ganLoiVaoForm(formThem, e)
       baoLoi(e, 'Không thêm được người thân')
     } finally {
       setDangGui(false)
@@ -103,6 +105,7 @@ export default function NguoiThan() {
       setSua(null)
       tai()
     } catch (e) {
+      ganLoiVaoForm(formSua, e)
       baoLoi(e, 'Không lưu được')
     } finally {
       setDangGui(false)

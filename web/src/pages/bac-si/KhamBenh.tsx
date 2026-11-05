@@ -1,49 +1,27 @@
 import {
-  ArrowLeftOutlined, CheckCircleOutlined, DeleteOutlined, ExperimentOutlined, LikeOutlined, DislikeOutlined, PlusOutlined,
-  ReloadOutlined, SaveOutlined, SoundOutlined, WarningOutlined,
+  ArrowLeftOutlined, CheckCircleOutlined, ExperimentOutlined, ReloadOutlined, SaveOutlined, SoundOutlined,
 } from '@ant-design/icons'
 import {
-  Alert, App, Button, Card, Checkbox, Col, Descriptions, Empty, Flex, Form, Input, InputNumber, List, Modal,
-  Result, Row, Select, Skeleton, Space, Tag, Tooltip, Typography,
+  Alert, App, Button, Card, Col, Empty, Flex, Form, Input, InputNumber, Modal, Result, Row, Select, Skeleton, Space, Tag,
+  Typography,
 } from 'antd'
 import ONhapNgay from '@/components/ONhapNgay'
-import dayjs, { type Dayjs } from 'dayjs'
+import dayjs from 'dayjs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import XemLanKham, { BangDonThuoc, DsGhiChu, DsKetQuaCls, ThongTinHoSo } from '@/components/XemLanKham'
 import { useManHinhNho } from '@/hooks/manHinh'
 import {
-  api, LoiApi, type CanhBaoThuoc, type DichVuCls, type LanKham, type LuotKhamChiTiet, type LuuHoSoBenhAn, type ThuocDanhMuc,
+  api, LoiApi, type CanhBaoThuoc, type LanKham, type LuotKhamChiTiet, type LuuHoSoBenhAn, type ThuocDanhMuc,
 } from '@/lib/api'
 import { usePhien } from '@/lib/auth'
-import { TEN_LOAI_DV, thuNgay, tien, TRANG_THAI_LICH_HEN, tuoi } from '@/lib/hangSo'
-
-interface GiaTriForm {
-  mach?: number | null
-  huyet_ap?: string
-  nhiet_do?: number | null
-  can_nang?: number | null
-  chieu_cao?: number | null
-  trieu_chung?: string
-  kham_lam_sang?: string
-  ma_icd?: string | null
-  chan_doan?: string
-  loi_dan?: string
-  ngay_tai_kham?: Dayjs | null
-  don_thuoc?: {
-    ma_thuoc?: number; so_luong?: number; lieu_dung?: string; cach_dung?: string; so_ngay_dung?: number | null
-    ly_do_canh_bao?: string
-  }[]
-}
+import { thuNgay, TRANG_THAI_LICH_HEN, tuoi } from '@/lib/hangSo'
+import ChiDinhCls from './kham-benh/ChiDinhCls'
+import { type GiaTriForm } from './kham-benh/chung'
+import CotBenhNhan from './kham-benh/CotBenhNhan'
+import DonThuoc from './kham-benh/DonThuoc'
 
 const so = (v: string | number | null | undefined) => (v == null ? null : Number(v))
-
-/** Ước tính phần bệnh nhân trả cho một dịch vụ CLS theo BHYT của lượt khám (khớp KhamBenhService.chiDinh). */
-function phanBenhNhanTra(dv: DichVuCls, lk: LuotKhamChiTiet) {
-  const gia = Number(dv.GiaDichVu)
-  if (lk.TrangThaiBHYT !== 'HOP_LE' || dv.GiaBHYT == null) return gia
-  return Math.max(gia - Math.round((Number(dv.GiaBHYT) * (lk.MucHuong ?? 0)) / 100), 0)
-}
 
 /**
  * Bác sĩ khám một lượt (UC8.3-8.11): ghi sinh hiệu, chẩn đoán ICD-10, kê đơn, chỉ định cận lâm sàng, hoàn tất.
@@ -102,6 +80,11 @@ export default function KhamBenh() {
   }, [maLk, napForm])
 
   useEffect(() => { tai() }, [tai])
+  // Bác sĩ điều trị đã thấy kết quả / lời nhắn phòng CLS gửi: báo phòng CLS là đã xem (lần tải này vẫn hiện "Mới")
+  const coGuiMoi = !!lk?.ChiDinh.some((p) => p.GuiBS?.some((g) => !g.ThoiDiemXem))
+  useEffect(() => {
+    if (coGuiMoi && laBacSiDieuTri) api.daXemKetQuaCls(maLk).catch(() => { /* chỉ là trạng thái, không chặn màn hình khám */ })
+  }, [coGuiMoi, laBacSiDieuTri, maLk])
   // Bệnh nhân đang đi làm CLS: tự tải lại để thấy kết quả phòng CLS vừa trả
   const choCls = lk?.TrangThai === 'CHO_CLS'
   useEffect(() => {
@@ -264,7 +247,6 @@ export default function KhamBenh() {
 
   const bn = lk.BenhNhan
   const tt = TRANG_THAI_LICH_HEN[lk.TrangThai]
-  const tomTat = lk.TomTat?.TrangThai === 'DA_TAO' ? lk.TomTat.NoiDung : null
 
   return (
     <Flex vertical gap={16}>
@@ -312,80 +294,7 @@ export default function KhamBenh() {
 
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={8}>
-          <Flex vertical gap={16}>
-            <Card size="small" title="Bệnh nhân">
-              {bn.DiUng && <Alert type="error" showIcon icon={<WarningOutlined />} style={{ marginBottom: 12 }}
-                title={<><Typography.Text strong>Dị ứng: </Typography.Text>{bn.DiUng}</>} />}
-              <Descriptions column={1} size="small">
-                <Descriptions.Item label="Ngày sinh">{bn.NgaySinh ? dayjs(bn.NgaySinh).format('DD/MM/YYYY') : '—'}</Descriptions.Item>
-                <Descriptions.Item label="SĐT">{bn.SDT ?? '—'}</Descriptions.Item>
-                {bn.DiaChi && <Descriptions.Item label="Địa chỉ">{bn.DiaChi}</Descriptions.Item>}
-                {bn.NguoiLienHe && <Descriptions.Item label="Người liên hệ">{bn.NguoiLienHe} {bn.SDTNguoiLienHe}</Descriptions.Item>}
-                <Descriptions.Item label="Lý do khám">{lk.LyDoKham ?? '—'}</Descriptions.Item>
-                {lk.TrieuChungSoBo && <Descriptions.Item label="Triệu chứng khai">{lk.TrieuChungSoBo}</Descriptions.Item>}
-              </Descriptions>
-            </Card>
-
-            <Card size="small" title="Tóm tắt tiền sử"
-              extra={tomTat && laBacSiDieuTri && (lk.TomTat?.PhanHoiBS ? (
-                <Tag>{lk.TomTat.PhanHoiBS === 'HUU_ICH' ? 'Đã đánh giá: hữu ích' : 'Đã đánh giá: chưa chính xác'}</Tag>
-              ) : (
-                <Space size={0}>
-                  <Tooltip title="Hữu ích"><Button type="text" size="small" icon={<LikeOutlined />} onClick={() => phanHoi('HUU_ICH')} /></Tooltip>
-                  <Tooltip title="Chưa chính xác"><Button type="text" size="small" icon={<DislikeOutlined />} onClick={() => phanHoi('CHUA_CHINH_XAC')} /></Tooltip>
-                </Space>
-              ))}>
-              {lk.TomTat?.TrangThai === 'KHAM_LAN_DAU' ? <Typography.Text type="secondary">Bệnh nhân khám lần đầu</Typography.Text>
-                : !tomTat ? <Typography.Text type="secondary">Chưa có tóm tắt</Typography.Text> : (
-                  <Flex vertical gap={8} style={{ fontSize: 13 }}>
-                    <Typography.Text type="warning" style={{ fontSize: 12 }}>{tomTat.nhan}</Typography.Text>
-                    {tomTat.benh_da_chan_doan.length > 0 && (
-                      <div>
-                        <Typography.Text strong>Bệnh đã chẩn đoán</Typography.Text>
-                        {tomTat.benh_da_chan_doan.map((b, i) => (
-                          <div key={i}>{b.ngay}: {b.icd && <Tag style={{ marginInlineEnd: 4 }}>{b.icd}</Tag>}{b.chan_doan}</div>
-                        ))}
-                      </div>
-                    )}
-                    {tomTat.thuoc_don_gan_nhat.thuoc.length > 0 && (
-                      <div>
-                        <Typography.Text strong>Thuốc đơn gần nhất ({tomTat.thuoc_don_gan_nhat.ngay})</Typography.Text>
-                        {tomTat.thuoc_don_gan_nhat.thuoc.map((t, i) => <div key={i}>• {t}</div>)}
-                      </div>
-                    )}
-                    {tomTat.chi_so_bat_thuong.length > 0 && (
-                      <div>
-                        <Typography.Text strong>Chỉ số bất thường</Typography.Text>
-                        {tomTat.chi_so_bat_thuong.map((c, i) => (
-                          <div key={i}>{c.ngay}: {c.chi_so} {c.gia_tri} {c.don_vi ?? ''}{' '}
-                            <Tag color={c.danh_gia === 'CAO' ? 'red' : 'orange'}>{c.danh_gia === 'CAO' ? 'Cao' : 'Thấp'}</Tag>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {tomTat.loi_dan_lan_truoc.loi_dan && (
-                      <div><Typography.Text strong>Lời dặn lần trước: </Typography.Text>{tomTat.loi_dan_lan_truoc.loi_dan}</div>
-                    )}
-                  </Flex>
-                )}
-            </Card>
-
-            <Card size="small" title={`Lần khám trước (${lk.LichSu.length})`}>
-              {lk.LichSu.length === 0 ? <Typography.Text type="secondary">Chưa có lần khám nào</Typography.Text> : (
-                <List size="small" dataSource={lk.LichSu} renderItem={(l) => (
-                  <List.Item style={{ cursor: laBacSiDieuTri ? 'pointer' : undefined }}
-                    onClick={laBacSiDieuTri ? () => moLanTruoc(l.MaLK) : undefined}>
-                    <div>
-                      <Typography.Text strong>{dayjs(l.NgayKham).format('DD/MM/YYYY')}</Typography.Text>{' '}
-                      {l.MaICD && <Tag>{l.MaICD}</Tag>}
-                      <div>{l.ChanDoan}</div>
-                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>{l.BacSi}{l.TenCK && ` · ${l.TenCK}`}</Typography.Text>
-                    </div>
-                  </List.Item>
-                )} />
-              )}
-            </Card>
-          </Flex>
+          <CotBenhNhan lk={lk} laBacSiDieuTri={laBacSiDieuTri} onPhanHoi={phanHoi} onMoLanTruoc={moLanTruoc} />
         </Col>
 
         <Col xs={24} lg={16}>
@@ -434,76 +343,7 @@ export default function KhamBenh() {
                 </Card>
 
                 {duocKeDon && (
-                  <Card size="small" title="Đơn thuốc">
-                    <Form.List name="don_thuoc">
-                      {(dong, { add, remove }) => (
-                        <>
-                          {dong.map(({ key, name }) => {
-                            const maThuoc = donDangKe?.[name]?.ma_thuoc
-                            const cbDong = maThuoc ? canhBao.filter((c) => c.ma_thuoc === maThuoc) : []
-                            const diUng = cbDong.find((c) => c.muc === 'CAO')
-                            return (
-                              <Row key={key} gutter={8} align="top" style={{ borderBottom: '1px dashed #f0f0f0', marginBottom: 8 }}>
-                                <Col xs={24} md={8}>
-                                  <Form.Item name={[name, 'ma_thuoc']} rules={[{ required: true, message: 'Chọn thuốc' }]} style={{ marginBottom: 8 }}>
-                                    <Select showSearch optionFilterProp="label" placeholder="Chọn thuốc"
-                                      options={dsThuoc.map((x) => ({
-                                        value: x.MaThuoc,
-                                        label: `${x.TenThuoc}${x.HamLuong ? ` ${x.HamLuong}` : ''}${x.HoatChat ? ` (${x.HoatChat})` : ''}`,
-                                      }))} />
-                                  </Form.Item>
-                                </Col>
-                                <Col xs={12} md={4}>
-                                  <Form.Item noStyle shouldUpdate={(a: GiaTriForm, b: GiaTriForm) =>
-                                    a.don_thuoc?.[name]?.ma_thuoc !== b.don_thuoc?.[name]?.ma_thuoc}>
-                                    {() => (
-                                      <Form.Item name={[name, 'so_luong']} rules={[{ required: true, message: 'Số lượng' }]} style={{ marginBottom: 8 }}>
-                                        <InputNumber min={1} max={1000} placeholder="SL" style={{ width: '100%' }}
-                                          suffix={thuocTheoMa.get(form.getFieldValue(['don_thuoc', name, 'ma_thuoc']))?.DonViTinh} />
-                                      </Form.Item>
-                                    )}
-                                  </Form.Item>
-                                </Col>
-                                <Col xs={12} md={4}>
-                                  <Form.Item name={[name, 'so_ngay_dung']} style={{ marginBottom: 8 }}>
-                                    <InputNumber min={1} max={90} placeholder="Số ngày" style={{ width: '100%' }} />
-                                  </Form.Item>
-                                </Col>
-                                <Col xs={10} md={3}>
-                                  <Form.Item name={[name, 'lieu_dung']} style={{ marginBottom: 8 }}><Input placeholder="1 viên/lần" /></Form.Item>
-                                </Col>
-                                <Col xs={11} md={4}>
-                                  <Form.Item name={[name, 'cach_dung']} style={{ marginBottom: 8 }}><Input placeholder="Uống sau ăn, sáng-tối" /></Form.Item>
-                                </Col>
-                                <Col xs={3} md={1}>
-                                  <Button type="text" danger icon={<DeleteOutlined />} onClick={() => remove(name)} aria-label="Xóa thuốc" />
-                                </Col>
-                                {cbDong.length > 0 && (
-                                  <Col xs={24} style={{ marginBottom: 8 }}>
-                                    {/* BR35: trùng dị ứng phải nhập lý do mới lưu được; trùng hoạt chất chỉ nhắc */}
-                                    {diUng && (
-                                      <Alert type="error" showIcon icon={<WarningOutlined />} style={{ marginBottom: 8 }}
-                                        title={<><Typography.Text strong>Cảnh báo dị ứng: </Typography.Text>{diUng.noi_dung}</>}
-                                        description={
-                                          <Form.Item name={[name, 'ly_do_canh_bao']} style={{ marginBottom: 0, marginTop: 8 }}
-                                            rules={[{ required: true, whitespace: true, message: 'Nhập lý do tiếp tục kê hoặc chọn thuốc khác' }]}>
-                                            <Input maxLength={255} placeholder="Lý do vẫn kê thuốc này (VD: đã test dị ứng âm tính)" />
-                                          </Form.Item>
-                                        } />
-                                    )}
-                                    {cbDong.filter((c) => c.muc === 'THUONG').map((c) => (
-                                      <Alert key={c.noi_dung} type="warning" showIcon style={{ marginBottom: 8 }} title={c.noi_dung} />
-                                    ))}
-                                  </Col>
-                                )}
-                              </Row>
-                            )
-                          })}
-                          <Button type="dashed" icon={<PlusOutlined />} onClick={() => add({ so_luong: 1 })} block>Thêm thuốc</Button>
-                        </>
-                      )}
-                    </Form.List>
-                  </Card>
+                  <DonThuoc form={form} donDangKe={donDangKe} canhBao={canhBao} dsThuoc={dsThuoc} thuocTheoMa={thuocTheoMa} />
                 )}
               </Form>
             ) : (
@@ -551,78 +391,5 @@ export default function KhamBenh() {
         {lanTruoc && <XemLanKham lk={lanTruoc} />}
       </Modal>
     </Flex>
-  )
-}
-
-/** Hộp chọn dịch vụ cận lâm sàng, hiện giá và phần bệnh nhân trả dự kiến. */
-function ChiDinhCls({ lk, onDong, onXong }: { lk: LuotKhamChiTiet; onDong: () => void; onXong: () => void }) {
-  const { message } = App.useApp()
-  const [ds, setDs] = useState<DichVuCls[] | null>(null)
-  const [chon, setChon] = useState<number[]>([])
-  const [yeuCau, setYeuCau] = useState('')
-  const [dangGui, setDangGui] = useState(false)
-  const daChiDinh = new Set(lk.ChiDinh.filter((p) => p.TrangThai !== 'DA_HUY').map((p) => p.MaDV))
-
-  useEffect(() => { api.dsDichVuCls().then(setDs).catch(() => setDs([])) }, [])
-
-  const tong = (ds ?? []).filter((d) => chon.includes(d.MaDV)).reduce((s, d) => s + phanBenhNhanTra(d, lk), 0)
-
-  const gui = async () => {
-    setDangGui(true)
-    try {
-      await api.chiDinhCls(lk.MaLK, chon, yeuCau.trim() || undefined)
-      message.success('Đã chỉ định cận lâm sàng, bệnh nhân chuyển sang chờ CLS')
-      onXong()
-    } catch (e) {
-      message.error(e instanceof LoiApi ? e.message : 'Không chỉ định được')
-    } finally {
-      setDangGui(false)
-    }
-  }
-
-  const nhom = (['XET_NGHIEM', 'CDHA', 'NOI_SOI'] as const).map((loai) => ({ loai, ds: (ds ?? []).filter((d) => d.LoaiDV === loai) }))
-
-  return (
-    <Modal open title="Chỉ định cận lâm sàng" onCancel={onDong} width={680} okText={`Chỉ định (${chon.length})`}
-      okButtonProps={{ disabled: chon.length === 0, loading: dangGui }} onOk={gui} cancelText="Đóng">
-      {!ds ? <Skeleton active /> : (
-        <Checkbox.Group value={chon} onChange={(v) => setChon(v as number[])} style={{ width: '100%' }}>
-          <Flex vertical gap={12} style={{ width: '100%' }}>
-            {nhom.filter((n) => n.ds.length).map((n) => (
-              <div key={n.loai}>
-                <Typography.Text strong>{TEN_LOAI_DV[n.loai]}</Typography.Text>
-                {n.ds.map((d) => (
-                  <Flex key={d.MaDV} justify="space-between" gap={8} style={{ padding: '4px 0' }}>
-                    <Checkbox value={d.MaDV} disabled={daChiDinh.has(d.MaDV)}>
-                      {d.TenDV}
-                      {!!Number(d.YeuCauNhinAn) && <Tag color="orange" style={{ marginInlineStart: 6 }}>Nhịn ăn</Tag>}
-                      {daChiDinh.has(d.MaDV) && <Tag style={{ marginInlineStart: 6 }}>Đã chỉ định</Tag>}
-                      <div><Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                        Phòng {d.MaSoPhong}{d.ThoiGianTraKetQua ? ` · trả kết quả sau khoảng ${d.ThoiGianTraKetQua} phút` : ''}
-                      </Typography.Text></div>
-                    </Checkbox>
-                    <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                      <div>{tien(d.GiaDichVu)}</div>
-                      {lk.TrangThaiBHYT === 'HOP_LE' && (
-                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                          {d.GiaBHYT == null ? 'Ngoài BHYT' : `BN trả ${tien(phanBenhNhanTra(d, lk))}`}
-                        </Typography.Text>
-                      )}
-                    </div>
-                  </Flex>
-                ))}
-              </div>
-            ))}
-          </Flex>
-        </Checkbox.Group>
-      )}
-      <Input.TextArea rows={2} style={{ marginTop: 12 }} value={yeuCau} onChange={(e) => setYeuCau(e.target.value)}
-        placeholder="Yêu cầu cho phòng cận lâm sàng (không bắt buộc)" />
-      {chon.length > 0 && (
-        <Typography.Paragraph style={{ marginTop: 8, marginBottom: 0 }}>
-          Bệnh nhân trả dự kiến: <Typography.Text strong>{tien(tong)}</Typography.Text>
-        </Typography.Paragraph>
-      )}
-    </Modal>
   )
 }

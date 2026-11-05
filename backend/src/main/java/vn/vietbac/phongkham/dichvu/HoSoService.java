@@ -66,7 +66,7 @@ public class HoSoService {
         }
         if (nd.maNV() != null) {
             return tv.mot("""
-                    SELECT nv.MaNV, nv.HoTen, nv.NgaySinh, nv.GioiTinh, nv.DiaChi, nv.AnhDaiDien, nv.LoaiNhanVien,
+                    SELECT nv.MaNV, nv.HoTen, nv.NgaySinh, nv.GioiTinh, nv.DiaChi, nv.AnhDaiDien, nv.LoaiNhanVien, nv.Khoa,
                            nv.HocHamHocVi, nv.SoNamKinhNghiem, nv.GioiThieu, nv.DiemDanhGiaTB, nv.SoLuotDanhGia,
                            ck.TenCK, p.MaSoPhong, p.TenPhong,
                            tk.Email, tk.SDT, tk.NgayTao, tk.LanDangNhapCuoi, vt.TenVaiTro
@@ -81,10 +81,10 @@ public class HoSoService {
     public Map<String, Object> capNhat(NguoiDung nd, CapNhat b) {
         String hoTen = ChuanHoa.hoTen(b.hoTen());
         if (hoTen.isEmpty() || hoTen.length() > 100) {
-            throw new LoiNghiepVu("Họ tên không được để trống, tối đa 100 ký tự");
+            throw new LoiNghiepVu("ho_ten", "Họ tên không được để trống, tối đa 100 ký tự");
         }
         if (b.ngaySinh() != null && (b.ngaySinh().isAfter(dongHo.homNay()) || b.ngaySinh().getYear() < 1900)) {
-            throw new LoiNghiepVu("Ngày sinh không hợp lệ");
+            throw new LoiNghiepVu("ngay_sinh", "Ngày sinh không hợp lệ");
         }
         if (b.gioiTinh() != null && !"NAM".equals(b.gioiTinh()) && !"NU".equals(b.gioiTinh())) {
             throw new LoiNghiepVu("Giới tính không hợp lệ");
@@ -101,7 +101,7 @@ public class HoSoService {
             if (bn.getCccd() == null && cccd != null) {
                 ChuanHoa.cccd(cccd);
                 if (benhNhanRepo.existsByCccd(cccd)) {
-                    throw new LoiNghiepVu("Số CCCD đã thuộc hồ sơ khác, vui lòng liên hệ lễ tân");
+                    throw new LoiNghiepVu("cccd", "Số CCCD đã thuộc hồ sơ khác, vui lòng liên hệ lễ tân");
                 }
                 bn.setCccd(cccd);
             }

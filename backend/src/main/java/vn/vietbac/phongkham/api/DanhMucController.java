@@ -19,6 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import vn.vietbac.phongkham.dichvu.DanhMucService;
+import vn.vietbac.phongkham.dichvu.DanhMucThuocService;
 import vn.vietbac.phongkham.dichvu.MatBangService;
 import vn.vietbac.phongkham.xacthuc.CanQuyen;
 import vn.vietbac.phongkham.xacthuc.NguoiDung;
@@ -33,10 +34,12 @@ public class DanhMucController {
 
     private final DanhMucService danhMuc;
     private final MatBangService matBang;
+    private final DanhMucThuocService thuocIcd;
 
-    public DanhMucController(DanhMucService danhMuc, MatBangService matBang) {
+    public DanhMucController(DanhMucService danhMuc, MatBangService matBang, DanhMucThuocService thuocIcd) {
         this.danhMuc = danhMuc;
         this.matBang = matBang;
+        this.thuocIcd = thuocIcd;
     }
 
     public record TrangThai(@JsonProperty("hoat_dong") boolean hoatDong) {
@@ -239,33 +242,33 @@ public class DanhMucController {
     @GetMapping("/thuoc")
     @CanQuyen(DANH_MUC)
     public List<Map<String, Object>> dsThuoc() {
-        return danhMuc.dsThuoc();
+        return thuocIcd.dsThuoc();
     }
 
     @PostMapping("/thuoc")
     @CanQuyen(DANH_MUC)
     public Map<String, Object> themThuoc(@RequestBody Thuoc b, NguoiDung nd) {
-        return Map.of("ma_thuoc", danhMuc.themThuoc(thuoc(b), nd.maTK()));
+        return Map.of("ma_thuoc", thuocIcd.themThuoc(thuoc(b), nd.maTK()));
     }
 
     @PutMapping("/thuoc/{ma}")
     @CanQuyen(DANH_MUC)
     public Map<String, Object> suaThuoc(@PathVariable Integer ma, @RequestBody Thuoc b, NguoiDung nd) {
-        danhMuc.suaThuoc(ma, thuoc(b), nd.maTK());
+        thuocIcd.suaThuoc(ma, thuoc(b), nd.maTK());
         return XacThucController.OK;
     }
 
     @PostMapping("/thuoc/{ma}/trang-thai")
     @CanQuyen(DANH_MUC)
     public Map<String, Object> trangThaiThuoc(@PathVariable Integer ma, @RequestBody TrangThai b, NguoiDung nd) {
-        danhMuc.doiTrangThaiThuoc(ma, b.hoatDong(), nd.maTK());
+        thuocIcd.doiTrangThaiThuoc(ma, b.hoatDong(), nd.maTK());
         return XacThucController.OK;
     }
 
     @DeleteMapping("/thuoc/{ma}")
     @CanQuyen(DANH_MUC)
     public Map<String, Object> xoaThuoc(@PathVariable Integer ma, NguoiDung nd) {
-        danhMuc.xoaThuoc(ma, nd.maTK());
+        thuocIcd.xoaThuoc(ma, nd.maTK());
         return XacThucController.OK;
     }
 
@@ -274,34 +277,34 @@ public class DanhMucController {
     @GetMapping("/icd")
     @CanQuyen(DANH_MUC)
     public List<Map<String, Object>> dsIcd(@RequestParam(value = "tu_khoa", required = false) String tuKhoa) {
-        return danhMuc.dsICD(tuKhoa);
+        return thuocIcd.dsICD(tuKhoa);
     }
 
     @PostMapping("/icd")
     @CanQuyen(DANH_MUC)
     public Map<String, Object> themIcd(@RequestBody Icd b, NguoiDung nd) {
-        danhMuc.themICD(b.maICD(), b.tenBenh(), nd.maTK());
+        thuocIcd.themICD(b.maICD(), b.tenBenh(), nd.maTK());
         return XacThucController.OK;
     }
 
     @PutMapping("/icd/{ma}")
     @CanQuyen(DANH_MUC)
     public Map<String, Object> suaIcd(@PathVariable String ma, @RequestBody Icd b, NguoiDung nd) {
-        danhMuc.suaICD(ma, b.tenBenh(), nd.maTK());
+        thuocIcd.suaICD(ma, b.tenBenh(), nd.maTK());
         return XacThucController.OK;
     }
 
     @PostMapping("/icd/{ma}/trang-thai")
     @CanQuyen(DANH_MUC)
     public Map<String, Object> trangThaiIcd(@PathVariable String ma, @RequestBody TrangThai b, NguoiDung nd) {
-        danhMuc.doiTrangThaiICD(ma, b.hoatDong(), nd.maTK());
+        thuocIcd.doiTrangThaiICD(ma, b.hoatDong(), nd.maTK());
         return XacThucController.OK;
     }
 
     @DeleteMapping("/icd/{ma}")
     @CanQuyen(DANH_MUC)
     public Map<String, Object> xoaIcd(@PathVariable String ma, NguoiDung nd) {
-        danhMuc.xoaICD(ma, nd.maTK());
+        thuocIcd.xoaICD(ma, nd.maTK());
         return XacThucController.OK;
     }
 
@@ -310,13 +313,13 @@ public class DanhMucController {
     @GetMapping("/thong-tin")
     @CanQuyen(DANH_MUC)
     public Map<String, Object> thongTin() {
-        return danhMuc.thongTin();
+        return thuocIcd.thongTin();
     }
 
     @PutMapping("/thong-tin")
     @CanQuyen(DANH_MUC)
     public Map<String, Object> luuThongTin(@RequestBody ThongTin b, NguoiDung nd) {
-        danhMuc.luuThongTin(new DanhMucService.ThongTin(b.tenPhongKham(), b.gioiThieu(), b.diaChi(), b.gioLamViec(),
+        thuocIcd.luuThongTin(new DanhMucThuocService.ThongTin(b.tenPhongKham(), b.gioiThieu(), b.diaChi(), b.gioLamViec(),
                 b.hotline(), b.email(), b.maNganHang(), b.soTaiKhoan(), b.tenTaiKhoan()), nd.maTK());
         return XacThucController.OK;
     }
@@ -421,7 +424,7 @@ public class DanhMucController {
         return new DanhMucService.ChiSo(b.tenChiSo(), b.donVi(), b.gioiHanDuoi(), b.gioiHanTren(), b.batBuoc(), b.thuTu());
     }
 
-    private static DanhMucService.Thuoc thuoc(Thuoc b) {
-        return new DanhMucService.Thuoc(b.tenThuoc(), b.hoatChat(), b.hamLuong(), b.donViTinh(), b.donGia(), b.giaBHYT());
+    private static DanhMucThuocService.Thuoc thuoc(Thuoc b) {
+        return new DanhMucThuocService.Thuoc(b.tenThuoc(), b.hoatChat(), b.hamLuong(), b.donViTinh(), b.donGia(), b.giaBHYT());
     }
 }

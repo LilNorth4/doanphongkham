@@ -21,8 +21,11 @@ export default function XemHoaDon({ hd }: { hd: HoaDon }) {
         <Descriptions.Item label="Bệnh nhân">{hd.HoTen} · {hd.MaLichHen}</Descriptions.Item>
         <Descriptions.Item label="Khám">{dayjs(hd.NgayKham).format('DD/MM/YYYY')} · {hd.BacSi}{hd.TenCK && ` · ${hd.TenCK}`}</Descriptions.Item>
         <Descriptions.Item label="BHYT">
-          {hd.TrangThaiBHYT === 'HOP_LE' ? `Có${hd.MaMucHuong ? `, mức ${hd.MaMucHuong}` : ''}: quỹ trả ${hd.MucHuong}%` : 'Không'}
-          {hd.GhiChuBHYT && <div><Typography.Text type="success">{hd.GhiChuBHYT}</Typography.Text></div>}
+          {hd.TrangThaiBHYT === 'HOP_LE' ? `Có${hd.MaMucHuong ? `, mức ${hd.MaMucHuong}` : ''}: quỹ trả ${hd.MucHuong}%`
+            : hd.TrangThaiBHYT === 'CHO_XAC_MINH' ? <Tag color="gold">Thẻ {hd.SoTheChoXacMinh} chờ xác minh</Tag> : 'Không'}
+          {hd.GhiChuBHYT && (
+            <div><Typography.Text type={hd.TrangThaiBHYT === 'CHO_XAC_MINH' ? 'warning' : 'success'}>{hd.GhiChuBHYT}</Typography.Text></div>
+          )}
         </Descriptions.Item>
         {hd.MaSoHoaDonGoc && <Descriptions.Item label="Thay thế cho">{hd.MaSoHoaDonGoc} (đã hủy)</Descriptions.Item>}
         {hd.TrangThai === 'DA_HUY' && (

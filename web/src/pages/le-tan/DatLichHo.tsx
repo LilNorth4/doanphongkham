@@ -1,4 +1,4 @@
-import { MessageOutlined, PhoneOutlined, SearchOutlined, ShopOutlined, UserAddOutlined } from '@ant-design/icons'
+import { MedicineBoxOutlined, MessageOutlined, PhoneOutlined, SearchOutlined, ShopOutlined, UserAddOutlined, UserOutlined } from '@ant-design/icons'
 import {
   Alert, App, Button, Card, Col, Descriptions, Empty, Flex, Form, Input, Radio, Result, Row, Segmented,
   Select, Space, Steps, Tag, Typography, theme,
@@ -6,12 +6,14 @@ import {
 import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useKieuBuoc } from '@/hooks/manHinh'
-import { api, LoiApi, type BacSi, type BenhNhan, type ChuyenKhoa, type KhungGio } from '@/lib/api'
+import { api, LoiApi, type BacSi, type BenhNhan, type ChuyenKhoa, type KhungGio, type YeuCauDatLich } from '@/lib/api'
 import ChonKhungGio from '@/components/ChonKhungGio'
 import { CacTruongThe, NutTheBhyt, theGuiApi, type GiaTriThe } from '@/components/TheBhyt'
 import { chuanHoaSdt, quyTac, thuNgay, tuoi } from '@/lib/hangSo'
+import { khongDau } from '@/lib/timKiem'
+import { ganLoiVaoForm } from '@/lib/loiForm'
 
 type Kenh = 'DIEN_THOAI' | 'TIN_NHAN' | 'TAI_QUAY'
 const KENH: { value: Kenh; label: string; icon: React.ReactNode; moTa: string }[] = [
@@ -57,8 +59,26 @@ export default function DatLichHo() {
   const [formTim] = Form.useForm<{ gia_tri: string }>()
   const [formMoi] = Form.useForm<HoSoMoi>()
   const [formLyDo] = Form.useForm<{ ly_do?: string; trieu_chung?: string }>()
+  // Mở từ hộp thư đặt lịch (UC7.14): ?yc=<mã yêu cầu> -> kênh Tin nhắn, tìm sẵn theo SĐT, chọn sẵn chuyên khoa
+  const [params] = useSearchParams()
+  const maYc = Number(params.get('yc')) || undefined
+  const [yeuCau, setYeuCau] = useState<YeuCauDatLich | null>(null)
 
   useEffect(() => { api.dsChuyenKhoa().then(setDsCk).catch(() => {}) }, [])
+  useEffect(() => {
+    if (!maYc) return
+    api.yeuCauDatLich(maYc).then((y) => {
+      setYeuCau(y)
+      setKenh('TIN_NHAN')
+      if (y.MaCK) setMaCk(y.MaCK)
+      formLyDo.setFieldsValue({ ly_do: 'Đặt lịch qua tin nhắn', trieu_chung: y.TrieuChung ?? undefined })
+      if (y.SDT) {
+        formTim.setFieldValue('gia_tri', y.SDT)
+        tim({ gia_tri: y.SDT })
+      }
+      if (y.HoTen) formMoi.setFieldValue('ho_ten', y.HoTen)
+    }).catch((e) => setLoi(e instanceof LoiApi ? e.message : 'Không tải được yêu cầu đặt lịch'))
+  }, [maYc]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setMaBs(undefined)
     setKg(null)
@@ -75,6 +95,7 @@ export default function DatLichHo() {
       if (ds.length === 0 && cachTim === 'sdt') formMoi.setFieldValue('sdt', chuanHoaSdt(gia_tri))
       if (ds.length === 0 && cachTim === 'cccd') formMoi.setFieldValue('cccd', gia_tri.trim())
     } catch (e) {
+      ganLoiVaoForm(formTim, e, { sdt: 'gia_tri', cccd: 'gia_tri', dinh_danh: 'gia_tri' })
       setLoi(e instanceof LoiApi ? e.message : 'Tìm kiếm thất bại')
     } finally {
       setDangTim(false)
@@ -98,6 +119,7 @@ export default function DatLichHo() {
         SDTNguoiLienHe: b.sdt_nguoi_lien_he ?? null, DiUng: null })
       setBuoc(1)
     } catch (e) {
+      ganLoiVaoForm(formMoi, e)
       setLoi(e instanceof LoiApi ? e.message : 'Tạo hồ sơ thất bại')
     } finally {
       setDangGui(false)
@@ -109,7 +131,8 @@ export default function DatLichHo() {
     setDangGui(true)
     setLoi(null)
     try {
-      setXong(await api.datLichHo({ ma_bn: bn.MaBN, ma_kg: kg.MaKG, kenh, ly_do: v.ly_do?.trim(), trieu_chung: v.trieu_chung?.trim() }))
+      setXong(await api.datLichHo({ ma_bn: bn.MaBN, ma_kg: kg.MaKG, kenh, ly_do: v.ly_do?.trim(), trieu_chung: v.trieu_chung?.trim(),
+        ma_yc: yeuCau && kenh === 'TIN_NHAN' ? yeuCau.MaYC : undefined }))
     } catch (e) {
       setLoi(e instanceof LoiApi ? e.message : 'Đặt lịch thất bại')
       if (e instanceof LoiApi && e.message.includes('không còn trống')) {
@@ -135,7 +158,10 @@ export default function DatLichHo() {
             kenh === 'TAI_QUAY' && (
               <Button type="primary" key="ci" onClick={() => navigate('/le-tan/lich-hen?tab=ngay')}>Đến danh sách để check-in</Button>
             ),
-            <Button key="moi" type={kenh === 'TAI_QUAY' ? 'default' : 'primary'} onClick={lamLai}>Đặt lịch khác</Button>,
+            yeuCau && (
+              <Button type="primary" key="ht" onClick={() => navigate(`/le-tan/hop-thu?yc=${yeuCau.MaYC}`)}>Về hộp thư (đã nhắn mã lịch hẹn cho khách)</Button>
+            ),
+            <Button key="moi" type={kenh === 'TAI_QUAY' || yeuCau ? 'default' : 'primary'} onClick={() => { setYeuCau(null); navigate('/le-tan/dat-lich'); lamLai() }}>Đặt lịch khác</Button>,
           ]} />
       </Card>
     )
@@ -147,6 +173,13 @@ export default function DatLichHo() {
       <Steps current={buoc} size="small" style={{ margin: '8px 0 24px' }} {...kieuBuoc}
         items={[{ title: 'Bệnh nhân' }, { title: 'Kênh & khung giờ' }, { title: 'Xác nhận' }]} />
       {loi && <Alert type="error" showIcon title={loi} style={{ marginBottom: 16 }} closable={{ onClose: () => setLoi(null) }} />}
+      {yeuCau && (
+        <Alert type="info" showIcon style={{ marginBottom: 16 }}
+          title={`Đặt lịch cho yêu cầu tin nhắn #${yeuCau.MaYC}${yeuCau.HoTen ? ` của ${yeuCau.HoTen}` : ''}`}
+          description={[yeuCau.SDT && `SĐT ${yeuCau.SDT}`, yeuCau.TenCK && `khám ${yeuCau.TenCK}`,
+            yeuCau.NgayMongMuon && `muốn khám ${thuNgay(yeuCau.NgayMongMuon)}`, yeuCau.TrieuChung && `nhắn: "${yeuCau.TrieuChung}"`]
+            .filter(Boolean).join(' · ')} />
+      )}
 
       {buoc === 0 && (
         <Row gutter={[24, 16]}>
@@ -267,18 +300,37 @@ export default function DatLichHo() {
               </Col>
             ))}
           </Row>
-          <Row gutter={12} style={{ marginBottom: 16 }}>
-            <Col xs={24} sm={12}>
-              <Select placeholder="Chọn chuyên khoa" style={{ width: '100%' }} value={maCk} onChange={setMaCk}
-                options={dsCk.map((c) => ({ value: c.MaCK, label: c.TenCK }))} />
+          <Row gutter={[24, 12]} style={{ marginBottom: 16 }}>
+            <Col xs={24} md={10}>
+              <div style={{ marginBottom: 8 }}><Typography.Text strong><MedicineBoxOutlined /> Chuyên khoa</Typography.Text></div>
+              <Select size="large" placeholder="Chọn hoặc gõ tên chuyên khoa" style={{ width: '100%' }} value={maCk}
+                onChange={(v) => { setMaCk(v); setMaBs(undefined); setKg(null) }}
+                showSearch={{ filterOption: (nhap, opt) => khongDau(String(opt?.tim ?? '')).includes(khongDau(nhap.trim())) }}
+                options={dsCk.map((c) => ({ value: c.MaCK, label: c.TenCK, tim: c.TenCK }))} />
             </Col>
-            <Col xs={24} sm={12}>
-              <Select placeholder="Bác sĩ bất kỳ" allowClear style={{ width: '100%' }} value={maBs} disabled={!maCk}
-                onChange={(v) => { setMaBs(v); setKg(null) }} options={dsBs.map((b) => ({ value: b.MaBS, label: b.HoTen }))} />
+            <Col xs={24} md={14}>
+              <div style={{ marginBottom: 8 }}><Typography.Text strong><UserOutlined /> Bác sĩ</Typography.Text></div>
+              <Select size="large" placeholder="Bác sĩ bất kỳ (gõ tên để tìm)" allowClear style={{ width: '100%' }} value={maBs}
+                disabled={!maCk} onChange={(v) => { setMaBs(v); setKg(null) }}
+                showSearch={{ filterOption: (nhap, opt) => khongDau(String(opt?.tim ?? '')).includes(khongDau(nhap.trim())) }}
+                notFoundContent="Không có bác sĩ phù hợp"
+                options={dsBs.map((b) => ({
+                  value: b.MaBS,
+                  tim: `${b.HoTen} ${b.HocHamHocVi ?? ''} ${b.GioiThieu ?? ''}`,
+                  label: (
+                    <Flex gap={8} align="center">
+                      <span>{b.HoTen}</span>
+                      {b.HocHamHocVi && <Tag style={{ margin: 0 }}>{b.HocHamHocVi}</Tag>}
+                      {b.SoNamKinhNghiem != null && (
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>{b.SoNamKinhNghiem} năm KN</Typography.Text>
+                      )}
+                    </Flex>
+                  ),
+                }))} />
             </Col>
           </Row>
           {maCk ? (
-            <ChonKhungGio key={`${kenh}-${maCk}-${maBs}`} maCk={maCk} maBs={maBs} vangLai={kenh === 'TAI_QUAY'}
+            <ChonKhungGio key={`${kenh}-${maCk}-${maBs}`} maCk={maCk} maBs={maBs} maBn={bn?.MaBN} vangLai={kenh === 'TAI_QUAY'}
               value={kg} onChange={(k) => { setKg(k); if (k) setBuoc(2) }} />
           ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chọn chuyên khoa để xem khung giờ trống" />}
         </>

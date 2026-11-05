@@ -1,6 +1,7 @@
 package vn.vietbac.phongkham.api;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.Map;
 
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -13,8 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
+import vn.vietbac.phongkham.chung.LoiNghiepVu;
 import vn.vietbac.phongkham.dichvu.HoSoService;
 import vn.vietbac.phongkham.xacthuc.NguoiDung;
 
@@ -29,22 +29,45 @@ public class HoSoController {
         this.hoSo = hoSo;
     }
 
-    public record CapNhat(@JsonProperty("ho_ten") String hoTen, @JsonProperty("ngay_sinh") LocalDate ngaySinh,
-                          @JsonProperty("gioi_tinh") String gioiTinh, @JsonProperty("dia_chi") String diaChi,
-                          String cccd, @JsonProperty("nguoi_lien_he") String nguoiLienHe,
-                          @JsonProperty("sdt_nguoi_lien_he") String sdtNguoiLienHe,
-                          @JsonProperty("gioi_thieu") String gioiThieu) {
-    }
-
     @GetMapping
     public Map<String, Object> xem(NguoiDung nd) {
         return hoSo.xem(nd);
     }
 
+    /**
+     * Sửa một phần: trường không gửi lên giữ nguyên giá trị hiện tại; gửi null hoặc chuỗi rỗng là xóa trường đó.
+     * Tên trường: ho_ten, ngay_sinh (yyyy-MM-dd), gioi_tinh, dia_chi, cccd, nguoi_lien_he, sdt_nguoi_lien_he, gioi_thieu.
+     */
     @PutMapping
-    public Map<String, Object> capNhat(@RequestBody CapNhat b, NguoiDung nd) {
-        return hoSo.capNhat(nd, new HoSoService.CapNhat(b.hoTen(), b.ngaySinh(), b.gioiTinh(), b.diaChi(), b.cccd(),
-                b.nguoiLienHe(), b.sdtNguoiLienHe(), b.gioiThieu()));
+    public Map<String, Object> capNhat(@RequestBody Map<String, Object> b, NguoiDung nd) {
+        Map<String, Object> ht = hoSo.xem(nd);
+        return hoSo.capNhat(nd, new HoSoService.CapNhat(chuoi(b, ht, "ho_ten", "HoTen"), ngaySinh(b, ht),
+                chuoi(b, ht, "gioi_tinh", "GioiTinh"), chuoi(b, ht, "dia_chi", "DiaChi"), chuoi(b, ht, "cccd", "CCCD"),
+                chuoi(b, ht, "nguoi_lien_he", "NguoiLienHe"), chuoi(b, ht, "sdt_nguoi_lien_he", "SDTNguoiLienHe"),
+                chuoi(b, ht, "gioi_thieu", "GioiThieu")));
+    }
+
+    private static String chuoi(Map<String, Object> b, Map<String, Object> ht, String khoa, String cot) {
+        Object v = b.containsKey(khoa) ? b.get(khoa) : ht.get(cot);
+        return v == null ? null : v.toString();
+    }
+
+    private static LocalDate ngaySinh(Map<String, Object> b, Map<String, Object> ht) {
+        Object v = b.containsKey("ngay_sinh") ? b.get("ngay_sinh") : ht.get("NgaySinh");
+        if (v == null || v.toString().isBlank()) {
+            return null;
+        }
+        if (v instanceof LocalDate d) {
+            return d;
+        }
+        if (v instanceof java.sql.Date d) {
+            return d.toLocalDate();
+        }
+        try {
+            return LocalDate.parse(v.toString());
+        } catch (DateTimeParseException e) {
+            throw new LoiNghiepVu("Ngày sinh không hợp lệ");
+        }
     }
 
     @PostMapping("/anh-dai-dien")

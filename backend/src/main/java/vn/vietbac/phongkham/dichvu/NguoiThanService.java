@@ -108,19 +108,20 @@ public class NguoiThanService {
     public Map<String, Object> them(NguoiDung nd, NguoiThanMoi b) {
         String hoTen = ChuanHoa.hoTen(b.hoTen());
         if (hoTen.isEmpty() || hoTen.length() > 100) {
-            throw new LoiNghiepVu("Nhập họ tên người thân (tối đa 100 ký tự)");
+            throw new LoiNghiepVu("ho_ten", "Nhập họ tên người thân (tối đa 100 ký tự)");
         }
         if (b.ngaySinh() == null || b.ngaySinh().isAfter(dongHo.homNay()) || b.ngaySinh().getYear() < 1900) {
-            throw new LoiNghiepVu("Ngày sinh không hợp lệ");
+            throw new LoiNghiepVu("ngay_sinh", "Ngày sinh không hợp lệ");
         }
         String quanHe = rong(b.quanHe());
         if (quanHe == null || quanHe.length() > 30) {
-            throw new LoiNghiepVu("Chọn mối quan hệ với người thân");
+            throw new LoiNghiepVu("quan_he", "Chọn mối quan hệ với người thân");
         }
         String sdt = rong(b.sdt()) == null ? null : ChuanHoa.sdt(b.sdt());
         String cccd = rong(b.cccd());
         if (cccd != null) {
             ChuanHoa.cccd(cccd);
+            cccd = cccd.trim();
         }
         if (tv.dem("SELECT COUNT(*) FROM NguoiThan WHERE MaTK = ?", nd.maTK()) >= TOI_DA) {
             throw new LoiNghiepVu("Mỗi tài khoản quản lý tối đa " + TOI_DA + " hồ sơ người thân (BR34)");
@@ -133,6 +134,12 @@ public class NguoiThanService {
         if (trung == null && sdt != null) {
             trung = tv.mot("SELECT MaBN, MaTK, HoTen, SDT FROM BenhNhan WHERE NgaySinh = ? AND SDT = ? ORDER BY MaBN",
                     b.ngaySinh(), sdt);
+        }
+        // CCCD là duy nhất: đã có hồ sơ mang số này nhưng khác ngày sinh thì không tạo hồ sơ mới được.
+        // Không nêu tên/ngày sinh của hồ sơ kia để không lộ thông tin người khác.
+        if (trung == null && cccd != null && tv.dem("SELECT COUNT(*) FROM BenhNhan WHERE CCCD = ?", cccd) > 0) {
+            throw new LoiNghiepVu("cccd", "Số CCCD này đã có hồ sơ tại phòng khám nhưng ngày sinh không khớp. "
+                    + "Hãy kiểm tra lại số CCCD và ngày sinh; nếu thông tin đúng, liên hệ lễ tân để được hỗ trợ.");
         }
         LocalDateTime bayGio = dongHo.bayGio();
         Map<String, Object> kq = new LinkedHashMap<>();
@@ -233,7 +240,7 @@ public class NguoiThanService {
         Map<String, Object> nt = lienKet(nd.maTK(), maBN);
         String qh = rong(quanHe);
         if (qh == null || qh.length() > 30) {
-            throw new LoiNghiepVu("Chọn mối quan hệ với người thân");
+            throw new LoiNghiepVu("quan_he", "Chọn mối quan hệ với người thân");
         }
         tv.capNhat("UPDATE NguoiThan SET QuanHe = ? WHERE MaTK = ? AND MaBN = ?", qh, nd.maTK(), maBN);
         if ("DA_LIEN_KET".equals(nt.get("TrangThai"))) {

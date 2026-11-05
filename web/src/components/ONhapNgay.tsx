@@ -4,15 +4,19 @@ import dayjs, { type Dayjs } from 'dayjs'
 /**
  * Đọc ngày gõ tay theo nhiều kiểu người dùng hay gõ: 20/02/1988, 20/2/1988, 20-02-1988, 20.02.1988, 20//02/1988,
  * 20021988, 20/02/88. Trả về null nếu không phải ngày có thật (VD 31/02/1988).
+ * thieuNam: cho gõ ngày/tháng không kèm năm (12/11, 12-11, 1211), lấy năm nay; dùng cho ô chọn ngày gần hiện tại.
  */
-export function docNgay(chu: string): Dayjs | null {
+export function docNgay(chu: string, thieuNam = false): Dayjs | null {
   const s = chu.trim()
   if (!s) return null
-  let nhom = s.match(/\d+/g) ?? []
+  let nhom: string[] = s.match(/\d+/g) ?? []
   if (nhom.length === 1 && (nhom[0].length === 8 || nhom[0].length === 6)) {
     const so = nhom[0]
     nhom = [so.slice(0, 2), so.slice(2, 4), so.slice(4)]
+  } else if (thieuNam && nhom.length === 1 && nhom[0].length === 4) {
+    nhom = [nhom[0].slice(0, 2), nhom[0].slice(2)]
   }
+  if (thieuNam && nhom.length === 2) nhom = [...nhom, String(dayjs().year())]
   if (nhom.length !== 3) return null
   const [d, m] = nhom.slice(0, 2).map(Number)
   let y = Number(nhom[2])
@@ -29,19 +33,25 @@ export function docNgay(chu: string): Dayjs | null {
 /**
  * Ô chọn ngày dạng dd/mm/yyyy, nhận cả ngày gõ tay theo nhiều kiểu (xem docNgay). DatePicker của antd chỉ nhận
  * chuỗi đúng hệt định dạng và bỏ chữ đã gõ khi rời ô; ở đây đọc lại chữ đã gõ lúc rời ô / nhấn Enter.
- * Dùng thay DatePicker trong Form.Item.
+ * Dùng thay DatePicker (trong Form.Item hoặc điều khiển bằng value/onChange).
+ * choGoThieuNam: nhận cả "12/11" (năm nay), cho ô chọn ngày khám, ngày lọc gần hiện tại.
  */
-export default function ONhapNgay(props: DatePickerProps) {
+type Props = Omit<DatePickerProps, 'onChange'> & {
+  choGoThieuNam?: boolean
+  onChange?: (ngay: Dayjs | null, chu: string) => void
+}
+
+export default function ONhapNgay({ choGoThieuNam = false, ...props }: Props) {
   const { onBlur, onKeyDown, onChange, disabledDate, format = 'DD/MM/YYYY', placeholder = 'dd/mm/yyyy', ...con } = props
   const nhan = (chu: string) => {
-    const ngay = docNgay(chu)
+    const ngay = docNgay(chu, choGoThieuNam)
     if (!ngay || (props.value && dayjs(props.value as Dayjs).isSame(ngay, 'day'))) return
     if (disabledDate?.(ngay, { type: 'date' })) return
-    onChange?.(ngay as never, ngay.format('DD/MM/YYYY') as never)
+    onChange?.(ngay, ngay.format('DD/MM/YYYY'))
   }
   return (
     <DatePicker {...con} format={format} placeholder={placeholder as string} disabledDate={disabledDate}
-      onChange={onChange}
+      onChange={(d, chu) => onChange?.(d as Dayjs | null, String(chu))}
       onBlur={(e, info) => { nhan((e.target as HTMLInputElement).value); onBlur?.(e, info) }}
       onKeyDown={(e, ...r) => {
         if (e.key === 'Enter') nhan((e.target as HTMLInputElement).value)

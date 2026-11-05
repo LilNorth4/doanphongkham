@@ -36,7 +36,7 @@ export default function DanhGiaTuDo({ onXong }: { onXong: () => void }) {
     const k = tim.trim().toLowerCase()
     return Object.entries(mau.NhomNhanVien).map(([loai, ten]) => ({
       loai, ten,
-      ds: mau.NhanVien.filter((n) => n.LoaiNhanVien === loai
+      ds: mau.NhanVien.filter((n) => n.Nhom === loai
         && (!k || n.HoTen.toLowerCase().includes(k) || (n.TenCK ?? '').toLowerCase().includes(k))),
     })).filter((g) => g.ds.length > 0)
   }, [mau, tim])

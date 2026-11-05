@@ -39,6 +39,10 @@ public class TaiKhoan {
     @Column(name = "MatKhauHash")
     private String matKhauHash;
 
+    /** Mã định danh Google ("sub" trong ID token) khi tài khoản đăng ký/liên kết bằng Google. */
+    @Column(name = "GoogleId")
+    private String googleId;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "MaVaiTro")
     private VaiTro vaiTro;

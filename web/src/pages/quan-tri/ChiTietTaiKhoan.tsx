@@ -7,7 +7,7 @@ import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
 import { api, LoiApi, type ChiTietTaiKhoan as ChiTiet } from '@/lib/api'
-import { MAU_VAI_TRO, quyTac, TEN_HANH_DONG, TEN_VAI_TRO, TRANG_THAI } from '@/lib/hangSo'
+import { MAU_KHOA, MAU_VAI_TRO, quyTac, TEN_HANH_DONG, tenVaiTroKhoa, TRANG_THAI } from '@/lib/hangSo'
 
 interface FormNv {
   HoTen: string
@@ -106,7 +106,7 @@ export default function ChiTietTaiKhoan({ maTk, onClose, onDoi }: { maTk: number
       title={tk ? (
         <Flex align="center" gap={8} wrap>
           {nv?.HoTen ?? bn?.HoTen ?? tk.Email}
-          <Tag color={MAU_VAI_TRO[tk.VaiTro]}>{TEN_VAI_TRO[tk.VaiTro]}</Tag>
+          <Tag color={nv?.Khoa ? MAU_KHOA[nv.Khoa] : MAU_VAI_TRO[tk.VaiTro]}>{tenVaiTroKhoa(tk.VaiTro, nv?.Khoa)}</Tag>
           <Tag color={TRANG_THAI[tk.TrangThai].mau}>{TRANG_THAI[tk.TrangThai].ten}</Tag>
           {tamKhoa && <Tag color="warning">Tạm khóa đến {ngay(tk.KhoaDen, 'HH:mm')}</Tag>}
         </Flex>
@@ -155,7 +155,7 @@ export default function ChiTietTaiKhoan({ maTk, onClose, onDoi }: { maTk: number
                     <Col span={24}>
                       <Form.Item name="DiaChi" label="Địa chỉ" rules={[{ max: 255 }]}><Input /></Form.Item>
                     </Col>
-                    {tk.VaiTro !== 'LE_TAN' && tk.VaiTro !== 'QUAN_TRI' && (
+                    {tk.VaiTro === 'BAC_SI' && (
                       <>
                         <Col xs={12} sm={12}>
                           <Form.Item name="HocHamHocVi" label="Học hàm / học vị" rules={[{ max: 50 }]}><Input placeholder="ThS.BS" /></Form.Item>

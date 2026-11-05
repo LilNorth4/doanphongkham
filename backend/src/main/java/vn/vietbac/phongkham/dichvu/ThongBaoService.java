@@ -19,7 +19,7 @@ import vn.vietbac.phongkham.thucthe.ThongBao;
 
 /**
  * Thông báo (UC1.8, UC13.1): lưu vào ThongBao và xếp hàng gửi qua các kênh trong GuiThongBao;
- * việc gửi thật (Firebase, SMTP, nền tảng nhắn tin) do worker bên ngoài đảm nhận.
+ * email do GuiEmailService gửi qua SMTP; PUSH (Firebase) và tin nhắn do worker bên ngoài đảm nhận.
  */
 @Service
 public class ThongBaoService {

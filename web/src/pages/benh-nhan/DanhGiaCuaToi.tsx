@@ -8,8 +8,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import DanhGiaTuDo from '@/components/DanhGiaTuDo'
 import { useManHinhNho } from '@/hooks/manHinh'
-import { api, LoiApi, type BieuMauDanhGia, type CotTieuChi, type DanhGia, type LuotChoDanhGia } from '@/lib/api'
-import { SU_KIEN_SO_DANH_GIA, TIEU_CHI_DANH_GIA } from '@/lib/hangSo'
+import { api, LoiApi, type BieuMauDanhGia, type CotTieuChi, type DanhGia, type KhoaBacSi, type LuotChoDanhGia } from '@/lib/api'
+import { SU_KIEN_SO_DANH_GIA, TEN_KHOA, TIEU_CHI_DANH_GIA } from '@/lib/hangSo'
 
 const NHAN_SAO = ['Rất tệ', 'Tệ', 'Bình thường', 'Tốt', 'Rất tốt']
 const SO_ANH_TOI_DA = 3
@@ -140,7 +140,8 @@ export function XemDanhGia({ d, hienBenhNhan }: { d: DanhGia; hienBenhNhan?: boo
           {d.NhanVien!.map((n) => (
             <div key={n.MaNV}>
               <Typography.Text>{n.HoTen}</Typography.Text>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>{n.TenCK ? ` · ${n.TenCK}` : n.LoaiNhanVien === 'LE_TAN' ? ' · Lễ tân' : ''}</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>{n.TenCK ? ` · ${n.TenCK}` : n.LoaiNhanVien === 'LE_TAN' ? ' · Lễ tân'
+                : n.Khoa && n.Khoa !== 'KHAM_BENH' ? ` · ${TEN_KHOA[n.Khoa as KhoaBacSi]}` : ''}</Typography.Text>
               {' '}<Rate disabled value={n.Diem} style={{ fontSize: 13 }} />
               {n.NhanXet && <Typography.Text type="secondary"> “{n.NhanXet}”</Typography.Text>}
             </div>

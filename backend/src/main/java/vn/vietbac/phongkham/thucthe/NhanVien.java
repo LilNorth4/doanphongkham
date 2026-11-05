@@ -52,9 +52,13 @@ public class NhanVien {
     @Column(name = "AnhDaiDien")
     private String anhDaiDien;
 
-    /** LE_TAN, BAC_SI, BS_XET_NGHIEM, BS_CDHA, BS_NOI_SOI, QUAN_TRI (trùng mã vai trò) */
+    /** LE_TAN, BAC_SI, QUAN_TRI (trùng mã vai trò) */
     @Column(name = "LoaiNhanVien")
     private String loaiNhanVien;
+
+    /** Khoa của bác sĩ (KhoaBacSi): KHAM_BENH, XET_NGHIEM, CHAN_DOAN_HINH_ANH, NOI_SOI; null với vai trò khác */
+    @Column(name = "Khoa")
+    private String khoa;
 
     @Column(name = "MaCK")
     private Integer maCK;

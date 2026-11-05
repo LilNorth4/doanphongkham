@@ -8,7 +8,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,12 +30,15 @@ public class ThuNganService {
     private final NhatKyService nhatKy;
     private final TruyVan tv;
     private final DongHo dongHo;
+    private final LoTrinhClsService loTrinh;
 
-    public ThuNganService(ThongBaoService thongBao, NhatKyService nhatKy, TruyVan tv, DongHo dongHo) {
+    public ThuNganService(ThongBaoService thongBao, NhatKyService nhatKy, TruyVan tv, DongHo dongHo,
+                          LoTrinhClsService loTrinh) {
         this.thongBao = thongBao;
         this.nhatKy = nhatKy;
         this.tv = tv;
         this.dongHo = dongHo;
+        this.loTrinh = loTrinh;
     }
 
     /** Các lượt khám còn phiếu chờ tạm thu, kèm từng phiếu; người chỉ định sớm nhất đứng đầu. */
@@ -124,10 +126,12 @@ public class ThuNganService {
                 WHERE MaPCD IN (?)""", maBL, bayGio, dsMaPCD);
         nhatKy.ghi(maTK, "THU_TAM_THU", "BienLaiTamThu", maBL, maSo + " - " + lk.get("MaLichHen") + " "
                 + lk.get("HoTen") + ": " + tong.toPlainString() + " đ, " + phieu.size() + " phiếu");
-        String loTrinh = phieu.stream().map(p -> p.get("MaSoPhong") + " (" + p.get("TenDV") + ")")
-                .collect(Collectors.joining(", "));
+        // UC15.5: thứ tự gợi ý tính từ quầy thu ngân, in trên biên lai (sắp theo ThuTuGoiY)
+        List<Map<String, Object>> loTrinhMoi = loTrinh.sapXep(maLK).stream()
+                .filter(b -> "CHO_THUC_HIEN".equals(b.get("TrangThai"))).toList();
         thongBao.benhNhan((Integer) lk.get("MaBN"), "LO_TRINH_CLS", "Đã tạm thu chi phí cận lâm sàng",
-                "Biên lai " + maSo + ". Mời bạn đến phòng thực hiện: " + loTrinh + ".", "LUOT_KHAM", maLK, false);
+                "Biên lai " + maSo + ". " + (loTrinhMoi.isEmpty() ? "" : LoTrinhClsService.moTa(loTrinhMoi)),
+                "LUOT_KHAM", maLK, false);
         return bienLai(maBL);
     }
 

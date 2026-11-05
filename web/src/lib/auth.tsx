@@ -1,12 +1,14 @@
 import { Flex, Spin } from 'antd'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { api, layToken, luuToken, SU_KIEN_HET_PHIEN, type NguoiDung } from '@/lib/api'
+import { api, layToken, luuToken, SU_KIEN_HET_PHIEN, type KetQuaGoogleChuaDangKy, type NguoiDung } from '@/lib/api'
 
 interface PhienDangNhap {
   nguoiDung: NguoiDung | null
   dangTai: boolean
   dangNhap: (dinhDanh: string, matKhau: string) => Promise<NguoiDung>
+  /** Có tài khoản thì đăng nhập luôn; chưa có thì trả thông tin Google để chuyển sang đăng ký */
+  dangNhapGoogle: (credential: string) => Promise<NguoiDung | KetQuaGoogleChuaDangKy>
   dangXuat: () => Promise<void>
   taiLai: () => Promise<void>
 }
@@ -43,6 +45,15 @@ export function PhienProvider({ children }: { children: ReactNode }) {
     return nd
   }, [])
 
+  const dangNhapGoogle = useCallback(async (credential: string) => {
+    const kq = await api.dangNhapGoogle(credential)
+    if ('can_dang_ky' in kq) return kq
+    const { Token, ...nd } = kq
+    luuToken(Token)
+    setNguoiDung(nd)
+    return nd
+  }, [])
+
   const dangXuat = useCallback(async () => {
     try {
       await api.dangXuat()
@@ -54,7 +65,7 @@ export function PhienProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <PhienContext.Provider value={{ nguoiDung, dangTai, dangNhap, dangXuat, taiLai }}>
+    <PhienContext.Provider value={{ nguoiDung, dangTai, dangNhap, dangNhapGoogle, dangXuat, taiLai }}>
       {children}
     </PhienContext.Provider>
   )
@@ -83,7 +94,7 @@ export function CanDangNhap({ children, quyen }: { children: ReactNode; quyen?: 
     // Khách mở trang gốc thì xem trang giới thiệu; các trang khác vẫn đưa sang đăng nhập rồi quay lại
     return location.pathname === '/'
       ? <Navigate to="/gioi-thieu" replace />
-      : <Navigate to="/dang-nhap" replace state={{ tu: location.pathname }} />
+      : <Navigate to="/dang-nhap" replace state={{ tu: location.pathname + location.search }} />
   }
   if (nguoiDung.PhaiDoiMatKhau && location.pathname !== '/doi-mat-khau') {
     return <Navigate to="/doi-mat-khau" replace />

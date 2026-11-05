@@ -10,8 +10,9 @@ import { useNavigate } from 'react-router-dom'
 import AnhDaiDien from '@/components/AnhDaiDien'
 import { XemThe } from '@/components/TheBhyt'
 import { api, type CapNhatHoSo, type HoSo as HoSoKieu } from '@/lib/api'
+import { ganLoiVaoForm } from '@/lib/loiForm'
 import { usePhien } from '@/lib/auth'
-import { MAU_VAI_TRO, quyTac, TEN_VAI_TRO } from '@/lib/hangSo'
+import { MAU_KHOA, MAU_VAI_TRO, quyTac, tenVaiTroKhoa } from '@/lib/hangSo'
 
 const NHAN_ANH = 'image/jpeg,image/png,image/webp'
 const TEN_GIOI_TINH = { NAM: 'Nam', NU: 'Nữ' }
@@ -31,6 +32,7 @@ export default function HoSo() {
   const [loi, setLoi] = useState<string | null>(null)
   const [dangSua, setDangSua] = useState(false)
   const [dangLuu, setDangLuu] = useState(false)
+  const [form] = Form.useForm<GiaTriForm>()
   const [dangTaiAnh, setDangTaiAnh] = useState(false)
 
   useEffect(() => {
@@ -64,6 +66,7 @@ export default function HoSo() {
       message.success('Đã cập nhật thông tin cá nhân')
       taiLai() // họ tên trên thanh bên
     } catch (e) {
+      ganLoiVaoForm(form, e)
       message.error((e as Error).message)
     } finally {
       setDangLuu(false)
@@ -127,7 +130,9 @@ export default function HoSo() {
             </div>
             <Typography.Title level={4} style={{ margin: '8px 0 0' }}>{hs.HoTen}</Typography.Title>
             <Flex gap={6} wrap justify="center">
-              <Tag color={MAU_VAI_TRO[nguoiDung.VaiTro]}>{TEN_VAI_TRO[nguoiDung.VaiTro]}</Tag>
+              <Tag color={nguoiDung.Khoa ? MAU_KHOA[nguoiDung.Khoa] : MAU_VAI_TRO[nguoiDung.VaiTro]}>
+                {tenVaiTroKhoa(nguoiDung.VaiTro, nguoiDung.Khoa)}
+              </Tag>
               <Tag>{ma}</Tag>
             </Flex>
             <Typography.Text type="secondary" style={{ fontSize: 12, marginTop: 8 }}>
@@ -162,7 +167,7 @@ export default function HoSo() {
           {!dangSua ? (
             <Descriptions column={{ xs: 1, sm: 2 }} size="middle" items={thongTinCaNhan} />
           ) : (
-            <Form layout="vertical" initialValues={giaTriBanDau()} onFinish={luu} requiredMark="optional">
+            <Form form={form} layout="vertical" initialValues={giaTriBanDau()} onFinish={luu} requiredMark="optional">
               <Row gutter={16}>
                 <Col xs={24} sm={12}>
                   <Form.Item name="ho_ten" label="Họ và tên" rules={[quyTac.batBuoc('họ tên')]}>

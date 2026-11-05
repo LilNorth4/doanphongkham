@@ -18,6 +18,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import vn.vietbac.phongkham.chung.CanhBaoThuoc;
 import vn.vietbac.phongkham.chung.LoiQuyen;
+import vn.vietbac.phongkham.dichvu.HoSoSucKhoeService;
 import vn.vietbac.phongkham.dichvu.KhamBenhService;
 import vn.vietbac.phongkham.dichvu.KhamBenhService.CapNhatHoSo;
 import vn.vietbac.phongkham.dichvu.KhamBenhService.ThuocKe;
@@ -32,10 +33,12 @@ public class KhamBenhController {
 
     private final KhamBenhService kham;
     private final NguoiThanService nguoiThan;
+    private final HoSoSucKhoeService hoSoSucKhoe;
 
-    public KhamBenhController(KhamBenhService kham, NguoiThanService nguoiThan) {
+    public KhamBenhController(KhamBenhService kham, NguoiThanService nguoiThan, HoSoSucKhoeService hoSoSucKhoe) {
         this.kham = kham;
         this.nguoiThan = nguoiThan;
+        this.hoSoSucKhoe = hoSoSucKhoe;
     }
 
     public record Thuoc(@JsonProperty("ma_thuoc") Integer maThuoc, @JsonProperty("so_luong") Integer soLuong,
@@ -94,6 +97,13 @@ public class KhamBenhController {
     @CanQuyen({"KHAM.THUC_HIEN", "KHAM.XEM"})
     public Map<String, Object> chiTiet(@PathVariable Integer maLK, NguoiDung nd) {
         return kham.chiTiet(maLK, nd.co("KHAM.XEM") ? null : bacSi(nd), nd.maTK());
+    }
+
+    /** Màn hình khám đã hiện kết quả cận lâm sàng: đánh dấu đã xem để phòng cận lâm sàng biết. */
+    @PostMapping("/kham/{maLK}/ket-qua-cls/da-xem")
+    @CanQuyen("KHAM.THUC_HIEN")
+    public Map<String, Object> daXemKetQua(@PathVariable Integer maLK, NguoiDung nd) {
+        return Map.of("so_luong", kham.daXemKetQua(maLK, bacSi(nd)));
     }
 
     @GetMapping("/kham/{maLK}/lan-truoc/{maLKCu}")
@@ -182,23 +192,23 @@ public class KhamBenhController {
     @CanQuyen("HO_SO.XEM_CUA_MINH")
     public List<Map<String, Object>> hoSoSucKhoe(@RequestParam(value = "ma_bn", required = false) Integer maBN,
                                                  NguoiDung nd) {
-        return kham.hoSoCuaBenhNhan(nguoiThan.chon(nd, maBN));
+        return hoSoSucKhoe.hoSoCuaBenhNhan(nguoiThan.chon(nd, maBN));
     }
 
     /** UC11.3: các dãy chỉ số theo lần khám của bản thân hoặc người thân (ma_bn). */
     @GetMapping("/ho-so-suc-khoe/chi-so")
     @CanQuyen("HO_SO.XEM_CUA_MINH")
     public List<Map<String, Object>> chiSo(@RequestParam(value = "ma_bn", required = false) Integer maBN, NguoiDung nd) {
-        return kham.chiSoTheoLanKham(nguoiThan.chon(nd, maBN));
+        return hoSoSucKhoe.chiSoTheoLanKham(nguoiThan.chon(nd, maBN));
     }
 
     @GetMapping("/ho-so-suc-khoe/{maLK}")
     @CanQuyen("HO_SO.XEM_CUA_MINH")
     public Map<String, Object> chiTietHoSoSucKhoe(@PathVariable Integer maLK, NguoiDung nd) {
         // Lượt khám của bản thân hoặc người thân do tài khoản quản lý (UC1.7)
-        Integer chu = kham.chuLuotKham(maLK);
+        Integer chu = hoSoSucKhoe.chuLuotKham(maLK);
         nguoiThan.kiemTra(nd, chu, "Không tìm thấy hồ sơ khám");
-        return kham.hoSoChiTietCuaBenhNhan(maLK, chu, nd.maTK());
+        return hoSoSucKhoe.hoSoChiTietCuaBenhNhan(maLK, chu, nd.maTK());
     }
 
     private static Integer bacSi(NguoiDung nd) {
