@@ -1,20 +1,21 @@
 import { PrinterOutlined, ReloadOutlined } from '@ant-design/icons'
 import {
-  Alert, App, Badge, Button, Card, Col, Descriptions, Flex, Form, Input, Modal, Radio, Row, Skeleton, Tabs, Tag, Typography,
+  App, Badge, Button, Card, Col, Descriptions, Flex, Form, Input, Modal, Radio, Row, Skeleton, Tabs, Tag, Typography,
   type TableProps,
 } from 'antd'
 import dayjs from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
 import BangThichUng from '@/components/BangThichUng'
 import { api, LoiApi, type DongPhieuHoan, type HinhThucThu, type PhieuHoan, type TrangThaiHoan } from '@/lib/api'
-import { usePhien } from '@/lib/auth'
-import { NGUONG_DUYET_HOAN, SU_KIEN_SO_HOAN, TEN_HINH_THUC, TEN_LY_DO_HOAN, tien, TRANG_THAI_HOAN } from '@/lib/hangSo'
+import { SU_KIEN_SO_HOAN, TEN_HINH_THUC, TEN_LY_DO_HOAN, tien, TRANG_THAI_HOAN } from '@/lib/hangSo'
 import { inTrang, thoat } from '@/lib/in'
 
+// Không còn bước duyệt: phiếu mới (tự sinh hoặc lập tay) vào "Cần xử lý", lễ tân hoàn tiền hoặc từ chối ngay
+const CAN_XU_LY: TrangThaiHoan[] = ['CHO_HOAN', 'CHO_DUYET']
 const TAB: { key: string; ten: string; trangThai: TrangThaiHoan[] }[] = [
-  { key: 'cho-duyet', ten: 'Chờ duyệt', trangThai: ['CHO_DUYET'] },
-  { key: 'cho-hoan', ten: 'Chờ hoàn', trangThai: ['CHO_HOAN'] },
-  { key: 'da-xu-ly', ten: 'Đã hoàn / từ chối', trangThai: ['DA_HOAN', 'TU_CHOI'] },
+  { key: 'can-xu-ly', ten: 'Cần xử lý', trangThai: CAN_XU_LY },
+  { key: 'da-hoan', ten: 'Đã hoàn', trangThai: ['DA_HOAN'] },
+  { key: 'tu-choi', ten: 'Từ chối', trangThai: ['TU_CHOI'] },
 ]
 
 function inPhieuHoan(p: PhieuHoan) {
@@ -33,14 +34,12 @@ ${p.ThuNgan ? `<br>Người chi: ${thoat(p.ThuNgan)}` : ''}</p>
 }
 
 /**
- * UC10.4: phiếu hoàn tiền. Lễ tân chi tiền phiếu chờ hoàn (tiền mặt hoặc chuyển khoản), quản trị viên duyệt phiếu
- * vượt ngưỡng BR31. Phiếu tự sinh khi bác sĩ hủy phiếu CLS đã thu, hoặc lập tay từ biên lai / hóa đơn.
+ * UC10.4: phiếu hoàn tiền. Phiếu tự sinh (BHYT xác minh sau, hủy phiếu CLS đã thu, hóa đơn thay thế) hoặc lập tay
+ * vào tab Cần xử lý; lễ tân hoàn tiền (tiền mặt hoặc chuyển khoản) hay từ chối kèm lý do.
  */
 export default function HoanTien() {
   const { message } = App.useApp()
-  const quyen = usePhien().nguoiDung?.Quyen ?? []
-  const laDuyet = quyen.includes('HOAN_TIEN.DUYET')
-  const [tab, setTab] = useState(laDuyet ? 'cho-duyet' : 'cho-hoan')
+  const [tab, setTab] = useState('can-xu-ly')
   const [tuKhoa, setTuKhoa] = useState('')
   const [ds, setDs] = useState<DongPhieuHoan[]>([])
   const [dangTai, setDangTai] = useState(false)
@@ -53,7 +52,7 @@ export default function HoanTien() {
       setDs(d)
       if (!tuKhoa) {
         window.dispatchEvent(new CustomEvent(SU_KIEN_SO_HOAN, {
-          detail: d.filter((p) => p.TrangThai === (laDuyet ? 'CHO_DUYET' : 'CHO_HOAN')).length,
+          detail: d.filter((p) => CAN_XU_LY.includes(p.TrangThai)).length,
         }))
       }
     } catch (e) {
@@ -61,7 +60,7 @@ export default function HoanTien() {
     } finally {
       setDangTai(false)
     }
-  }, [tuKhoa, laDuyet, message])
+  }, [tuKhoa, message])
 
   useEffect(() => { tai() }, [tai])
 
@@ -86,8 +85,8 @@ export default function HoanTien() {
     {
       title: '', key: 'thao_tac', align: 'right', fixed: 'right',
       render: (_, p) => {
-        const viec = (p.TrangThai === 'CHO_DUYET' && laDuyet) ? 'Duyệt' : (p.TrangThai === 'CHO_HOAN' && !laDuyet) ? 'Chi tiền' : 'Xem'
-        return <Button size="small" type={viec === 'Xem' ? 'default' : 'primary'} onClick={() => setMo(p.MaPHT)}>{viec}</Button>
+        const canXuLy = CAN_XU_LY.includes(p.TrangThai)
+        return <Button size="small" type={canXuLy ? 'primary' : 'default'} onClick={() => setMo(p.MaPHT)}>{canXuLy ? 'Xử lý' : 'Xem'}</Button>
       },
     },
   ]
@@ -107,24 +106,21 @@ export default function HoanTien() {
         const dong = ds.filter((p) => t.trangThai.includes(p.TrangThai))
         return {
           key: t.key,
-          label: t.key === 'da-xu-ly' ? t.ten : <Badge count={dong.length} offset={[10, -2]} size="small">{t.ten}</Badge>,
+          label: t.key === 'can-xu-ly' ? <Badge count={dong.length} offset={[10, -2]} size="small">{t.ten}</Badge> : t.ten,
           children: (
             <>
-              {t.key === 'cho-duyet' && (
-                <Typography.Paragraph type="secondary">Phiếu trên {tien(NGUONG_DUYET_HOAN)} phải được quản trị viên duyệt trước khi chi (BR31).</Typography.Paragraph>
-              )}
               <BangThichUng soCotTieuDe={1} rowKey="MaPHT" size="middle" columns={cot} dataSource={dong} loading={dangTai}
                 locale={{ emptyText: 'Không có phiếu' }} pagination={{ pageSize: 20, hideOnSinglePage: true }} scroll={{ x: 'max-content' }} />
             </>
           ),
         }
       })} />
-      {mo != null && <XuLyPhieu maPht={mo} laDuyet={laDuyet} onDong={() => { setMo(null); tai() }} />}
+      {mo != null && <XuLyPhieu maPht={mo} onDong={() => { setMo(null); tai() }} />}
     </Card>
   )
 }
 
-function XuLyPhieu({ maPht, laDuyet, onDong }: { maPht: number; laDuyet: boolean; onDong: () => void }) {
+function XuLyPhieu({ maPht, onDong }: { maPht: number; onDong: () => void }) {
   const { message } = App.useApp()
   const [p, setP] = useState<PhieuHoan | null>(null)
   const [form] = Form.useForm<{ hinh_thuc: HinhThucThu; ngan_hang?: string; so_tai_khoan?: string; ten_tai_khoan?: string; ly_do?: string }>()
@@ -164,13 +160,12 @@ function XuLyPhieu({ maPht, laDuyet, onDong }: { maPht: number; laDuyet: boolean
   }
 
   const conLai = Number(p.ChungTu.DaThu) - Number(p.ChungTu.DaHoan)
-  const footer = p.TrangThai === 'CHO_DUYET' && laDuyet
+  const canXuLy = CAN_XU_LY.includes(p.TrangThai)
+  const footer = canXuLy
     ? [<Button key="tc" danger loading={dangGui} onClick={tuChoi}>Từ chối</Button>,
-      <Button key="duyet" type="primary" loading={dangGui} onClick={() => chay(() => api.duyetPhieuHoan(maPht, true), 'Đã duyệt, lễ tân có thể chi tiền')}>Duyệt</Button>]
-    : p.TrangThai === 'CHO_HOAN' && !laDuyet
-      ? [<Button key="dong" onClick={onDong}>Đóng</Button>, <Button key="chi" type="primary" loading={dangGui} onClick={chiTien}>Xác nhận đã hoàn {tien(p.SoTien)}</Button>]
-      : [p.TrangThai === 'DA_HOAN' && <Button key="in" icon={<PrinterOutlined />} onClick={() => inPhieuHoan(p)}>In phiếu</Button>,
-        <Button key="dong" type="primary" onClick={onDong}>Đóng</Button>]
+      <Button key="chi" type="primary" loading={dangGui} onClick={chiTien}>Xác nhận đã hoàn {tien(p.SoTien)}</Button>]
+    : [p.TrangThai === 'DA_HOAN' && <Button key="in" icon={<PrinterOutlined />} onClick={() => inPhieuHoan(p)}>In phiếu</Button>,
+      <Button key="dong" type="primary" onClick={onDong}>Đóng</Button>]
 
   return (
     <Modal open width={600} onCancel={onDong} title={`Phiếu hoàn tiền ${p.MaSoPhieu}`} footer={footer}>
@@ -184,7 +179,7 @@ function XuLyPhieu({ maPht, laDuyet, onDong }: { maPht: number; laDuyet: boolean
         <Descriptions.Item label="Lý do">{TEN_LY_DO_HOAN[p.LyDo]}{p.TenDV && ` · ${p.TenDV}`}{p.GhiChu && <div>{p.GhiChu}</div>}</Descriptions.Item>
         <Descriptions.Item label="Số tiền hoàn"><Typography.Text strong style={{ fontSize: 16 }}>{tien(p.SoTien)}</Typography.Text></Descriptions.Item>
         <Descriptions.Item label="Lập">{dayjs(p.ThoiDiemLap).format('HH:mm DD/MM/YYYY')} · {p.NguoiLap ?? 'Hệ thống tự tạo'}</Descriptions.Item>
-        {p.ThoiDiemDuyet && <Descriptions.Item label={p.TrangThai === 'TU_CHOI' ? 'Từ chối' : 'Duyệt'}>{dayjs(p.ThoiDiemDuyet).format('HH:mm DD/MM/YYYY')} · {p.NguoiDuyet}{p.LyDoTuChoi && ` · ${p.LyDoTuChoi}`}</Descriptions.Item>}
+        {p.ThoiDiemDuyet && <Descriptions.Item label={p.TrangThai === 'TU_CHOI' ? 'Từ chối' : 'Duyệt (trước đây)'}>{dayjs(p.ThoiDiemDuyet).format('HH:mm DD/MM/YYYY')} · {p.NguoiDuyet}{p.LyDoTuChoi && ` · ${p.LyDoTuChoi}`}</Descriptions.Item>}
         {p.TrangThai === 'DA_HOAN' && (
           <Descriptions.Item label="Đã hoàn">
             {dayjs(p.ThoiDiemHoan).format('HH:mm DD/MM/YYYY')} · {p.HinhThuc && TEN_HINH_THUC[p.HinhThuc]}
@@ -192,12 +187,8 @@ function XuLyPhieu({ maPht, laDuyet, onDong }: { maPht: number; laDuyet: boolean
           </Descriptions.Item>
         )}
       </Descriptions>
-      {p.TrangThai === 'CHO_DUYET' && !laDuyet && <Alert style={{ marginTop: 12 }} type="warning" showIcon title="Phiếu vượt ngưỡng, đang chờ quản trị viên duyệt" />}
       <Form form={form} layout="vertical" style={{ marginTop: 16 }} initialValues={{ hinh_thuc: 'TIEN_MAT' }}>
-        {p.TrangThai === 'CHO_DUYET' && laDuyet && (
-          <Form.Item name="ly_do" label="Lý do từ chối (nếu từ chối)"><Input maxLength={255} /></Form.Item>
-        )}
-        {p.TrangThai === 'CHO_HOAN' && !laDuyet && (
+        {canXuLy && (
           <>
             <Form.Item name="hinh_thuc" label="Hình thức hoàn">
               <Radio.Group optionType="button" options={[{ value: 'TIEN_MAT', label: 'Tiền mặt tại quầy' }, { value: 'CHUYEN_KHOAN', label: 'Chuyển khoản' }]} />
@@ -209,6 +200,7 @@ function XuLyPhieu({ maPht, laDuyet, onDong }: { maPht: number; laDuyet: boolean
                 <Col xs={24}><Form.Item name="ten_tai_khoan" label="Tên chủ tài khoản"><Input placeholder="VD: NGUYEN VAN A" /></Form.Item></Col>
               </Row>
             )}
+            <Form.Item name="ly_do" label="Lý do từ chối (chỉ nhập khi từ chối)"><Input maxLength={255} /></Form.Item>
           </>
         )}
       </Form>

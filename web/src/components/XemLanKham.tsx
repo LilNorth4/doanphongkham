@@ -71,6 +71,11 @@ export function DsKetQuaCls({ ds, anTrangThai }: { ds: PhieuChiDinh[]; anTrangTh
             {!anTrangThai && <Tag color={TRANG_THAI_PHIEU_CLS[p.TrangThai].mau}>{TRANG_THAI_PHIEU_CLS[p.TrangThai].ten}</Tag>}
             {(p.PhienBan ?? 1) > 1 && <Tag color="gold">Đã đính chính</Tag>}
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>Phòng {p.MaSoPhong}</Typography.Text>
+            {p.TrangThai !== 'CO_KET_QUA' && p.TrangThai !== 'DA_HUY' && p.BacSiPhong !== undefined && (
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                · Bác sĩ phụ trách: <Typography.Text style={{ fontSize: 12 }}>{p.BacSiPhong ?? 'chưa phân công'}</Typography.Text>
+              </Typography.Text>
+            )}
           </Flex>
           {p.TrangThai === 'DA_HUY' && p.LyDoHuy && <Typography.Text type="secondary">Lý do hủy: {p.LyDoHuy}</Typography.Text>}
           {!anTrangThai && p.GhiChu && (p.TrangThai === 'CHO_THUC_HIEN' || p.TrangThai === 'DANG_THUC_HIEN') && (

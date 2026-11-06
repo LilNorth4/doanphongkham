@@ -185,7 +185,7 @@ public class CanLamSangService {
                 WHERE MaPCD = ?""", maNV, dongHo.bayGio(), maPCD);
         thongBao.benhNhan((Integer) p.get("MaBN"), "LO_TRINH_CLS", "Mời vào phòng " + p.get("MaSoPhong"),
                 "Mời bạn vào phòng " + p.get("MaSoPhong") + " để thực hiện " + p.get("TenDV") + ".",
-                "LUOT_KHAM", (Integer) p.get("MaLK"), false);
+                "LUOT_KHAM", (Integer) p.get("MaLK"));
         nhatKy.ghi(maTK, "BAT_DAU_CLS", "PhieuChiDinh", maPCD, p.get("MaLichHen") + ": " + p.get("TenDV"));
         loTrinh.sapXep((Integer) p.get("MaLK"));    // vào phòng khác thứ tự gợi ý: tính lại cho các phòng còn lại
         hangCho.ghiGoi((Integer) p.get("MaPhong"), (Integer) p.get("MaLK"));
@@ -214,7 +214,7 @@ public class CanLamSangService {
                 WHERE MaPCD = ?""", dongHo.bayGio(), ly, maPCD);
         thongBao.benhNhan((Integer) p.get("MaBN"), "LO_TRINH_CLS", "Hoãn " + p.get("TenDV"),
                 p.get("TenDV") + " tại phòng " + p.get("MaSoPhong") + " được hoãn: " + ly
-                        + ". Bạn được xếp lại cuối hàng chờ của phòng.", "LUOT_KHAM", (Integer) p.get("MaLK"), false);
+                        + ". Bạn được xếp lại cuối hàng chờ của phòng.", "LUOT_KHAM", (Integer) p.get("MaLK"));
         nhatKy.ghi(maTK, "HOAN_CLS", "PhieuChiDinh", maPCD, p.get("MaLichHen") + ": " + p.get("TenDV") + " - " + ly);
     }
 
@@ -444,7 +444,7 @@ public class CanLamSangService {
                     .filter(b -> "CHO_THUC_HIEN".equals(b.get("TrangThai"))).toList();
             if (!loTrinhMoi.isEmpty()) {
                 thongBao.benhNhan(maBN, "LO_TRINH_CLS", "Phòng tiếp theo: " + loTrinhMoi.get(0).get("MaSoPhong"),
-                        LoTrinhClsService.moTa(loTrinhMoi), "LUOT_KHAM", maLK, false);
+                        LoTrinhClsService.moTa(loTrinhMoi), "LUOT_KHAM", maLK);
             }
             return;
         }
@@ -476,7 +476,7 @@ public class CanLamSangService {
                 UPDATE LuotKham SET TrangThai = 'DA_CO_KET_QUA', ThuTuHangCho = ?, DaThongBaoSapDenLuot = FALSE
                 WHERE MaLK = ?""", viTri, maLK);
         thongBao.benhNhan(maBN, "KET_QUA_CLS", "Đã có đủ kết quả cận lâm sàng",
-                "Mời bạn quay lại phòng " + lk.get("MaSoPhong") + " để bác sĩ đọc kết quả.", "LUOT_KHAM", maLK, false);
+                "Mời bạn quay lại phòng " + lk.get("MaSoPhong") + " để bác sĩ đọc kết quả.", "LUOT_KHAM", maLK);
         thongBao.nhanVien(maBS, "KET_QUA_CLS", "Bệnh nhân đã có đủ kết quả",
                 lk.get("HoTen") + " (" + lk.get("MaLichHen") + ") đã có đủ kết quả cận lâm sàng và quay lại hàng chờ.",
                 "LUOT_KHAM", maLK);

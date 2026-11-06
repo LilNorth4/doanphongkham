@@ -107,7 +107,7 @@ public class HoaDonService {
                         ? "Hóa đơn " + maSo + ": còn phải thanh toán " + tien(conPhaiThu)
                                 + ". Thanh toán tại quầy thu ngân hoặc qua ví MoMo trong mục Hóa đơn."
                         : "Hóa đơn " + maSo + " không còn khoản phải thanh toán.",
-                "HOA_DON", maHD, false);
+                "HOA_DON", maHD);
         return maHD;
     }
 
@@ -277,7 +277,7 @@ public class HoaDonService {
                     "Thẻ BHYT xác minh không hợp lệ: " + kq.lyDo(), maHD);
             nhatKy.ghi(maTK, "XAC_MINH_BHYT", "HoaDon", maHD, maSo + ": thẻ không hợp lệ (" + kq.lyDo() + ")");
             thongBao.benhNhan(maBN, "HOA_DON", "Kết quả xác minh thẻ BHYT", "Thẻ BHYT của lượt khám " + lk.get("MaLichHen")
-                    + " không hợp lệ (" + kq.lyDo() + "), hóa đơn " + maSo + " giữ theo giá dịch vụ.", "HOA_DON", maHD, false);
+                    + " không hợp lệ (" + kq.lyDo() + "), hóa đơn " + maSo + " giữ theo giá dịch vụ.", "HOA_DON", maHD);
             return ra;
         }
         tv.capNhat("""
@@ -300,7 +300,7 @@ public class HoaDonService {
         nhatKy.ghi(maTK, "XAC_MINH_BHYT", "HoaDon", maHD, maSo + ": thẻ hợp lệ, hoàn " + tien(hoan));
         thongBao.benhNhan(maBN, "HOA_DON", "Hoàn tiền BHYT", "Thẻ BHYT của lượt khám " + lk.get("MaLichHen")
                 + " đã được xác minh. Phòng khám hoàn " + tien(hoan) + " phần BHYT chi trả, vui lòng nhận tại quầy thu ngân.",
-                "HOA_DON", maHD, false);
+                "HOA_DON", maHD);
         ra.put("so_tien_hoan", hoan);
         return ra;
     }
@@ -504,7 +504,7 @@ public class HoaDonService {
     void baoDaThanhToan(Map<String, Object> hd, BigDecimal soTien, String cach) {
         thongBao.benhNhan((Integer) hd.get("MaBN"), "HOA_DON", "Đã thanh toán hóa đơn " + hd.get("MaSoHoaDon"),
                 "Phòng khám đã nhận " + tien(soTien) + " " + cach + " cho lượt khám " + hd.get("MaLichHen")
-                        + ". Cảm ơn bạn!", "HOA_DON", (Integer) hd.get("MaHD"), false);
+                        + ". Cảm ơn bạn!", "HOA_DON", (Integer) hd.get("MaHD"));
     }
 
     static String tien(BigDecimal so) {

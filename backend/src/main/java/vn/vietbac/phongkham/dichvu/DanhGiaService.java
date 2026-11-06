@@ -289,7 +289,7 @@ public class DanhGiaService {
                 thongBao.benhNhan((Integer) r.get("MaBN"), "MOI_DANH_GIA", "Mời đánh giá lượt khám",
                         "Cảm ơn bạn đã khám cùng " + r.get("BacSi") + " (" + r.get("MaLichHen")
                                 + "). Mời bạn dành một phút đánh giá trước " + ngayGio(tt.plusDays(HAN_NGAY)) + ".",
-                        "DANH_GIA", maLK, false);
+                        "DANH_GIA", maLK);
                 da++;
             }
             tv.capNhat("UPDATE LuotKham SET DaGuiLoiMoiDanhGia = TRUE WHERE MaLK = ?", maLK);

@@ -265,7 +265,7 @@ public class LichLamViecService {
         for (Map<String, Object> lk : lichHenCuaCa(maCa, LICH_CHUA_DEN)) {
             thongBao.benhNhan((Integer) lk.get("MaBN"), "LICH_HEN", "Lịch hẹn đổi phòng khám", "Lịch hẹn "
                             + lk.get("MaLichHen") + " lúc " + gioHen(lk) + " chuyển sang phòng " + phong + ".",
-                    "LUOT_KHAM", (Integer) lk.get("MaLK"), "TIN_NHAN".equals(lk.get("KenhDat")));
+                    "LUOT_KHAM", (Integer) lk.get("MaLK"));
         }
         thongBao.nhanVien((Integer) ca.get("MaBS"), "LICH_LAM_VIEC", "Đổi phòng làm việc",
                 "Ca " + moTaCa + " chuyển sang phòng " + phong + ".", "CA_LAM_VIEC", maCa);
@@ -296,7 +296,7 @@ public class LichLamViecService {
             thongBao.benhNhan((Integer) lk.get("MaBN"), "LICH_HEN", "Lịch hẹn bị hủy do bác sĩ nghỉ", "Lịch hẹn "
                             + lk.get("MaLichHen") + " lúc " + gioHen(lk) + " đã bị hủy. Lý do: " + lyDo.strip()
                             + ". Mong bạn thông cảm và đặt lại lịch khác.",
-                    "LUOT_KHAM", (Integer) lk.get("MaLK"), "TIN_NHAN".equals(lk.get("KenhDat")));
+                    "LUOT_KHAM", (Integer) lk.get("MaLK"));
         }
         // Lời mời giữ chỗ trên ca này: trả người được mời về hàng chờ, giữ nguyên vị trí
         tv.capNhat("""

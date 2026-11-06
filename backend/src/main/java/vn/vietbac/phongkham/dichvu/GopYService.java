@@ -265,7 +265,7 @@ public class GopYService {
         tv.capNhat("UPDATE PhieuGopY SET TrangThai = 'DA_PHAN_HOI', ThoiDiemPhanHoi = ? WHERE MaPhieu = ?", bayGio, maPhieu);
         nhatKy.ghi(maTK, "PHAN_HOI_GOP_Y", "PhieuGopY", maPhieu, g.get("MaSoPhieu") + ": " + tomTat(nd));
         thongBao.benhNhan((Integer) g.get("MaBN"), "GOP_Y", "Phiếu " + g.get("MaSoPhieu") + " đã được phản hồi", tomTat(nd),
-                "PHIEU_GOP_Y", maPhieu, false);
+                "PHIEU_GOP_Y", maPhieu);
     }
 
     /** Ghi chú nội bộ để phân công bộ phận xử lý (UC12.3 3a); bệnh nhân không thấy. */

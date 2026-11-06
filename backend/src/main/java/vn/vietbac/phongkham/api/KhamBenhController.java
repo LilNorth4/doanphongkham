@@ -90,6 +90,16 @@ public class KhamBenhController {
         return XacThucController.OK;
     }
 
+    /** Lịch sử khám: các bệnh nhân bác sĩ đã khám xong, kèm đơn thuốc và chỉ định cận lâm sàng. */
+    @GetMapping("/kham/lich-su")
+    @CanQuyen("KHAM.THUC_HIEN")
+    public List<Map<String, Object>> lichSu(@RequestParam(value = "tu_ngay", required = false) LocalDate tuNgay,
+                                            @RequestParam(value = "den_ngay", required = false) LocalDate denNgay,
+                                            @RequestParam(value = "tu_khoa", required = false) String tuKhoa,
+                                            NguoiDung nd) {
+        return kham.lichSuKham(bacSi(nd), tuNgay, denNgay, tuKhoa);
+    }
+
     // ---------- Hồ sơ bệnh án ----------
 
     /** Bác sĩ điều trị xem để khám; người giám sát (KHAM.XEM) xem được mọi lượt, chỉ xem. */
@@ -142,6 +152,13 @@ public class KhamBenhController {
     public Map<String, Object> huyChiDinh(@PathVariable Integer maPCD, @RequestBody DatLichController.LyDo b,
                                           NguoiDung nd) {
         kham.huyChiDinh(maPCD, bacSi(nd), b.lyDo(), nd.maTK());
+        return XacThucController.OK;
+    }
+
+    @PostMapping("/kham/{maLK}/xac-nhan-ket-qua-cls")
+    @CanQuyen("KHAM.THUC_HIEN")
+    public Map<String, Object> xacNhanKetQuaCls(@PathVariable Integer maLK, NguoiDung nd) {
+        kham.xacNhanKetQuaCls(maLK, bacSi(nd), nd.maTK());
         return XacThucController.OK;
     }
 

@@ -235,6 +235,8 @@ a.logo-khoi:hover {
   display: flex;
   align-items: center;
   gap: 2px;
+  /* Chiếm hết chỗ giữa logo và vùng tài khoản để đo được còn bao nhiêu chỗ cho các mục */
+  flex: 1 1 0;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -343,7 +345,7 @@ a.menu-ngang-muc:hover,
 
 /* Màn hình vừa: bớt chữ để thanh ngang không bị tràn */
 @media (max-width: 1365.98px) {
-  .menu-ngang-muc > .anticon:first-child {
+  .menu-ngang-muc:not(.menu-ngang-them) > .anticon:first-child {
     display: none;
   }
 
@@ -1985,3 +1987,9 @@ button.mega-dau:hover {
     width: 100%;
   }
 }
+
+/* Thống kê giờ đông khách: bảng nhiệt thứ × giờ */
+.bang-nhiet { border-collapse: separate; border-spacing: 3px; width: 100%; min-width: 560px; font-size: 12px; }
+.bang-nhiet th { font-weight: 500; color: #52615d; white-space: nowrap; padding: 2px 6px; text-align: center; }
+.bang-nhiet tbody th { text-align: left; }
+.bang-nhiet td { height: 30px; min-width: 34px; text-align: center; border-radius: 4px; background: #f4f6f5; font-variant-numeric: tabular-nums; }

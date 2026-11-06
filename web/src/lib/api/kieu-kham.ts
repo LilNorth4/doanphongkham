@@ -52,6 +52,8 @@ export interface HoSoBenhAn {
   NgayTaiKham: string | null
   TrangThai: 'NHAP' | 'HOAN_TAT'
   NgayHoanTat: string | null
+  /** Bác sĩ điều trị xác nhận đã xem đủ kết quả CLS; có rồi mới kê đơn, hoàn tất */
+  ThoiDiemXacNhanCls?: string | null
   DonThuoc: ThuocTrongDon[]
   GhiChu: { MaGC: number; NoiDung: string; ThoiGian: string; BacSi: string }[]
 }
@@ -86,6 +88,8 @@ export interface PhieuChiDinh {
   PhienBan?: number | null
   NgayCapNhat?: string | null
   BacSiThucHien: string | null
+  /** Bác sĩ cận lâm sàng đang phụ trách phòng thực hiện */
+  BacSiPhong?: string | null
   ChiSo: { TenChiSo: string; DonVi: string | null; GioiHanDuoi: string | null; GioiHanTren: string | null; GiaTri: string
     DanhGia: 'BINH_THUONG' | 'CAO' | 'THAP' }[]
   Tep?: TepKetQua[]
@@ -311,4 +315,44 @@ export interface ThuocDanhMuc {
 export interface DichVuCls {
   MaDV: number; TenDV: string; LoaiDV: PhieuChiDinh['LoaiDV']; GiaDichVu: string; GiaBHYT: string | null
   YeuCauNhinAn: boolean | number; ThoiGianTraKetQua: number | null; MaSoPhong: string; TenPhong: string
+  BacSiPhong: string | null
+}
+
+/** Một lượt bác sĩ đã khám xong, hiện ở trang Lịch sử khám. */
+export interface LuotDaKham {
+  MaLK: number
+  MaLichHen: string
+  NgayKham: string
+  LyDoKham: string | null
+  ThoiDiemKetThucKham: string | null
+  TrangThaiBHYT: LichHen['TrangThaiBHYT']
+  MaBN: number
+  HoTen: string
+  NgaySinh: string | null
+  GioiTinh: 'NAM' | 'NU' | null
+  SDT: string | null
+  DiaChi: string | null
+  DiUng: string | null
+  MaHSBA: number | null
+  MaICD: string | null
+  TenBenh: string | null
+  ChanDoan: string | null
+  LoiDan: string | null
+  NgayTaiKham: string | null
+  DonThuoc: {
+    TenThuoc: string
+    HamLuong: string | null
+    DonViTinh: string
+    SoLuong: number
+    LieuDung: string | null
+    CachDung: string | null
+    SoNgayDung: number | null
+  }[]
+  ChiDinh: {
+    MaPCD: number
+    TenDV: string
+    LoaiDV: PhieuChiDinh['LoaiDV']
+    TrangThai: TrangThaiPhieuCls
+    KetLuan: string | null
+  }[]
 }

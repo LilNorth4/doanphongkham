@@ -125,7 +125,7 @@ public class GuiEmailService {
                 JOIN ThongBao t ON t.MaTB = g.MaTB
                 LEFT JOIN TaiKhoan tk ON tk.MaTK = t.MaTKNhan
                 WHERE g.Kenh = 'EMAIL' AND g.TrangThai = 'CHO_GUI' AND (? = FALSE OR tk.GoogleId IS NOT NULL)
-                ORDER BY EXISTS (SELECT 1 FROM GuiThongBao p WHERE p.MaTB = g.MaTB AND p.Kenh = 'PUSH'), g.MaGui
+                ORDER BY t.LoaiSuKien <> 'TAI_KHOAN', g.MaGui
                 LIMIT ?""", chiGuiTaiKhoanGoogle, SO_THU_MOI_LUOT);
         if (ds.isEmpty()) {
             return;

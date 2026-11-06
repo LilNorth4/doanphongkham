@@ -1,6 +1,5 @@
 package vn.vietbac.phongkham.dichvu;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,8 +17,8 @@ import vn.vietbac.phongkham.thucthe.GuiThongBao;
 import vn.vietbac.phongkham.thucthe.ThongBao;
 
 /**
- * Thông báo (UC1.8, UC13.1): lưu vào ThongBao và xếp hàng gửi qua các kênh trong GuiThongBao;
- * email do GuiEmailService gửi qua SMTP; PUSH (Firebase) và tin nhắn do worker bên ngoài đảm nhận.
+ * Thông báo (UC1.8, UC13.1): lưu vào ThongBao (hiện ở chuông thông báo trên web) và xếp hàng email trong GuiThongBao
+ * cho GuiEmailService gửi qua SMTP. Bệnh nhân chưa có tài khoản (BR23) chỉ có dòng ThongBao, lễ tân báo trực tiếp.
  */
 @Service
 public class ThongBaoService {
@@ -36,32 +35,24 @@ public class ThongBaoService {
         this.dongHo = dongHo;
     }
 
-    /** Gửi tới tài khoản: hiện trong ứng dụng (PUSH) và qua email. */
+    /** Gửi tới tài khoản: hiện trong ứng dụng và qua email. */
     public Long taiKhoan(Integer maTK, String loai, String tieuDe, String noiDung, String doiTuong, Integer maDoiTuong) {
-        return luu(maTK, null, loai, tieuDe, noiDung, doiTuong, maDoiTuong, List.of("PUSH", "EMAIL"));
+        return luu(maTK, null, loai, tieuDe, noiDung, doiTuong, maDoiTuong, true);
     }
 
     public Long taiKhoan(Integer maTK, String loai, String tieuDe, String noiDung) {
         return taiKhoan(maTK, loai, tieuDe, noiDung, null, null);
     }
 
-    /** Chỉ gửi email (mã OTP, mật khẩu tạm), không đẩy lên thiết bị. */
+    /** Mã OTP, mật khẩu tạm: gửi email (GuiEmailService gửi loại TAI_KHOAN trước). */
     public Long email(Integer maTK, String loai, String tieuDe, String noiDung) {
-        return luu(maTK, null, loai, tieuDe, noiDung, null, null, List.of("EMAIL"));
+        return luu(maTK, null, loai, tieuDe, noiDung, null, null, true);
     }
 
-    /** Gửi tới bệnh nhân; bệnh nhân chưa có tài khoản (BR23) chỉ nhận được qua tin nhắn. */
-    public Long benhNhan(Integer maBN, String loai, String tieuDe, String noiDung, String doiTuong, Integer maDoiTuong,
-                         boolean quaTinNhan) {
+    /** Gửi tới bệnh nhân; bệnh nhân chưa có tài khoản (BR23) thì không có email để gửi. */
+    public Long benhNhan(Integer maBN, String loai, String tieuDe, String noiDung, String doiTuong, Integer maDoiTuong) {
         Integer maTK = tv.giaTri("SELECT MaTK FROM BenhNhan WHERE MaBN = ?", maBN);
-        List<String> kenh = new ArrayList<>();
-        if (maTK != null) {
-            kenh.addAll(List.of("PUSH", "EMAIL"));
-        }
-        if (quaTinNhan) {
-            kenh.add("TIN_NHAN");
-        }
-        return luu(maTK, maTK == null ? maBN : null, loai, tieuDe, noiDung, doiTuong, maDoiTuong, kenh);
+        return luu(maTK, maTK == null ? maBN : null, loai, tieuDe, noiDung, doiTuong, maDoiTuong, maTK != null);
     }
 
     /** Gửi tới mọi tài khoản đang hoạt động của một vai trò (VD: mọi lễ tân). */
@@ -79,7 +70,7 @@ public class ThongBaoService {
     }
 
     private Long luu(Integer maTK, Integer maBN, String loai, String tieuDe, String noiDung, String doiTuong,
-                     Integer maDoiTuong, List<String> kenh) {
+                     Integer maDoiTuong, boolean guiEmail) {
         ThongBao tb = new ThongBao();
         tb.setMaTKNhan(maTK);
         tb.setMaBN(maBN);
@@ -90,7 +81,9 @@ public class ThongBaoService {
         tb.setMaDoiTuong(maDoiTuong);
         tb.setThoiGianTao(dongHo.bayGio());
         thongBaoRepo.save(tb);
-        kenh.forEach(k -> guiRepo.save(new GuiThongBao(tb.getMaTB(), k)));
+        if (guiEmail) {
+            guiRepo.save(new GuiThongBao(tb.getMaTB(), "EMAIL"));
+        }
         return tb.getMaTB();
     }
 

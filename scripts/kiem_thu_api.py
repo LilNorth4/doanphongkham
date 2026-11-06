@@ -352,19 +352,24 @@ tc('KB03', N, 'Gọi bệnh nhân vào khám', lambda: (lambda r: (r[0] == 200, 
 tc('KB04', N, 'Huyết áp sai định dạng bị chặn', lambda: loi(*goi(T['bsk'], f"/kham/{S['lk_kham']}/ho-so", 'PUT', {'huyet_ap': '120-80'})))
 
 
+HO_SO_KB = {'mach': 82, 'huyet_ap': '130/85', 'nhiet_do': 37.2, 'can_nang': 60, 'chieu_cao': 160, 'trieu_chung': 'Mệt, khát nhiều',
+            'kham_lam_sang': 'Tỉnh, tiếp xúc tốt', 'ma_icd': 'E11.9', 'chan_doan': 'Theo dõi đái tháo đường týp 2', 'loi_dan': 'Hạn chế đồ ngọt'}
+
+
 def t_luu_ho_so():
-    s, thuoc = goi(T['bsk'], '/kham/danh-muc/thuoc')
-    # Đái tháo đường týp 2: thuốc đầu tay là Metformin
-    thuoc = [t for t in thuoc if 'metformin' in (t['HoatChat'] or '').lower()] or thuoc
-    s, d = goi(T['bsk'], f"/kham/{S['lk_kham']}/ho-so", 'PUT', {
-        'mach': 82, 'huyet_ap': '130/85', 'nhiet_do': 37.2, 'can_nang': 60, 'chieu_cao': 160, 'trieu_chung': 'Mệt, khát nhiều',
-        'kham_lam_sang': 'Tỉnh, tiếp xúc tốt', 'ma_icd': 'E11.9', 'chan_doan': 'Theo dõi đái tháo đường týp 2', 'loi_dan': 'Hạn chế đồ ngọt',
-        'don_thuoc': [{'ma_thuoc': thuoc[0]['MaThuoc'], 'so_luong': 60, 'lieu_dung': '1 viên x 2 lần/ngày', 'cach_dung': 'Uống ngay sau ăn sáng, tối',
-                       'so_ngay_dung': 30}]})
+    s, d = goi(T['bsk'], f"/kham/{S['lk_kham']}/ho-so", 'PUT', HO_SO_KB)
     return s == 200, f'{s} {d}'
 
 
-tc('KB05', N, 'Lưu tạm hồ sơ, chẩn đoán ICD, kê đơn', t_luu_ho_so)
+tc('KB05', N, 'Lưu tạm hồ sơ, chẩn đoán sơ bộ ICD', t_luu_ho_so)
+
+
+def don_metformin():
+    s, thuoc = goi(T['bsk'], '/kham/danh-muc/thuoc')
+    # Đái tháo đường týp 2: thuốc đầu tay là Metformin
+    thuoc = [t for t in thuoc if 'metformin' in (t['HoatChat'] or '').lower()] or thuoc
+    return [{'ma_thuoc': thuoc[0]['MaThuoc'], 'so_luong': 60, 'lieu_dung': '1 viên x 2 lần/ngày',
+             'cach_dung': 'Uống ngay sau ăn sáng, tối', 'so_ngay_dung': 30}]
 
 
 def t_chi_dinh():
@@ -376,50 +381,33 @@ def t_chi_dinh():
 tc('KB06', N, 'Chỉ định 4 dịch vụ CLS (XN, X-quang, nội soi)', t_chi_dinh)
 tc('KB07', N, 'Hoàn tất bị chặn khi còn phiếu CLS chưa có kết quả', lambda: loi(*goi(T['bsk'], f"/kham/{S['lk_kham']}/hoan-tat", 'POST')))
 
-# ===================== 5. Thu tam thu =====================
-N = '5. Thu tạm thu CLS'
-
-
-def t_cho_thu():
-    s, ds = goi(T['letan'], '/thu-ngan/tam-thu')
-    l = next((x for x in ds if x['MaLK'] == S['lk_kham']), None)
-    S['phai_thu'] = l and l['SoTienPhaiThu']
-    return bool(l) and l['SoPhieu'] >= 1, f"{l and l['SoPhieu']} phiếu, phải thu {S['phai_thu']}"
-
-
-tc('TT01', N, 'Lượt khám xuất hiện trong danh sách chờ thu', t_cho_thu)
-tc('TT02', N, 'Tiền khách đưa thiếu bị chặn', lambda: loi(*goi(T['letan'], '/thu-ngan/tam-thu', 'POST', {
-    'ma_lk': S['lk_kham'], 'ma_pcd': S['pcd'], 'hinh_thuc': 'TIEN_MAT', 'tien_khach_dua': 1000})))
-
-
-def t_thu():
-    s, ds = goi(T['letan'], '/thu-ngan/tam-thu')
-    l = next(x for x in ds if x['MaLK'] == S['lk_kham'])
-    s, bl = goi(T['letan'], '/thu-ngan/tam-thu', 'POST', {'ma_lk': S['lk_kham'], 'ma_pcd': [p['MaPCD'] for p in l['Phieu']],
-                                                          'hinh_thuc': 'CHUYEN_KHOAN'})
-    S['bl'] = (bl or {}).get('MaBL')
-    return s == 200 and bl['MaSoBienLai'].startswith('BL'), f"{s} biên lai {bl.get('MaSoBienLai')} {bl.get('TongTien')}"
-
-
-tc('TT03', N, 'Thu chuyển khoản → lập biên lai', t_thu)
-tc('TT04', N, 'Thu lại phiếu đã thu bị chặn', lambda: loi(*goi(T['letan'], '/thu-ngan/tam-thu', 'POST', {
-    'ma_lk': S['lk_kham'], 'ma_pcd': S['pcd'], 'hinh_thuc': 'CHUYEN_KHOAN'})))
-def t_thu_tu_goi_y():
-    s, bl = goi(T['letan'], f"/thu-ngan/bien-lai/{S['bl']}")
-    thu_tu = [p['MaPCD'] for p in bl['Phieu']]
-    mong_doi = [PCD(7), PCD(11), PCD(6), PCD(9)]
-    return s == 200 and thu_tu == mong_doi, f"{[p['MaSoPhong'] + ' ' + p['TenDV'] for p in bl['Phieu']]}"
-
-
+# ===================== 5. Thu tien CLS cuoi buoi =====================
+N = '5. Thu tiền CLS cuối buổi'
 PCD = lambda ma_dv: S['pcd'][[7, 6, 9, 11].index(ma_dv)]
-tc('TT06', N, 'Biên lai xếp phòng theo BR18: nhịn ăn, làm trước → trả kết quả lâu → gần', t_thu_tu_goi_y)
-tc('TT05', N, 'Biên lai trong ngày và chi tiết để in', lambda: (lambda a, b: (a[0] == 200 and b[0] == 200 and b[1]['Phieu'], f"{len(a[1])} biên lai; chi tiết {len(b[1]['Phieu'])} phiếu"))(
-    goi(T['letan'], '/thu-ngan/bien-lai'), goi(T['letan'], f"/thu-ngan/bien-lai/{S['bl']}")))
+
+
+def t_khong_tam_thu():
+    s, ds = goi(T['letan'], '/thu-ngan/tam-thu')
+    s2, ct = goi(T['bsk'], f"/kham/{S['lk_kham']}")
+    tt = {p['TrangThai'] for p in ct['ChiDinh']}
+    return s == 200 and not any(x['MaLK'] == S['lk_kham'] for x in ds) and tt == {'CHO_THUC_HIEN'}, f'trạng thái phiếu: {tt}'
+
+
+tc('TT01', N, 'Chỉ định xong phiếu vào thẳng hàng chờ, không phải tạm thu', t_khong_tam_thu)
+
+
+def t_thu_tu_goi_y():
+    s, ct = goi(T['bsk'], f"/kham/{S['lk_kham']}")
+    thu_tu = [p['MaPCD'] for p in sorted(ct['ChiDinh'], key=lambda p: p.get('ThuTuGoiY') or 99)]
+    return thu_tu == [PCD(7), PCD(11), PCD(6), PCD(9)], f'{thu_tu}'
+
+
+tc('TT06', N, 'Lộ trình xếp phòng theo BR18: nhịn ăn, làm trước → trả kết quả lâu → gần', t_thu_tu_goi_y)
 
 # ===================== 6. Can lam sang =====================
 N = '6. Cận lâm sàng'
 PCD = lambda ma_dv: S['pcd'][[7, 6, 9, 11].index(ma_dv)]
-tc('CLS01', N, 'Hàng chờ phòng xét nghiệm có 2 phiếu vừa thu', lambda: (lambda r: (sum(1 for p in r[1]['DangCho'] if p['MaLK'] == S['lk_kham']) == 2, f"phòng {r[1]['Phong']['MaSoPhong']}: {len(r[1]['DangCho'])} phiếu"))(goi(T['xn'], '/cls/hang-cho')))
+tc('CLS01', N, 'Hàng chờ phòng xét nghiệm có 2 phiếu vừa chỉ định', lambda: (lambda r: (sum(1 for p in r[1]['DangCho'] if p['MaLK'] == S['lk_kham']) == 2, f"phòng {r[1]['Phong']['MaSoPhong']}: {len(r[1]['DangCho'])} phiếu"))(goi(T['xn'], '/cls/hang-cho')))
 tc('CLS02', N, 'Nội soi bị chặn khi chưa làm đường huyết (BR18)', lambda: loi(*goi(T['ns'], f'/cls/phieu/{PCD(11)}/bat-dau', 'POST'), 400, 'trước'))
 tc('CLS03', N, 'Phòng khác không mở được phiếu (BR11)', lambda: loi(*goi(T['xn'], f'/cls/phieu/{PCD(9)}'), 403))
 
@@ -539,11 +527,30 @@ N = '4. Bác sĩ khám bệnh'
 
 def t_hoan_tat():
     a = goi(T['bsk'], f"/kham/{S['lk_kham']}/goi", 'POST')[0]
+    don = don_metformin()
+    chan_don = loi(*goi(T['bsk'], f"/kham/{S['lk_kham']}/ho-so", 'PUT', {**HO_SO_KB, 'chan_doan': 'Đái tháo đường týp 2', 'don_thuoc': don}), 400, 'xác nhận')
+    chan_ht = loi(*goi(T['bsk'], f"/kham/{S['lk_kham']}/hoan-tat", 'POST'), 400, 'xác nhận')
+    x = goi(T['bsk'], f"/kham/{S['lk_kham']}/xac-nhan-ket-qua-cls", 'POST')[0]
+    k = goi(T['bsk'], f"/kham/{S['lk_kham']}/ho-so", 'PUT', {**HO_SO_KB, 'chan_doan': 'Đái tháo đường týp 2', 'don_thuoc': don})[0]
     b, d = goi(T['bsk'], f"/kham/{S['lk_kham']}/hoan-tat", 'POST')
-    return a == 200 and b == 200, f'gọi lại {a}, hoàn tất {b} {d}'
+    ok = a == 200 and chan_don[0] and chan_ht[0] and x == 200 and k == 200 and b == 200
+    return ok, f'gọi lại {a}; chặn kê đơn: {chan_don[1]}; chặn hoàn tất: {chan_ht[1]}; xác nhận {x}; kê đơn {k}; hoàn tất {b} {d}'
 
 
-tc('KB08', N, 'Gọi lại đọc kết quả rồi hoàn tất khám', t_hoan_tat)
+tc('KB08', N, 'Đọc kết quả: chưa xác nhận thì chặn kê đơn, hoàn tất; xác nhận rồi kê đơn và hoàn tất', t_hoan_tat)
+
+
+def t_hoa_don_co_cls():
+    s, ds = goi(T['letan'], '/thanh-toan/hoa-don')
+    hd = next((x for x in ds if x['MaLK'] == S['lk_kham']), None)
+    if not hd:
+        return False, 'không thấy hóa đơn của lượt khám'
+    s2, ct = goi(T['letan'], f"/thanh-toan/hoa-don/{hd['MaHD']}")
+    cls = [d for d in ct.get('ChiTiet', ct.get('Dong', [])) if d.get('LoaiMuc') == 'CLS']
+    return len(cls) == 4 and float(hd['DaTamThu']) == 0, f"{len(cls)} dòng CLS, đã tạm thu {hd['DaTamThu']}, còn phải thu {hd['ConPhaiThu']}"
+
+
+tc('KB08b', N, 'Hóa đơn cuối buổi gộp đủ 4 dịch vụ CLS chưa thu', t_hoa_don_co_cls)
 tc('KB09', N, 'Sửa hồ sơ sau khi hoàn tất bị chặn (BR06)', lambda: loi(*goi(T['bsk'], f"/kham/{S['lk_kham']}/ho-so", 'PUT', {'chan_doan': 'Sửa'})))
 tc('KB10', N, 'Bổ sung ghi chú sau hoàn tất', lambda: (lambda r: (r[0] == 200, f'{r[0]}'))(goi(T['bsk'], f"/kham/{S['lk_kham']}/ghi-chu", 'POST', {'noi_dung': 'Hẹn xét nghiệm lại sau 3 tháng'})))
 tc('KB11', N, 'Kết quả CLS không sửa được sau khi hoàn tất', lambda: loi(*goi(T['xn'], f'/cls/phieu/{PCD(7)}/ket-qua', 'PUT', {'chi_so': [{'ma_chi_so': 6, 'gia_tri': 6}], 'ly_do_dieu_chinh': 'x'})))
@@ -645,7 +652,7 @@ tc('QT03', N, 'Cấp lại mật khẩu', lambda: (lambda r: (r[0] == 200 and r[
 tc('QT04', N, 'Xóa tài khoản chưa phát sinh dữ liệu', lambda: (lambda r: (r[0] == 200, f'{r[0]} {r[1]}'))(goi(T['admin'], f"/tai-khoan/{S['nv_tk']}", 'DELETE')))
 tc('QT05', N, 'Không xóa được tài khoản đã có dữ liệu nghiệp vụ', lambda: loi(*goi(T['admin'], '/tai-khoan/4', 'DELETE')))
 tc('QT06', N, 'Bảng phân quyền', lambda: (lambda r: (r[0] == 200, f'{r[0]}'))(goi(T['admin'], '/phan-quyen')))
-tc('QT07', N, 'Nhật ký thao tác ghi các thao tác vừa test', lambda: (lambda r: (r[0] == 200 and any(x.get('HanhDong') == 'THU_TAM_THU' for x in r[1]), f'{len(r[1])} dòng'))(goi(T['admin'], f'/nhat-ky/thao-tac?tu_ngay={NGAY}')))
+tc('QT07', N, 'Nhật ký thao tác ghi các thao tác vừa test', lambda: (lambda r: (r[0] == 200 and any(x.get('HanhDong') in ('CHI_DINH_CLS', 'XAC_NHAN_KET_QUA_CLS', 'HOAN_TAT_KHAM') for x in r[1]), f'{len(r[1])} dòng'))(goi(T['admin'], f'/nhat-ky/thao-tac?tu_ngay={NGAY}')))
 tc('QT08', N, 'Nhật ký truy cập hồ sơ bệnh án', lambda: (lambda r: (r[0] == 200 and len(r[1]) > 0, f'{len(r[1])} dòng'))(goi(T['admin'], f'/nhat-ky/truy-cap-ho-so?tu_ngay={NGAY}')))
 tc('QT09', N, 'Quản trị xem lịch hẹn / lịch khám ở chế độ giám sát', lambda: (lambda a, b: (a[0] == 200 and b[0] == 200, f'{len(a[1])} lịch hẹn, {len(b[1])} lịch khám'))(
     goi(T['admin'], f'/le-tan/lich-hen?ngay={NGAY}'), goi(T['admin'], f'/bac-si/lich-kham?ngay={NGAY}&ma_bs=4')))

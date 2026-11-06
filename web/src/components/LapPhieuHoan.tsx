@@ -1,7 +1,7 @@
-import { Alert, App, Form, Input, InputNumber, Modal, Select, Typography } from 'antd'
+import { App, Form, Input, InputNumber, Modal, Select, Typography } from 'antd'
 import { useState } from 'react'
 import { api, LoiApi, type LyDoHoan } from '@/lib/api'
-import { NGUONG_DUYET_HOAN, TEN_LY_DO_HOAN, tien } from '@/lib/hangSo'
+import { TEN_LY_DO_HOAN, tien } from '@/lib/hangSo'
 
 /** Lý do lễ tân được chọn khi lập tay; hủy phiếu CLS và hóa đơn thay thế do hệ thống tự tạo. */
 const LY_DO_LAP_TAY: LyDoHoan[] = ['CHUYEN_KHOAN_THUA', 'BHYT_XAC_MINH', 'KHAC']
@@ -16,13 +16,12 @@ export default function LapPhieuHoan({ maBl, maHd, maChungTu, toiDa, onDong, onX
   const { message } = App.useApp()
   const [form] = Form.useForm<{ ly_do: LyDoHoan; so_tien: number; ghi_chu?: string }>()
   const [dangGui, setDangGui] = useState(false)
-  const soTien = Form.useWatch('so_tien', form)
 
   const gui = async (v: { ly_do: LyDoHoan; so_tien: number; ghi_chu?: string }) => {
     setDangGui(true)
     try {
       await api.lapPhieuHoan({ ma_bl: maBl, ma_hd: maHd, ly_do: v.ly_do, so_tien: v.so_tien, ghi_chu: v.ghi_chu?.trim() || undefined })
-      message.success(v.so_tien > NGUONG_DUYET_HOAN ? 'Đã lập phiếu, chờ quản trị viên duyệt' : 'Đã lập phiếu hoàn tiền')
+      message.success('Đã lập phiếu hoàn tiền, xử lý ở mục Hoàn tiền')
       onXong()
     } catch (e) {
       message.error(e instanceof LoiApi ? e.message : 'Không lập được phiếu hoàn tiền')
@@ -48,9 +47,6 @@ export default function LapPhieuHoan({ maBl, maHd, maChungTu, toiDa, onDong, onX
           <Input maxLength={255} placeholder="VD: Bệnh nhân chuyển khoản 2 lần" />
         </Form.Item>
       </Form>
-      {soTien > NGUONG_DUYET_HOAN && (
-        <Alert type="warning" showIcon title={`Trên ${tien(NGUONG_DUYET_HOAN)}: phiếu cần quản trị viên duyệt trước khi chi`} />
-      )}
       <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0, fontSize: 12 }}>
         Phiếu hủy CLS đã thu và phần chênh hóa đơn thay thế được hệ thống tự tạo, không cần lập tay.
       </Typography.Paragraph>

@@ -24,7 +24,6 @@ import vn.vietbac.phongkham.chung.TruyVan;
 @Service
 public class HoanTienService {
 
-    public static final BigDecimal NGUONG_DUYET = BigDecimal.valueOf(1_000_000);
     private static final List<String> LY_DO = List.of("HUY_PHIEU_CLS", "BHYT_XAC_MINH", "HOA_DON_THAY_THE",
             "CHUYEN_KHOAN_THUA", "KHAC");
     private static final List<String> HINH_THUC = List.of("TIEN_MAT", "CHUYEN_KHOAN");
@@ -68,23 +67,17 @@ public class HoanTienService {
         if (soTien.compareTo(conHoanDuoc) > 0) {
             throw new LoiNghiepVu("Số tiền hoàn vượt phần còn hoàn được của chứng từ (" + tien(conHoanDuoc.max(BigDecimal.ZERO)) + ")");
         }
-        boolean canDuyet = soTien.compareTo(NGUONG_DUYET) > 0;
+        // Không còn bước duyệt: phiếu lập ra vào ngay danh sách cần xử lý để lễ tân hoàn hoặc từ chối
         LocalDateTime bayGio = dongHo.bayGio();
         tv.capNhat("""
                 INSERT INTO PhieuHoanTien (MaSoPhieu, MaBL, MaHD, MaPCD, LyDo, GhiChu, SoTien, TrangThai, MaNguoiLap, ThoiDiemLap)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 "T" + UUID.randomUUID().toString().replace("-", "").substring(0, 19), maBL, maHD, maPCD, lyDo, gc, soTien,
-                canDuyet ? "CHO_DUYET" : "CHO_HOAN", maTK, bayGio);
+                "CHO_HOAN", maTK, bayGio);
         Integer maPHT = ((Number) tv.giaTri("SELECT LAST_INSERT_ID()")).intValue();
         String maSo = "HT" + bayGio.format(DateTimeFormatter.ofPattern("yyMMdd")) + String.format("%04d", maPHT % 10000);
         tv.capNhat("UPDATE PhieuHoanTien SET MaSoPhieu = ? WHERE MaPHT = ?", maSo, maPHT);
-        nhatKy.ghi(maTK, "LAP_PHIEU_HOAN_TIEN", "PhieuHoanTien", maPHT, maSo + " - " + ct.get("MaSo") + ": " + tien(soTien)
-                + (canDuyet ? " (chờ duyệt)" : ""));
-        if (canDuyet) {
-            thongBao.vaiTro("QUAN_TRI", "HOA_DON", "Phiếu hoàn tiền chờ duyệt",
-                    maSo + ": " + tien(soTien) + " cho " + ct.get("HoTen") + " (vượt ngưỡng " + tien(NGUONG_DUYET) + ")",
-                    "PHIEU_HOAN_TIEN", maPHT);
-        }
+        nhatKy.ghi(maTK, "LAP_PHIEU_HOAN_TIEN", "PhieuHoanTien", maPHT, maSo + " - " + ct.get("MaSo") + ": " + tien(soTien));
         return maPHT;
     }
 
@@ -116,8 +109,8 @@ public class HoanTienService {
     }
 
     @Transactional(readOnly = true)
-    public long soCho(String trangThai) {
-        return tv.dem("SELECT COUNT(*) FROM PhieuHoanTien WHERE TrangThai = ?", trangThai);
+    public long soCho() {
+        return tv.dem("SELECT COUNT(*) FROM PhieuHoanTien WHERE TrangThai IN ('CHO_DUYET', 'CHO_HOAN')");
     }
 
     /** Chi tiết phiếu kèm chứng từ gốc, số đã thu và số đã hoàn trước đó (UC10.4 bước 3). */
@@ -142,12 +135,15 @@ public class HoanTienService {
 
     // ================= Duyệt, chi tiền =================
 
-    /** Quản trị viên duyệt (chuyển Chờ hoàn) hoặc từ chối (kèm lý do) phiếu vượt ngưỡng. */
+    /**
+     * Từ chối (kèm lý do) phiếu đang cần xử lý. dongY chỉ còn cho phiếu cũ ở trạng thái Chờ duyệt (trước khi bỏ bước duyệt).
+     */
     @Transactional
     public void duyet(Integer maPHT, boolean dongY, String lyDo, Integer maTK) {
         Map<String, Object> p = khoa(maPHT);
-        if (!"CHO_DUYET".equals(p.get("TrangThai"))) {
-            throw new LoiNghiepVu("Phiếu không ở trạng thái chờ duyệt");
+        boolean choDuyet = "CHO_DUYET".equals(p.get("TrangThai"));
+        if (!choDuyet && !(!dongY && "CHO_HOAN".equals(p.get("TrangThai")))) {
+            throw new LoiNghiepVu("Phiếu đã được xử lý");
         }
         String ly = lyDo == null || lyDo.isBlank() ? null : lyDo.strip();
         if (!dongY && ly == null) {
@@ -179,9 +175,8 @@ public class HoanTienService {
             throw new LoiNghiepVu("Số tài khoản gồm 6–20 chữ số");
         }
         Map<String, Object> p = khoa(maPHT);
-        if (!"CHO_HOAN".equals(p.get("TrangThai"))) {
-            throw new LoiNghiepVu("CHO_DUYET".equals(p.get("TrangThai"))
-                    ? "Phiếu vượt ngưỡng, cần quản trị viên duyệt trước khi chi" : "Phiếu không ở trạng thái chờ hoàn");
+        if (!"CHO_HOAN".equals(p.get("TrangThai")) && !"CHO_DUYET".equals(p.get("TrangThai"))) {
+            throw new LoiNghiepVu("Phiếu đã được xử lý");
         }
         Integer maBL = (Integer) p.get("MaBL"), maHD = (Integer) p.get("MaHD");
         Map<String, Object> ct = chungTu(maBL, maHD, false);
@@ -200,7 +195,7 @@ public class HoanTienService {
         thongBao.benhNhan((Integer) ct.get("MaBN"), "HOA_DON", "Đã hoàn tiền " + tien(soTien),
                 "Phòng khám đã hoàn " + tien(soTien) + (chuyenKhoan ? " vào tài khoản " + nh + " " + stk : " tiền mặt tại quầy")
                         + " cho chứng từ " + ct.get("MaSo") + " (phiếu " + p.get("MaSoPhieu") + ").",
-                "LUOT_KHAM", (Integer) ct.get("MaLK"), false);
+                "LUOT_KHAM", (Integer) ct.get("MaLK"));
         return chiTiet(maPHT);
     }
 

@@ -1,7 +1,7 @@
 // Hàm gọi API: tin nhắn đặt lịch, tra cứu lịch, bệnh nhân, lễ tân, bác sĩ, người thân, tạm thu, cls.
 import { goi, query } from './goi'
 import type { BacSi, BenhNhan, DangKyCho, KhungGio, LichHen, LuotHomNay, LuotTuCheckIn, ManHinhGoiSo, NgayTrong, NhapTheBhyt, TheBHYT, TraCuuBhyt, TrangThaiLichHen } from './kieu-dat-lich'
-import type { CanhBaoThuoc, ChiTietPhieuCls, DayChiSo, DichVuCls, DongHoSoSucKhoe, HangChoCls, KetQuaThemNguoiThan, LanKham, LienKetChoLeTan, LuotChoKham, LuotKhamChiTiet, LuuHoSoBenhAn, NguoiThan, NhapKetQuaCls, TepKetQua, ThuocDanhMuc } from './kieu-kham'
+import type { CanhBaoThuoc, ChiTietPhieuCls, DayChiSo, DichVuCls, DongHoSoSucKhoe, HangChoCls, KetQuaThemNguoiThan, LanKham, LienKetChoLeTan, LuotChoKham, LuotDaKham, LuotKhamChiTiet, LuuHoSoBenhAn, NguoiThan, NhapKetQuaCls, TepKetQua, ThuocDanhMuc } from './kieu-kham'
 import type { ThongTinPhongKham } from './kieu-quan-tri'
 import type { BienLai, DongBienLai, HinhThucThu, KenhNhanTin, LuotChoTamThu, TinNhan, TrangThaiYeuCau, YeuCauDatLich } from './kieu-thanh-toan'
 
@@ -66,6 +66,8 @@ export const apiDatLich = {
   hangChoKham: () => goi<LuotChoKham[]>('/kham/hang-cho'),
   goiKham: (maLk: number) => goi(`/kham/${maLk}/goi`, 'POST'),
   boQuaLuot: (maLk: number) => goi(`/kham/${maLk}/bo-qua`, 'POST'),
+  lichSuKham: (tu_ngay?: string, den_ngay?: string, tu_khoa?: string) =>
+    goi<LuotDaKham[]>(`/kham/lich-su${query({ tu_ngay, den_ngay, tu_khoa })}`),
   chiTietKham: (maLk: number) => goi<LuotKhamChiTiet>(`/kham/${maLk}`),
   daXemKetQuaCls: (maLk: number) => goi<{ so_luong: number }>(`/kham/${maLk}/ket-qua-cls/da-xem`, 'POST'),
   lanKhamTruoc: (maLk: number, maLkCu: number) => goi<LanKham>(`/kham/${maLk}/lan-truoc/${maLkCu}`),
@@ -76,6 +78,7 @@ export const apiDatLich = {
     goi<{ ma_pcd: number[] }>(`/kham/${maLk}/chi-dinh`, 'POST', { ma_dv, yeu_cau }),
   huyChiDinh: (maPcd: number, ly_do: string) => goi(`/kham/chi-dinh/${maPcd}/huy`, 'POST', { ly_do }),
   hoanTatKham: (maLk: number) => goi(`/kham/${maLk}/hoan-tat`, 'POST'),
+  xacNhanKetQuaCls: (maLk: number) => goi(`/kham/${maLk}/xac-nhan-ket-qua-cls`, 'POST'),
   ghiChuHoSo: (maLk: number, noi_dung: string) => goi(`/kham/${maLk}/ghi-chu`, 'POST', { noi_dung }),
   phanHoiTomTat: (maLk: number, phan_hoi: 'HUU_ICH' | 'CHUA_CHINH_XAC') =>
     goi(`/kham/${maLk}/tom-tat/phan-hoi`, 'POST', { phan_hoi }),

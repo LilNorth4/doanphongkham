@@ -106,7 +106,7 @@ export interface PhieuHoan extends DongPhieuHoan {
 }
 
 // ---------- Thống kê (UC13.1, 13.2) ----------
-export type LoaiThongKe = 'LUOT_KHAM' | 'DOANH_THU' | 'HUY_VANG' | 'HIEU_SUAT' | 'THOI_GIAN_CHO'
+export type LoaiThongKe = 'LUOT_KHAM' | 'DOANH_THU' | 'HUY_VANG' | 'HIEU_SUAT' | 'THOI_GIAN_CHO' | 'GIO_DONG_KHACH'
 export interface DoanhThu { TamThu: number; HoaDon: number; HoanTien: number; Thuan: number }
 export interface TongQuan {
   Ngay: string
@@ -123,6 +123,10 @@ export interface KetQuaThongKe {
   Loai: LoaiThongKe; TuNgay: string; DenNgay: string; TongHop?: DongThongKe
   TheoNgay?: DongThongKe[]; TheoChuyenKhoa?: DongThongKe[]; TheoKenh?: DongThongKe[]; TheoHinhThuc?: DongThongKe[]
   TheoBacSi?: DongThongKe[]
+  /** GIO_DONG_KHACH: lượt đã đến theo giờ, theo thứ (0 = thứ Hai), theo ô thứ × giờ */
+  TheoGio?: { Gio: number; SoLuot: number }[]
+  TheoThu?: { Thu: number; SoLuot: number; SoNgay: number }[]
+  TheoThuGio?: { Thu: number; Gio: number; SoLuot: number }[]
 }
 
 export interface LuotChoTamThu {

@@ -52,11 +52,11 @@ public class HoanTienController {
         return hoanTien.dsPhieu(trangThai, tuKhoa);
     }
 
-    /** Số phiếu chờ xử lý cho menu: lễ tân thấy chờ hoàn, quản trị viên thấy chờ duyệt. */
+    /** Số phiếu cần xử lý (chờ hoàn tiền) cho menu. */
     @GetMapping("/so-cho")
     @CanQuyen({LAP, DUYET})
-    public Map<String, Object> soCho(NguoiDung nd) {
-        return Map.of("so_luong", hoanTien.soCho(nd.co(LAP) ? "CHO_HOAN" : "CHO_DUYET"));
+    public Map<String, Object> soCho() {
+        return Map.of("so_luong", hoanTien.soCho());
     }
 
     @GetMapping("/{maPHT}")
@@ -72,8 +72,9 @@ public class HoanTienController {
         return Map.of("ma_pht", hoanTien.taoDeNghi(b.maBL(), b.maHD(), null, b.lyDo(), b.ghiChu(), b.soTien(), nd.maTK()));
     }
 
+    /** Từ chối phiếu cần xử lý (lễ tân hoặc quản trị viên). */
     @PostMapping("/{maPHT}/duyet")
-    @CanQuyen(DUYET)
+    @CanQuyen({LAP, DUYET})
     public Map<String, Object> duyet(@PathVariable Integer maPHT, @RequestBody Duyet b, NguoiDung nd) {
         hoanTien.duyet(maPHT, b.dongY(), b.lyDo(), nd.maTK());
         return XacThucController.OK;

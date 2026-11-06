@@ -101,11 +101,11 @@ export interface BenhIcd { MaICD: string; TenBenh: string; TrangThai: TrangThaiD
 /** Thông tin liên hệ công khai của phòng khám (chân trang). */
 export interface ThongTinLienHe {
   TenPhongKham: string; GioiThieu: string | null; DiaChi: string | null; GioLamViec: string | null; Hotline: string | null
-  Email: string | null
+  Email: string | null; LinkZalo: string | null; LinkMessenger: string | null
 }
 export interface ThongTinPhongKham {
   TenPhongKham: string; GioiThieu: string | null; DiaChi: string; GioLamViec: string; Hotline: string
-  Email: string | null; MaNganHang: string | null; SoTaiKhoan: string | null; TenTaiKhoan: string | null
+  Email: string | null; LinkZalo: string | null; LinkMessenger: string | null; MaNganHang: string | null; SoTaiKhoan: string | null; TenTaiKhoan: string | null
 }
 
 export type LoaiDiem = 'PHONG' | 'HANH_LANG' | 'NGA_RE' | 'CAU_THANG' | 'THANG_MAY' | 'QUAY_TIEP_DON' | 'QUAY_THU_NGAN' | 'SANH'

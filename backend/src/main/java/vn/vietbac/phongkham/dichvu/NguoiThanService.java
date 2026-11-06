@@ -288,7 +288,7 @@ public class NguoiThanService {
         Integer maBNQuanLy = tv.giaTri("SELECT MaBN FROM BenhNhan WHERE MaTK = ?", maTKQuanLy);
         if (maBNQuanLy != null) {
             thongBao.benhNhan(maBNQuanLy, "TAI_KHOAN", "Đã liên kết hồ sơ người thân",
-                    "Lễ tân đã xác nhận liên kết hồ sơ " + nt.get("HoTen") + " vào tài khoản của bạn.", null, null, false);
+                    "Lễ tân đã xác nhận liên kết hồ sơ " + nt.get("HoTen") + " vào tài khoản của bạn.", null, null);
         }
     }
 
@@ -308,7 +308,7 @@ public class NguoiThanService {
     private void guiOtp(Integer maBN, String otp) {
         thongBao.benhNhan(maBN, "TAI_KHOAN", "Mã xác nhận liên kết hồ sơ",
                 "Mã " + otp + " để đồng ý cho tài khoản khác quản lý hồ sơ khám của bạn tại Phòng khám Việt Bắc, hiệu lực 5 phút.",
-                null, null, true);
+                null, null);
     }
 
     private static String anSdt(String sdt) {

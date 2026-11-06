@@ -291,7 +291,7 @@ public class DatLichService {
         String gio = kq.kg().batDau().format(GIO_NGAY);
         thongBao.benhNhan(maBN, "LICH_HEN", "Đặt lịch thành công", "Lịch hẹn " + lk.getMaLichHen() + " lúc " + gio
                         + " đã được xác nhận. Vui lòng đến quầy lễ tân check-in trước giờ khám 15 phút, mang theo CCCD"
-                        + " và thẻ BHYT nếu có.", "LUOT_KHAM", lk.getMaLK(), "TIN_NHAN".equals(kenh));
+                        + " và thẻ BHYT nếu có.", "LUOT_KHAM", lk.getMaLK());
         nhatKy.ghi(maNguoiTao, "WEB".equals(kenh) ? "DAT_LICH" : "DAT_LICH_HO", "LuotKham", lk.getMaLK(),
                 moTa(lk, kq.kg()) + ", kênh " + kenh);
         return lk.getMaLK();
@@ -310,7 +310,7 @@ public class DatLichService {
         nhatKy.ghi(maTKLeTan, "DUYET_LICH_HEN", "LuotKham", maLK,
                 moTa(lk, khungGioRepo.findById(lk.getMaKG()).orElseThrow()));
         thongBao.benhNhan(lk.getMaBN(), "LICH_HEN", "Lịch hẹn đã được xác nhận",
-                "Lịch hẹn " + lk.getMaLichHen() + " đã được xác nhận.", "LUOT_KHAM", maLK, false);
+                "Lịch hẹn " + lk.getMaLichHen() + " đã được xác nhận.", "LUOT_KHAM", maLK);
     }
 
     /** UC6.4 (bệnh nhân, BR04), UC7.3 từ chối, UC7.4 lễ tân hủy thay (không ràng buộc BR04). */
@@ -334,7 +334,7 @@ public class DatLichService {
             nhatKy.ghi(maTK, "HUY_LICH_HEN", "LuotKham", maLK, moTa(lk, kg) + ". Lý do: " + lyDo);
         }
         thongBao.benhNhan(lk.getMaBN(), "LICH_HEN", "Lịch hẹn đã hủy", "Lịch hẹn " + lk.getMaLichHen()
-                + " đã được hủy. Lý do: " + lyDo, "LUOT_KHAM", maLK, "TIN_NHAN".equals(lk.getKenhDat()));
+                + " đã được hủy. Lý do: " + lyDo, "LUOT_KHAM", maLK);
         thongBao.nhanVien(lk.getMaBS(), "LICH_HEN", "Bệnh nhân hủy lịch", "Lịch hẹn " + lk.getMaLichHen() + " lúc "
                 + kg.batDau().format(GIO_NGAY_NGAN) + " đã hủy", "LUOT_KHAM", maLK);
         phanBoDanhSachCho(kg.getMaKG());                                                         // UC13.9
@@ -386,7 +386,7 @@ public class DatLichService {
         moi.setTrangThai("DA_DAT");
         cu.setTrangThai("TRONG");
         thongBao.benhNhan(lk.getMaBN(), "LICH_HEN", "Đổi lịch thành công", "Lịch hẹn " + lk.getMaLichHen()
-                + " đã đổi sang " + moi.batDau().format(GIO_NGAY) + " và được xác nhận.", "LUOT_KHAM", maLK, false);
+                + " đã đổi sang " + moi.batDau().format(GIO_NGAY) + " và được xác nhận.", "LUOT_KHAM", maLK);
         phanBoDanhSachCho(cu.getMaKG());
     }
 
@@ -477,7 +477,7 @@ public class DatLichService {
         d.setHanGiuCho(han);
         thongBao.benhNhan(d.getMaBN(), "DANH_SACH_CHO", "Có khung giờ trống cho bạn", "Khung giờ "
                         + batDau.format(GIO_NGAY) + " đang được giữ cho bạn đến " + han.format(GIO) + ".",
-                "DANG_KY_CHO", maDKC, false);
+                "DANG_KY_CHO", maDKC);
     }
 
     /** UC6.10: nhận khung giờ được mời -> tạo lịch hẹn Chờ xác nhận. */
@@ -556,7 +556,7 @@ public class DatLichService {
             traKhungGiuCho(d, "HET_HAN");
             thongBao.benhNhan(d.getMaBN(), "DANH_SACH_CHO", "Hết thời gian giữ chỗ",
                     "Khung giờ được giữ cho bạn đã hết hạn do không xác nhận trong 15 phút.", "DANG_KY_CHO",
-                    d.getMaDKC(), false);
+                    d.getMaDKC());
         }
         return ds.size();
     }
@@ -573,7 +573,7 @@ public class DatLichService {
         for (Map<String, Object> lk : ds) {
             thongBao.benhNhan((Integer) lk.get("MaBN"), "NHAC_LICH", "Nhắc lịch khám", "Bạn có lịch khám "
                             + lk.get("MaLichHen") + " lúc " + ((LocalDateTime) lk.get("GioKham")).format(GIO_NGAY) + ".",
-                    "LUOT_KHAM", (Integer) lk.get("MaLK"), "TIN_NHAN".equals(lk.get("KenhDat")));
+                    "LUOT_KHAM", (Integer) lk.get("MaLK"));
             tv.capNhat("UPDATE LuotKham SET DaNhacLich = TRUE WHERE MaLK = ?", lk.get("MaLK"));
         }
         return ds.size();

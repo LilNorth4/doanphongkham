@@ -1,9 +1,9 @@
 import {
-  ArrowLeftOutlined, CheckCircleOutlined, ExperimentOutlined, ReloadOutlined, SaveOutlined, SoundOutlined,
+  ArrowLeftOutlined, CheckCircleOutlined, DownOutlined, ExperimentOutlined, MedicineBoxOutlined, PrinterOutlined, ReloadOutlined, SaveOutlined, SoundOutlined,
 } from '@ant-design/icons'
 import {
-  Alert, App, Button, Card, Col, Empty, Flex, Form, Input, InputNumber, Modal, Result, Row, Select, Skeleton, Space, Tag,
-  Typography,
+  Alert, App, Button, Card, Col, Dropdown, Empty, Flex, Form, Input, InputNumber, Modal, Result, Row, Select, Skeleton, Space, Tag,
+  Tooltip, Typography,
 } from 'antd'
 import ONhapNgay from '@/components/ONhapNgay'
 import dayjs from 'dayjs'
@@ -12,7 +12,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import XemLanKham, { BangDonThuoc, DsGhiChu, DsKetQuaCls, ThongTinHoSo } from '@/components/XemLanKham'
 import { useManHinhNho } from '@/hooks/manHinh'
 import {
-  api, LoiApi, type CanhBaoThuoc, type LanKham, type LuotKhamChiTiet, type LuuHoSoBenhAn, type ThuocDanhMuc,
+  api, LoiApi, type CanhBaoThuoc, type LanKham, type LuotKhamChiTiet, type LuuHoSoBenhAn, type ThongTinLienHe, type ThuocDanhMuc,
 } from '@/lib/api'
 import { usePhien } from '@/lib/auth'
 import { thuNgay, TRANG_THAI_LICH_HEN, tuoi } from '@/lib/hangSo'
@@ -20,8 +20,10 @@ import ChiDinhCls from './kham-benh/ChiDinhCls'
 import { type GiaTriForm } from './kham-benh/chung'
 import CotBenhNhan from './kham-benh/CotBenhNhan'
 import DonThuoc from './kham-benh/DonThuoc'
+import { inPhieuKham, type LoaiIn } from './kham-benh/inPhieuKham'
 
 const so = (v: string | number | null | undefined) => (v == null ? null : Number(v))
+const PHIEU_CHUA_XONG: string[] = ['CHO_THANH_TOAN', 'CHO_THUC_HIEN', 'DANG_THUC_HIEN']
 
 /**
  * Bác sĩ khám một lượt (UC8.3-8.11): ghi sinh hiệu, chẩn đoán ICD-10, kê đơn, chỉ định cận lâm sàng, hoàn tất.
@@ -44,6 +46,8 @@ export default function KhamBenh() {
   const [moChiDinh, setMoChiDinh] = useState(false)
   const [lanTruoc, setLanTruoc] = useState<LanKham | null>(null)
   const [ghiChu, setGhiChu] = useState('')
+  // Khám xong không cần cận lâm sàng: mở phần kê đơn
+  const [khongCanCls, setKhongCanCls] = useState(false)
   const timIcdLan = useRef(0)
 
   const laBacSiDieuTri = !!lk && quyen.includes('KHAM.THUC_HIEN') && lk.MaBS === nguoiDung?.MaNV
@@ -51,6 +55,13 @@ export default function KhamBenh() {
   const duocChiDinh = quyen.includes('KHAM.CHI_DINH')
   const dangKham = laBacSiDieuTri && lk?.TrangThai === 'DANG_KHAM' && lk.HoSo?.TrangThai === 'NHAP'
   const hoanTat = lk?.HoSo?.TrangThai === 'HOAN_TAT'
+  // Luồng khám: không cần CLS thì kê đơn ngay; có CLS thì chờ đủ kết quả, bác sĩ xác nhận rồi mới kê đơn
+  const phieuCls = lk?.ChiDinh.filter((p) => p.TrangThai !== 'DA_HUY') ?? []
+  const coCls = phieuCls.length > 0
+  const choKetQua = phieuCls.some((p) => PHIEU_CHUA_XONG.includes(p.TrangThai))
+  const daXacNhanCls = !!lk?.HoSo?.ThoiDiemXacNhanCls
+  const daCoDon = (lk?.HoSo?.DonThuoc.length ?? 0) > 0
+  const duocKeDonLuc = coCls ? !choKetQua && daXacNhanCls : khongCanCls || daCoDon
 
   const napForm = useCallback((d: LuotKhamChiTiet) => {
     const hs = d.HoSo
@@ -171,7 +182,8 @@ export default function KhamBenh() {
     if (!(await luu(true))) return
     modal.confirm({
       title: 'Hoàn tất lượt khám?',
-      content: 'Sau khi hoàn tất, hồ sơ và đơn thuốc không sửa được nữa, chỉ có thể bổ sung ghi chú.',
+      content: 'Sau khi hoàn tất, hồ sơ và đơn thuốc không sửa được nữa, chỉ có thể bổ sung ghi chú. '
+        + 'Cần giấy cho bệnh nhân thì bấm nút In (phiếu khám bệnh, đơn thuốc) trước khi hoàn tất.',
       okText: 'Hoàn tất',
       cancelText: 'Xem lại',
       onOk: async () => {
@@ -185,6 +197,45 @@ export default function KhamBenh() {
         }
       },
     })
+  }
+
+  const moChiDinhCls = async () => { if (await luu(true)) setMoChiDinh(true) }
+
+  /** Đã đọc đủ kết quả CLS và cập nhật chẩn đoán xác định: lưu hồ sơ, xác nhận để mở phần kê đơn. */
+  const xacNhanCls = async () => {
+    if (!form.getFieldValue('chan_doan')?.trim()) {
+      form.validateFields(['chan_doan']).catch(() => {})
+      message.warning('Vui lòng ghi chẩn đoán (kết luận sau khi xem kết quả) trước khi xác nhận')
+      return
+    }
+    if (!(await luu(true))) return
+    try {
+      await api.xacNhanKetQuaCls(maLk)
+      message.success('Đã xác nhận kết quả cận lâm sàng, bạn có thể kê đơn')
+      tai(true)
+    } catch (e) {
+      baoLoi(e, 'Không xác nhận được kết quả')
+    }
+  }
+
+  /**
+   * In phiếu khám bệnh / đơn thuốc. Đang khám thì lưu hồ sơ trước rồi in đúng bản đã lưu trên máy chủ,
+   * để giấy in khớp hồ sơ (hoàn tất sau đó không sửa được nữa).
+   */
+  const [dangIn, setDangIn] = useState(false)
+  const inGiay = async (loai: LoaiIn) => {
+    if (dangKham && !(await luu(true))) return
+    setDangIn(true)
+    try {
+      const [d, pk] = await Promise.all([api.chiTietKham(maLk), api.thongTinLienHe().catch((): ThongTinLienHe | null => null)])
+      setLk(d)
+      const loiIn = inPhieuKham(d, pk, loai)
+      if (loiIn) message.warning(loiIn)
+    } catch (e) {
+      baoLoi(e, 'Không tải được hồ sơ để in')
+    } finally {
+      setDangIn(false)
+    }
   }
 
   const huyPhieu = (maPcd: number, ten: string) => {
@@ -246,6 +297,19 @@ export default function KhamBenh() {
   if (!lk) return <Card><Skeleton active paragraph={{ rows: 10 }} /></Card>
 
   const bn = lk.BenhNhan
+  const phieuHuyDuoc = lk.ChiDinh.filter((p) => p.TrangThai === 'CHO_THANH_TOAN' || p.TrangThai === 'CHO_THUC_HIEN')
+  const theCls = (
+    <Card size="small" title={`Chỉ định cận lâm sàng${dangKham && coCls && !choKetQua ? ' · kết quả đã về' : ''}`}>
+      <DsKetQuaCls ds={lk.ChiDinh} />
+      {laBacSiDieuTri && !hoanTat && duocChiDinh && phieuHuyDuoc.length > 0 && (
+        <Flex gap={8} wrap style={{ marginTop: 12 }}>
+          {phieuHuyDuoc.map((p) => (
+            <Button key={p.MaPCD} size="small" danger onClick={() => huyPhieu(p.MaPCD, p.TenDV)}>Hủy {p.TenDV}</Button>
+          ))}
+        </Flex>
+      )}
+    </Card>
+  )
   const tt = TRANG_THAI_LICH_HEN[lk.TrangThai]
 
   return (
@@ -268,6 +332,19 @@ export default function KhamBenh() {
           </Space>
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={() => tai(dangKham)} aria-label="Làm mới" />
+            {/* Lần khám cuối (đã chọn hướng xử trí / xác nhận CLS) hoặc hồ sơ đã hoàn tất: in phiếu khám, đơn thuốc */}
+            {((dangKham && duocKeDonLuc) || (hoanTat && lk.HoSo)) && (
+              <Dropdown trigger={['click']} menu={{
+                onClick: ({ key }) => inGiay(key as LoaiIn),
+                items: [
+                  { key: 'phieu', label: 'Phiếu khám bệnh' },
+                  { key: 'don', label: 'Đơn thuốc', disabled: !dangKham && !lk.HoSo?.DonThuoc.length },
+                  { key: 'ca-hai', label: 'Phiếu khám và đơn thuốc', disabled: !dangKham && !lk.HoSo?.DonThuoc.length },
+                ],
+              }}>
+                <Button icon={<PrinterOutlined />} loading={dangIn}>In <DownOutlined /></Button>
+              </Dropdown>
+            )}
             {laBacSiDieuTri && (lk.TrangThai === 'DA_CHECK_IN' || lk.TrangThai === 'DA_CO_KET_QUA') && (
               <Button type="primary" icon={<SoundOutlined />} onClick={goiVao}>
                 {lk.TrangThai === 'DA_CO_KET_QUA' ? 'Gọi vào đọc kết quả' : 'Gọi vào khám'}
@@ -276,12 +353,10 @@ export default function KhamBenh() {
             {dangKham && (
               <>
                 <Button icon={<SaveOutlined />} loading={dangLuu} onClick={() => luu()}>Lưu tạm</Button>
-                {duocChiDinh && (
-                  <Button icon={<ExperimentOutlined />} onClick={async () => { if (await luu(true)) setMoChiDinh(true) }}>
-                    Chỉ định CLS
-                  </Button>
-                )}
-                <Button type="primary" icon={<CheckCircleOutlined />} onClick={hoanTatKham}>Hoàn tất khám</Button>
+                {duocChiDinh && <Button icon={<ExperimentOutlined />} onClick={moChiDinhCls}>Chỉ định CLS</Button>}
+                <Tooltip title={duocKeDonLuc ? undefined : coCls ? 'Xác nhận kết quả cận lâm sàng trước' : 'Chọn hướng xử trí trước'}>
+                  <Button type="primary" icon={<CheckCircleOutlined />} disabled={!duocKeDonLuc} onClick={hoanTatKham}>Hoàn tất khám</Button>
+                </Tooltip>
               </>
             )}
           </Space>
@@ -299,6 +374,8 @@ export default function KhamBenh() {
 
         <Col xs={24} lg={16}>
           <Flex vertical gap={16}>
+            {/* Đọc kết quả CLS: kết quả lên đầu để bác sĩ xem trước khi kết luận */}
+            {dangKham && coCls && theCls}
             {!lk.HoSo ? (
               <Card><Empty description={laBacSiDieuTri ? 'Gọi bệnh nhân vào khám để bắt đầu ghi hồ sơ' : 'Chưa có hồ sơ bệnh án'} /></Card>
             ) : dangKham ? (
@@ -342,7 +419,32 @@ export default function KhamBenh() {
                   </Form.Item>
                 </Card>
 
-                {duocKeDon && (
+                {!duocKeDonLuc && (
+                  <Card size="small" title="Hướng xử trí">
+                    {coCls ? (
+                      <Flex vertical gap={12}>
+                        <Alert type="success" showIcon title="Đã có đủ kết quả cận lâm sàng"
+                          description="Xem kết quả và ảnh phim phòng cận lâm sàng gửi về ở mục Chỉ định cận lâm sàng phía trên, cập nhật chẩn đoán xác định rồi xác nhận để kê đơn." />
+                        <Button type="primary" icon={<CheckCircleOutlined />} onClick={xacNhanCls} style={{ alignSelf: 'flex-start' }}>
+                          Xác nhận kết quả, kết luận và kê đơn
+                        </Button>
+                      </Flex>
+                    ) : (
+                      <Flex vertical gap={12}>
+                        <Typography.Text type="secondary">
+                          Khám và ghi chẩn đoán xong, chọn: chỉ định cận lâm sàng (kê đơn sau khi có kết quả) hoặc kê đơn ngay.
+                        </Typography.Text>
+                        <Flex gap={8} wrap>
+                          {duocChiDinh && <Button icon={<ExperimentOutlined />} onClick={moChiDinhCls}>Cần cận lâm sàng</Button>}
+                          <Button type="primary" icon={<MedicineBoxOutlined />} onClick={() => setKhongCanCls(true)}>
+                            Không cần cận lâm sàng, kê đơn
+                          </Button>
+                        </Flex>
+                      </Flex>
+                    )}
+                  </Card>
+                )}
+                {duocKeDon && duocKeDonLuc && (
                   <DonThuoc form={form} donDangKe={donDangKe} canhBao={canhBao} dsThuoc={dsThuoc} thuocTheoMa={thuocTheoMa} />
                 )}
               </Form>
@@ -354,18 +456,7 @@ export default function KhamBenh() {
               </Card>
             )}
 
-            {lk.ChiDinh.length > 0 && (
-              <Card size="small" title="Chỉ định cận lâm sàng">
-                <DsKetQuaCls ds={lk.ChiDinh} />
-                {laBacSiDieuTri && !hoanTat && duocChiDinh && lk.ChiDinh.some((p) => p.TrangThai === 'CHO_THANH_TOAN' || p.TrangThai === 'CHO_THUC_HIEN') && (
-                  <Flex gap={8} wrap style={{ marginTop: 12 }}>
-                    {lk.ChiDinh.filter((p) => p.TrangThai === 'CHO_THANH_TOAN' || p.TrangThai === 'CHO_THUC_HIEN').map((p) => (
-                      <Button key={p.MaPCD} size="small" danger onClick={() => huyPhieu(p.MaPCD, p.TenDV)}>Hủy {p.TenDV}</Button>
-                    ))}
-                  </Flex>
-                )}
-              </Card>
-            )}
+            {lk.ChiDinh.length > 0 && !(dangKham && coCls) && theCls}
 
             {hoanTat && lk.HoSo && (
               <Card size="small" title="Ghi chú bổ sung">

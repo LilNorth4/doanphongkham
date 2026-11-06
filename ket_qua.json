@@ -102,14 +102,14 @@
   "nhom": "1. Xác thực và phân quyền",
   "mo_ta": "Chuẩn bị giờ máy chủ cho luồng khám (đổi đồng hồ thử nếu ngoài giờ)",
   "dat": true,
-  "ghi_chu": "hôm nay còn 71 khung giờ, dùng giờ thật"
+  "ghi_chu": "ngoài giờ làm việc: đồng hồ máy chủ → 2026-11-07T06:50"
  },
  {
   "ma": "DL01",
   "nhom": "2. Đặt lịch khám (bệnh nhân)",
   "mo_ta": "Xem bác sĩ, ngày còn trống, khung giờ theo chuyên khoa",
   "dat": true,
-  "ghi_chu": "20 ngày trống; lấy 8 khung ở 8 ngày khác nhau"
+  "ghi_chu": "18 ngày trống; lấy 8 khung ở 8 ngày khác nhau"
  },
  {
   "ma": "DL02",
@@ -158,7 +158,7 @@
   "nhom": "3. Lễ tân: lịch hẹn, tiếp đón",
   "mo_ta": "Lịch đặt trên web không cần lễ tân duyệt",
   "dat": true,
-  "ghi_chu": "9 lịch chờ duyệt (dữ liệu cũ); lịch web mới không cần duyệt"
+  "ghi_chu": "0 lịch chờ duyệt (dữ liệu cũ); lịch web mới không cần duyệt"
  },
  {
   "ma": "LT02",
@@ -179,7 +179,7 @@
   "nhom": "3. Lễ tân: lịch hẹn, tiếp đón",
   "mo_ta": "Tạo hồ sơ bệnh nhân chưa có tài khoản, tìm theo SĐT",
   "dat": true,
-  "ghi_chu": "200 {'ma_bn': 168}; tìm thấy 1"
+  "ghi_chu": "200 {'ma_bn': 214}; tìm thấy 1"
  },
  {
   "ma": "LT05",
@@ -193,14 +193,14 @@
   "nhom": "3. Lễ tân: lịch hẹn, tiếp đón",
   "mo_ta": "Xếp bệnh nhân vãng lai vào khung giờ hôm nay",
   "dat": true,
-  "ghi_chu": "200 → lượt 310, 09:00 với BS. Trần Văn Minh"
+  "ghi_chu": "200 → lượt 406, 09:30 với BS. Nguyễn Hoàng Nam"
  },
  {
   "ma": "LT06b",
   "nhom": "3. Lễ tân: lịch hẹn, tiếp đón",
   "mo_ta": "Check-in, cấp số thứ tự, vào hàng chờ bác sĩ",
   "dat": true,
-  "ghi_chu": "STT 1, BHYT KHONG_CO"
+  "ghi_chu": "STT 6, BHYT KHONG_CO"
  },
  {
   "ma": "LT07",
@@ -214,14 +214,14 @@
   "nhom": "3. Lễ tân: lịch hẹn, tiếp đón",
   "mo_ta": "Check-in lịch ngày khác bị chặn",
   "dat": true,
-  "ghi_chu": "400 Lịch hẹn vào ngày 13/11/2026, không thể check-in hôm nay"
+  "ghi_chu": "400 Lịch hẹn vào ngày 16/11/2026, không thể check-in hôm nay"
  },
  {
   "ma": "KB01",
   "nhom": "4. Bác sĩ khám bệnh",
   "mo_ta": "Hàng chờ hôm nay có bệnh nhân vừa check-in",
   "dat": true,
-  "ghi_chu": "1 người trong hàng chờ"
+  "ghi_chu": "2 người trong hàng chờ"
  },
  {
   "ma": "KB02",
@@ -247,7 +247,7 @@
  {
   "ma": "KB05",
   "nhom": "4. Bác sĩ khám bệnh",
-  "mo_ta": "Lưu tạm hồ sơ, chẩn đoán ICD, kê đơn",
+  "mo_ta": "Lưu tạm hồ sơ, chẩn đoán sơ bộ ICD",
   "dat": true,
   "ghi_chu": "200 {'ok': True}"
  },
@@ -256,7 +256,7 @@
   "nhom": "4. Bác sĩ khám bệnh",
   "mo_ta": "Chỉ định 4 dịch vụ CLS (XN, X-quang, nội soi)",
   "dat": true,
-  "ghi_chu": "200 {'ma_pcd': [119, 120, 121, 122]}"
+  "ghi_chu": "200 {'ma_pcd': [158, 159, 160, 161]}"
  },
  {
   "ma": "KB07",
@@ -267,50 +267,22 @@
  },
  {
   "ma": "TT01",
-  "nhom": "5. Thu tạm thu CLS",
-  "mo_ta": "Lượt khám xuất hiện trong danh sách chờ thu",
+  "nhom": "5. Thu tiền CLS cuối buổi",
+  "mo_ta": "Chỉ định xong phiếu vào thẳng hàng chờ, không phải tạm thu",
   "dat": true,
-  "ghi_chu": "4 phiếu, phải thu 905000"
- },
- {
-  "ma": "TT02",
-  "nhom": "5. Thu tạm thu CLS",
-  "mo_ta": "Tiền khách đưa thiếu bị chặn",
-  "dat": true,
-  "ghi_chu": "400 Tiền khách đưa chưa đủ 905.000 đ"
- },
- {
-  "ma": "TT03",
-  "nhom": "5. Thu tạm thu CLS",
-  "mo_ta": "Thu chuyển khoản → lập biên lai",
-  "dat": true,
-  "ghi_chu": "200 biên lai BL2611050036 905000"
- },
- {
-  "ma": "TT04",
-  "nhom": "5. Thu tạm thu CLS",
-  "mo_ta": "Thu lại phiếu đã thu bị chặn",
-  "dat": true,
-  "ghi_chu": "400 Có phiếu đã được thu, đã hủy hoặc không thuộc lượt khám này, vui lòng tải lại"
+  "ghi_chu": "trạng thái phiếu: {'CHO_THUC_HIEN'}"
  },
  {
   "ma": "TT06",
-  "nhom": "5. Thu tạm thu CLS",
-  "mo_ta": "Biên lai xếp phòng theo BR18: nhịn ăn, làm trước → trả kết quả lâu → gần",
+  "nhom": "5. Thu tiền CLS cuối buổi",
+  "mo_ta": "Lộ trình xếp phòng theo BR18: nhịn ăn, làm trước → trả kết quả lâu → gần",
   "dat": true,
-  "ghi_chu": "['P103 Đường huyết lúc đói', 'P204 Nội soi dạ dày tá tràng', 'P103 Tổng phân tích tế bào máu', 'P104 X-quang ngực thẳng']"
- },
- {
-  "ma": "TT05",
-  "nhom": "5. Thu tạm thu CLS",
-  "mo_ta": "Biên lai trong ngày và chi tiết để in",
-  "dat": true,
-  "ghi_chu": "1 biên lai; chi tiết 4 phiếu"
+  "ghi_chu": "[158, 161, 159, 160]"
  },
  {
   "ma": "CLS01",
   "nhom": "6. Cận lâm sàng",
-  "mo_ta": "Hàng chờ phòng xét nghiệm có 2 phiếu vừa thu",
+  "mo_ta": "Hàng chờ phòng xét nghiệm có 2 phiếu vừa chỉ định",
   "dat": true,
   "ghi_chu": "phòng P103: 2 phiếu"
  },
@@ -429,9 +401,16 @@
  {
   "ma": "KB08",
   "nhom": "4. Bác sĩ khám bệnh",
-  "mo_ta": "Gọi lại đọc kết quả rồi hoàn tất khám",
+  "mo_ta": "Đọc kết quả: chưa xác nhận thì chặn kê đơn, hoàn tất; xác nhận rồi kê đơn và hoàn tất",
   "dat": true,
-  "ghi_chu": "gọi lại 200, hoàn tất 200 {'ok': True}"
+  "ghi_chu": "gọi lại 200; chặn kê đơn: 400 Hãy xác nhận đã xem kết quả cận lâm sàng trước khi kê đơn và hoàn tất; chặn hoàn tất: 400 Hãy xác nhận đã xem kết quả cận lâm sàng trước khi kê đơn và hoàn tất; xác nhận 200; kê đơn 200; hoàn tất 200 {'ok': True}"
+ },
+ {
+  "ma": "KB08b",
+  "nhom": "4. Bác sĩ khám bệnh",
+  "mo_ta": "Hóa đơn cuối buổi gộp đủ 4 dịch vụ CLS chưa thu",
+  "dat": true,
+  "ghi_chu": "4 dòng CLS, đã tạm thu 0, còn phải thu 1235000"
  },
  {
   "ma": "KB09",
@@ -473,14 +452,14 @@
   "nhom": "7. Lịch làm việc",
   "mo_ta": "Bác sĩ đăng ký ca, quản trị thấy chờ duyệt",
   "dat": true,
-  "ghi_chu": "200 {'ma_dk': 32}; quản trị thấy trong danh sách chờ duyệt: True"
+  "ghi_chu": "200 {'ma_dk': 41}; quản trị thấy trong danh sách chờ duyệt: True"
  },
  {
   "ma": "LV02",
   "nhom": "7. Lịch làm việc",
   "mo_ta": "Duyệt đăng ký → tạo ca và khung giờ",
   "dat": true,
-  "ghi_chu": "200 {'ma_ca': 619}; ca 619"
+  "ghi_chu": "200 {'ma_ca': 629}; ca 629"
  },
  {
   "ma": "LV03",
@@ -543,21 +522,21 @@
   "nhom": "8. Quản trị tài khoản, phân quyền, nhật ký",
   "mo_ta": "Nhật ký thao tác ghi các thao tác vừa test",
   "dat": true,
-  "ghi_chu": "30 dòng"
+  "ghi_chu": "187 dòng"
  },
  {
   "ma": "QT08",
   "nhom": "8. Quản trị tài khoản, phân quyền, nhật ký",
   "mo_ta": "Nhật ký truy cập hồ sơ bệnh án",
   "dat": true,
-  "ghi_chu": "11 dòng"
+  "ghi_chu": "60 dòng"
  },
  {
   "ma": "QT09",
   "nhom": "8. Quản trị tài khoản, phân quyền, nhật ký",
   "mo_ta": "Quản trị xem lịch hẹn / lịch khám ở chế độ giám sát",
   "dat": true,
-  "ghi_chu": "31 lịch hẹn, 7 lịch khám"
+  "ghi_chu": "26 lịch hẹn, 0 lịch khám"
  },
  {
   "ma": "QT10",
@@ -592,7 +571,7 @@
   "nhom": "9. Danh mục và sơ đồ mặt bằng",
   "mo_ta": "Thêm / xóa thuốc chưa kê; thuốc đã kê không xóa được",
   "dat": true,
-  "ghi_chu": "thêm 200 {'ma_thuoc': 79}, xóa 200; xóa thuốc đã kê: 400 Thuốc đã được kê trong đơn nên không thể xóa. Hãy ngừng thuốc để giữ lịch sử"
+  "ghi_chu": "thêm 200 {'ma_thuoc': 88}, xóa 200; xóa thuốc đã kê: 400 Thuốc đã được kê trong đơn nên không thể xóa. Hãy ngừng thuốc để giữ lịch sử"
  },
  {
   "ma": "DM04",
@@ -606,7 +585,7 @@
   "nhom": "9. Danh mục và sơ đồ mặt bằng",
   "mo_ta": "Thêm / xóa mã ICD chưa dùng; mã đã dùng không xóa được",
   "dat": true,
-  "ghi_chu": "thêm U99.16 200, xóa 200; xóa I10 đã dùng: 400"
+  "ghi_chu": "thêm U99.52 200, xóa 200; xóa I10 đã dùng: 400"
  },
  {
   "ma": "DM06",
@@ -648,7 +627,7 @@
   "nhom": "10. Hồ sơ cá nhân, thông báo",
   "mo_ta": "Thông báo của bệnh nhân sau khi lịch được duyệt",
   "dat": true,
-  "ghi_chu": "27 thông báo, 27 chưa đọc"
+  "ghi_chu": "26 thông báo, 26 chưa đọc"
  },
  {
   "ma": "HS04",
@@ -690,14 +669,14 @@
   "nhom": "12. Bảo hiểm y tế",
   "mo_ta": "Giải mã 4 ô của thẻ hợp lệ chưa có trên cổng giả lập",
   "dat": true,
-  "ghi_chu": "200 Hộ gia đình, mức 4 (80%), tỉnh 19, BHXH 6640836989"
+  "ghi_chu": "200 Hộ gia đình, mức 4 (80%), tỉnh 19, BHXH 1861373604"
  },
  {
   "ma": "BH05",
   "nhom": "12. Bảo hiểm y tế",
   "mo_ta": "Lễ tân nhập thẻ cho bệnh nhân",
   "dat": true,
-  "ghi_chu": "lưu 200 {'ma_the': 'GD4196640836989'}; có trên cổng: True"
+  "ghi_chu": "lưu 200 {'ma_the': 'GD4191861373604'}; có trên cổng: True"
  },
  {
   "ma": "BH06",
@@ -739,7 +718,7 @@
   "nhom": "15. BHYT xác minh sau (BR27)",
   "mo_ta": "Thẻ chưa có trên cổng: chờ xác minh, hóa đơn tính theo giá dịch vụ",
   "dat": true,
-  "ghi_chu": "check-in CHO_XAC_MINH; hóa đơn HD2611050117 tổng 330000, BHYT 0, chờ hoàn True"
+  "ghi_chu": "check-in CHO_XAC_MINH; hóa đơn HD2611070152 tổng 330000, BHYT 0, chờ hoàn True"
  },
  {
   "ma": "XM02",
@@ -760,7 +739,7 @@
   "nhom": "15. BHYT xác minh sau (BR27)",
   "mo_ta": "Thẻ lên cổng, xác minh lại: hợp lệ, lập phiếu hoàn phần BHYT",
   "dat": true,
-  "ghi_chu": "thẻ lên cổng 200; xác minh HOP_LE, hoàn 186,500 đ, 1 phiếu BHYT_XAC_MINH; Thẻ BHYT xác minh ngày 05/11/2026, mức hưởng 80%: hoàn 186.500 đ"
+  "ghi_chu": "thẻ lên cổng 200; xác minh HOP_LE, hoàn 186,500 đ, 1 phiếu BHYT_XAC_MINH; Thẻ BHYT xác minh ngày 07/11/2026, mức hưởng 80%: hoàn 186.500 đ"
  },
  {
   "ma": "XM05",
@@ -781,21 +760,21 @@
   "nhom": "16. Đặt lịch qua tin nhắn",
   "mo_ta": "Có ý định đặt lịch nhưng thiếu SĐT: tạo yêu cầu, hỏi thêm",
   "dat": true,
-  "ghi_chu": "200 yêu cầu #53; trả lời: Phòng khám đã ghi nhận yêu cầu đặt lịch. Anh/chị vui lòng nhắn thêm: họ tên người khám, số"
+  "ghi_chu": "200 yêu cầu #71; trả lời: Phòng khám đã ghi nhận yêu cầu đặt lịch. Anh/chị vui lòng nhắn thêm: họ tên người khám, số"
  },
  {
   "ma": "NT22",
   "nhom": "16. Đặt lịch qua tin nhắn",
   "mo_ta": "Tin sau bổ sung họ tên, SĐT; giữ chuyên khoa và ngày từ tin trước",
   "dat": true,
-  "ghi_chu": "Phạm Thu Hà, 0933209414, Nhi, 2026-12-25, 6 tin"
+  "ghi_chu": "Phạm Thu Hà, 0931825532, Nhi, 2026-12-25, 6 tin"
  },
  {
   "ma": "NT23",
   "nhom": "16. Đặt lịch qua tin nhắn",
   "mo_ta": "Yêu cầu hiện trong hộp thư lễ tân",
   "dat": true,
-  "ghi_chu": "2 yêu cầu chờ"
+  "ghi_chu": "1 yêu cầu chờ"
  },
  {
   "ma": "NT24",
@@ -816,14 +795,14 @@
   "nhom": "16. Đặt lịch qua tin nhắn",
   "mo_ta": "Đặt lịch từ yêu cầu (kênh Tin nhắn): đóng yêu cầu, nhắn mã lịch hẹn cho khách",
   "dat": true,
-  "ghi_chu": "sai kênh 400; đặt 200 lượt 314; yêu cầu DA_XU_LY; khách nhận: Phòng khám đã đặt lịch khám cho anh/chị lúc 16:45 ngày 06/11/2026 với "
+  "ghi_chu": "sai kênh 400; đặt 200 lượt 410; yêu cầu DA_XU_LY; khách nhận: Phòng khám đã đặt lịch khám cho anh/chị lúc 16:30 ngày 09/11/2026 với "
  },
  {
   "ma": "NT27",
   "nhom": "16. Đặt lịch qua tin nhắn",
   "mo_ta": "Đóng yêu cầu không đặt lịch (bắt buộc lý do)",
   "dat": true,
-  "ghi_chu": "200 DA_XU_LY, Da liễu, ngày 2026-11-07, Gọi không liên lạc được"
+  "ghi_chu": "200 DA_XU_LY, Da liễu, ngày 2026-11-14, Gọi không liên lạc được"
  },
  {
   "ma": "NT28",
@@ -837,14 +816,14 @@
   "nhom": "13. Người thân, biểu đồ chỉ số",
   "mo_ta": "Thêm người thân chưa có hồ sơ (trẻ không SĐT) → tạo hồ sơ, liên kết ngay",
   "dat": true,
-  "ghi_chu": "200 {'ma_bn': 171, 'trang_thai': 'DA_LIEN_KET'}; 1 người thân"
+  "ghi_chu": "200 {'ma_bn': 217, 'trang_thai': 'DA_LIEN_KET'}; 1 người thân"
  },
  {
   "ma": "NT02",
   "nhom": "13. Người thân, biểu đồ chỉ số",
   "mo_ta": "Hồ sơ đã có tại phòng khám (trùng SĐT + ngày sinh) → chờ OTP gửi tới SĐT của hồ sơ",
   "dat": true,
-  "ghi_chu": "200 CHO_OTP, gửi tới *******976; OTP thử: có"
+  "ghi_chu": "200 CHO_OTP, gửi tới *******953; OTP thử: có"
  },
  {
   "ma": "NT03",
@@ -872,7 +851,7 @@
   "nhom": "13. Người thân, biểu đồ chỉ số",
   "mo_ta": "Đặt lịch cho người thân; lịch hiện trong Lịch hẹn của tôi",
   "dat": true,
-  "ghi_chu": "200 {'ma_lk': 315}; lịch hiện trong Lịch hẹn của tôi với người khám Nguyễn Bé Kiểm Thử"
+  "ghi_chu": "200 {'ma_lk': 411}; lịch hiện trong Lịch hẹn của tôi với người khám Nguyễn Bé Kiểm Thử"
  },
  {
   "ma": "NT07",
@@ -914,7 +893,7 @@
   "nhom": "14. Đánh giá tự do",
   "mo_ta": "Biểu mẫu đánh giá tự do: 6 tiêu chí, danh sách lễ tân và bác sĩ",
   "dat": true,
-  "ghi_chu": "200: 35 nhân viên, nhóm ['CHAN_DOAN_HINH_ANH', 'KHAM_BENH', 'LE_TAN', 'NOI_SOI', 'XET_NGHIEM'], bác sĩ thuộc 5 chuyên khoa"
+  "ghi_chu": "200: 29 nhân viên, nhóm ['CHAN_DOAN_HINH_ANH', 'KHAM_BENH', 'LE_TAN', 'NOI_SOI', 'XET_NGHIEM'], bác sĩ thuộc 5 chuyên khoa"
  },
  {
   "ma": "TD02",
@@ -928,7 +907,7 @@
   "nhom": "14. Đánh giá tự do",
   "mo_ta": "Gửi đánh giá không cần đã khám: cơ sở vật chất, 1 lễ tân, 1 bác sĩ, góp ý",
   "dat": true,
-  "ghi_chu": "200 {'ma_dg': 60}; đã gửi: TU_DO, chấm 2 nhân viên (không cần chấm hết)"
+  "ghi_chu": "200 {'ma_dg': 78}; đã gửi: TU_DO, chấm 2 nhân viên (không cần chấm hết)"
  },
  {
   "ma": "TD04",
@@ -942,7 +921,7 @@
   "nhom": "14. Đánh giá tự do",
   "mo_ta": "Báo cáo đánh giá có điểm của lễ tân",
   "dat": true,
-  "ghi_chu": "2 nhân viên trong xếp hạng"
+  "ghi_chu": "3 nhân viên trong xếp hạng"
  },
  {
   "ma": "DG01",
@@ -977,7 +956,7 @@
   "nhom": "11. Đánh giá, góp ý",
   "mo_ta": "Gửi đánh giá kèm ảnh, bỏ qua tiêu chí CLS",
   "dat": true,
-  "ghi_chu": "200 → MaDG 61, 1 ảnh, CLS bỏ qua"
+  "ghi_chu": "200 → MaDG 79, 1 ảnh, CLS bỏ qua"
  },
  {
   "ma": "DG07",
@@ -998,14 +977,14 @@
   "nhom": "11. Đánh giá, góp ý",
   "mo_ta": "Phân tích cảm xúc, chủ đề (UC15.8)",
   "dat": true,
-  "ghi_chu": "phân tích 2; TICH_CUC ['THOI_GIAN_CHO', 'THAI_DO', 'CHUYEN_MON', 'THU_TUC'] THAP"
+  "ghi_chu": "phân tích 3; TICH_CUC ['THOI_GIAN_CHO', 'THAI_DO', 'CHUYEN_MON', 'THU_TUC'] THAP"
  },
  {
   "ma": "DG10",
   "nhom": "11. Đánh giá, góp ý",
   "mo_ta": "Báo cáo đánh giá (UC13.3)",
   "dat": true,
-  "ghi_chu": "61 đánh giá, bác sĩ 4.79★, 5 chủ đề, tổng hợp: True"
+  "ghi_chu": "79 đánh giá, bác sĩ 4.84★, 5 chủ đề, tổng hợp: True"
  },
  {
   "ma": "DG11",
@@ -1026,7 +1005,7 @@
   "nhom": "11. Đánh giá, góp ý",
   "mo_ta": "Gửi khiếu nại kèm lượt khám, ảnh; hạn phản hồi 48 giờ (BR25)",
   "dat": true,
-  "ghi_chu": "200 GY2611050029, hạn sau 48 giờ"
+  "ghi_chu": "200 GY2611070038, hạn sau 48 giờ"
  },
  {
   "ma": "GY03",
@@ -1124,7 +1103,7 @@
   "nhom": "17. Trợ lý sức khỏe",
   "mo_ta": "Lịch sử hội thoại được lưu",
   "dat": true,
-  "ghi_chu": "138 tin, chế độ LLM"
+  "ghi_chu": "190 tin, chế độ LLM"
  },
  {
   "ma": "KT01",
@@ -1138,7 +1117,7 @@
   "nhom": "18. Kho kiến thức trợ lý",
   "mo_ta": "Thêm mục mới → tìm thử thấy ngay",
   "dat": true,
-  "ghi_chu": "200 mã 71, tìm thấy [71]"
+  "ghi_chu": "200 mã 79, tìm thấy [79]"
  },
  {
   "ma": "KT03",
@@ -1159,7 +1138,7 @@
   "nhom": "18. Kho kiến thức trợ lý",
   "mo_ta": "Sửa mục → xóa vector cũ để tính lại",
   "dat": true,
-  "ghi_chu": "200 Mục thử đã sửa kiemthuad88f1, có vector: 0"
+  "ghi_chu": "200 Mục thử đã sửa kiemthu7fc39e, có vector: 0"
  },
  {
   "ma": "KT06",
@@ -1250,14 +1229,14 @@
   "nhom": "20. Hàng chờ, gọi số, check-in QR, tư vấn sau khám",
   "mo_ta": "Màn hình gọi số theo tầng: phòng, lượt gọi, chỉ tên viết tắt (BR38)",
   "dat": true,
-  "ghi_chu": "2 tầng, 15 phòng, 9 lượt gọi gần đây, lộ họ tên: False"
+  "ghi_chu": "2 tầng, 15 phòng, 27 lượt gọi gần đây, lộ họ tên: False"
  },
  {
   "ma": "HC02",
   "nhom": "20. Hàng chờ, gọi số, check-in QR, tư vấn sau khám",
   "mo_ta": "Tầng có sảnh hiện mã QR check-in",
   "dat": true,
-  "ghi_chu": "mã d6kShCLx9HeFHxwp"
+  "ghi_chu": "mã f56neyz11UUMa7X0"
  },
  {
   "ma": "HC03",
@@ -1271,7 +1250,7 @@
   "nhom": "20. Hàng chờ, gọi số, check-in QR, tư vấn sau khám",
   "mo_ta": "Lễ tân đặt lịch tái khám trong 60 phút tới",
   "dat": true,
-  "ghi_chu": "200 lượt 316 lúc 09:15"
+  "ghi_chu": "200 lượt 412 lúc 10:00"
  },
  {
   "ma": "HC05",
@@ -1285,14 +1264,14 @@
   "nhom": "20. Hàng chờ, gọi số, check-in QR, tư vấn sau khám",
   "mo_ta": "Dùng thẻ BHYT bị chặn; không dùng thì tự check-in, cấp số",
   "dat": true,
-  "ghi_chu": "dùng BHYT bị chặn: True; check-in 200 số 2"
+  "ghi_chu": "dùng BHYT bị chặn: True; check-in 200 số 8"
  },
  {
   "ma": "HC07",
   "nhom": "20. Hàng chờ, gọi số, check-in QR, tư vấn sau khám",
   "mo_ta": "Theo dõi lượt khám hôm nay: số của mình, người trước, giờ dự kiến",
   "dat": true,
-  "ghi_chu": "số 2, đang khám None, trước 0 người, dự kiến 2026-11-05T08:55:08"
+  "ghi_chu": "số 8, đang khám None, trước 1 người, dự kiến 2026-11-07T09:50:22"
  },
  {
   "ma": "HC08",
@@ -1306,7 +1285,7 @@
   "nhom": "20. Hàng chờ, gọi số, check-in QR, tư vấn sau khám",
   "mo_ta": "Hỏi AI về kết quả lần khám: tóm tắt không lộ họ tên, kèm lưu ý (UC14.2)",
   "dat": true,
-  "ghi_chu": "200 nguồn LUAT: **Kết quả lần khám ngày 05/11/2026 – Nội tổng quát**\n\n**Chẩn đoán của "
+  "ghi_chu": "200 nguồn LUAT: **Kết quả lần khám ngày 07/11/2026 – Nội tổng quát**\n\n**Chẩn đoán của "
  },
  {
   "ma": "HC10",

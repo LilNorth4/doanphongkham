@@ -123,7 +123,7 @@ public class KhamBenhService {
                 JOIN CaLamViec ca ON ca.MaCa = kg.MaCa JOIN Phong p ON p.MaPhong = ca.MaPhong
                 WHERE lk.MaLK = ?""", maLK);
         thongBao.benhNhan((Integer) lk.get("MaBN"), "SAP_DEN_LUOT", "Mời vào khám",
-                "Mời bạn vào phòng " + phong.get("MaSoPhong") + " để khám.", "LUOT_KHAM", maLK, false);
+                "Mời bạn vào phòng " + phong.get("MaSoPhong") + " để khám.", "LUOT_KHAM", maLK);
         hangCho.ghiGoi((Integer) phong.get("MaPhong"), maLK);       // UC7.9: màn hình gọi số đọc số và phòng
         tiepDon.capNhatThoiGianCho(maBS);
     }
@@ -264,6 +264,10 @@ public class KhamBenhService {
             if (!duocKeDon) {
                 throw new LoiQuyen("Bạn không có quyền kê đơn thuốc");
             }
+            String chan = b.donThuoc().isEmpty() ? null : lyDoChuaKeDon(maLK);
+            if (chan != null) {
+                throw new LoiNghiepVu(chan);
+            }
             luuDonThuoc(maHSBA, (Integer) lk.get("MaBN"), b.donThuoc());
         }
         ghiTruyCap(maTK, maHSBA, "CAP_NHAT");
@@ -362,6 +366,11 @@ public class KhamBenhService {
         if (dsMaDV == null || dsMaDV.isEmpty()) {
             throw new LoiNghiepVu("Vui lòng chọn ít nhất một dịch vụ");
         }
+        if (tv.dem("""
+                SELECT COUNT(*) FROM HoSoBenhAn hs JOIN DonThuoc d ON d.MaHSBA = hs.MaHSBA
+                JOIN ChiTietDonThuoc ct ON ct.MaDon = d.MaDon WHERE hs.MaLK = ?""", maLK) > 0) {
+            throw new LoiNghiepVu("Đã kê đơn thuốc: hãy xóa đơn rồi mới chỉ định cận lâm sàng, kê lại sau khi có kết quả");
+        }
         Map<String, Object> hs = tv.mot("SELECT ChanDoan, MaICD FROM HoSoBenhAn WHERE MaLK = ?", maLK);
         String chanDoanSoBo = hs == null ? null : rong((String) hs.get("ChanDoan"));
         if (chanDoanSoBo == null) {
@@ -388,21 +397,23 @@ public class KhamBenhService {
             BigDecimal giaBhyt = (BigDecimal) dv.get("GiaBHYT");
             // Mức 5 (quân nhân, công an, cơ yếu) trả cả dịch vụ ngoài danh mục BHYT
             BigDecimal bhytTra = BaoHiemYTe.chiTra(maMuc, mucHuong, giaBhyt, 1, gia);
-            boolean traHet = bhytTra.compareTo(gia) >= 0;
+            // Thu tiền CLS một lần trên hóa đơn cuối buổi: phiếu vào thẳng hàng chờ phòng CLS
             tv.capNhat("""
                     INSERT INTO PhieuChiDinh (MaLK, MaDV, MaPhong, MaBSChiDinh, ChanDoanSoBo, YeuCau, GiaDichVu, GiaBHYT,
                            BHYTChiTra, TrangThai, ThoiDiemChiDinh, ThoiDiemVaoHangCho, ThuTuGoiY)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     maLK, maDV, dv.get("MaPhong"), maBS, chanDoanSoBo, rong(yeuCau), gia, giaBhyt, bhytTra.min(gia),
-                    traHet ? "CHO_THUC_HIEN" : "CHO_THANH_TOAN", bayGio, traHet ? bayGio : null, thuTu++);
+                    "CHO_THUC_HIEN", bayGio, bayGio, thuTu++);
             kq.add(((Number) tv.giaTri("SELECT LAST_INSERT_ID()")).intValue());
         }
         tv.capNhat("UPDATE LuotKham SET TrangThai = 'CHO_CLS' WHERE MaLK = ?", maLK);
+        // Có phiếu mới: kết quả phải được xác nhận lại trước khi kê đơn
+        tv.capNhat("UPDATE HoSoBenhAn SET ThoiDiemXacNhanCls = NULL WHERE MaLK = ?", maLK);
         List<Map<String, Object>> loTrinhMoi = loTrinh.sapXep(maLK);       // UC15.5: gợi ý thứ tự theo BR18
         nhatKy.ghi(maTK, "CHI_DINH_CLS", "LuotKham", maLK, lk.get("MaLichHen") + ": " + kq.size() + " dịch vụ");
         thongBao.benhNhan((Integer) lk.get("MaBN"), "CHI_DINH_CLS", "Chỉ định cận lâm sàng",
                 "Bác sĩ đã chỉ định " + kq.size() + " dịch vụ cận lâm sàng. " + huongDanSauChiDinh(loTrinhMoi),
-                "LUOT_KHAM", maLK, false);
+                "LUOT_KHAM", maLK);
         tiepDon.capNhatThoiGianCho(maBS);
         return kq;
     }
@@ -454,6 +465,10 @@ public class KhamBenhService {
         if (tv.dem("SELECT COUNT(*) FROM PhieuChiDinh WHERE MaLK = ? AND TrangThai IN (?)", maLK, PHIEU_CHUA_XONG) > 0) {
             throw new LoiNghiepVu("Còn phiếu cận lâm sàng chưa có kết quả, hãy chờ kết quả hoặc hủy phiếu");
         }
+        String chuaXacNhan = lyDoChuaKeDon(maLK);
+        if (chuaXacNhan != null) {
+            throw new LoiNghiepVu(chuaXacNhan);
+        }
         LocalDateTime bayGio = dongHo.bayGio();
         Integer maHSBA = (Integer) hs.get("MaHSBA");
         tv.capNhat("UPDATE HoSoBenhAn SET TrangThai = 'HOAN_TAT', NgayHoanTat = ? WHERE MaHSBA = ?", bayGio, maHSBA);
@@ -463,9 +478,43 @@ public class KhamBenhService {
         String taiKham = hs.get("NgayTaiKham") instanceof LocalDate d
                 ? " Hẹn tái khám ngày " + d.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) + "." : "";
         thongBao.benhNhan((Integer) lk.get("MaBN"), "HOAN_TAT_KHAM", "Đã hoàn tất lượt khám",
-                "Kết quả khám, đơn thuốc và lời dặn đã có trong mục Hồ sơ sức khỏe." + taiKham, "LUOT_KHAM", maLK, true);
+                "Kết quả khám, đơn thuốc và lời dặn đã có trong mục Hồ sơ sức khỏe." + taiKham, "LUOT_KHAM", maLK);
         hoaDon.lapHoaDon(maLK);
         tiepDon.capNhatThoiGianCho(maBS);
+    }
+
+    /**
+     * Bác sĩ điều trị đã đọc đủ kết quả cận lâm sàng (phòng CLS gửi về) và kết luận lại: từ đây mới được kê đơn
+     * và hoàn tất khám.
+     */
+    @Transactional
+    public void xacNhanKetQuaCls(Integer maLK, Integer maBS, Integer maTK) {
+        Map<String, Object> lk = luotCuaBacSi(maLK, maBS, true);
+        if (!"DANG_KHAM".equals(lk.get("TrangThai"))) {
+            throw new LoiNghiepVu("Gọi bệnh nhân vào đọc kết quả trước khi xác nhận");
+        }
+        if (tv.dem("SELECT COUNT(*) FROM PhieuChiDinh WHERE MaLK = ? AND TrangThai <> 'DA_HUY'", maLK) == 0) {
+            throw new LoiNghiepVu("Lượt khám không có chỉ định cận lâm sàng");
+        }
+        if (tv.dem("SELECT COUNT(*) FROM PhieuChiDinh WHERE MaLK = ? AND TrangThai IN (?)", maLK, PHIEU_CHUA_XONG) > 0) {
+            throw new LoiNghiepVu("Còn phiếu cận lâm sàng chưa có kết quả");
+        }
+        tv.capNhat("UPDATE HoSoBenhAn SET ThoiDiemXacNhanCls = ? WHERE MaLK = ?", dongHo.bayGio(), maLK);
+        nhatKy.ghi(maTK, "XAC_NHAN_KET_QUA_CLS", "LuotKham", maLK, (String) lk.get("MaLichHen"));
+    }
+
+    /** Vì sao chưa được kê đơn / hoàn tất: còn chờ kết quả CLS hoặc bác sĩ chưa xác nhận kết quả. null = được. */
+    private String lyDoChuaKeDon(Integer maLK) {
+        if (tv.dem("SELECT COUNT(*) FROM PhieuChiDinh WHERE MaLK = ? AND TrangThai <> 'DA_HUY'", maLK) == 0) {
+            return null;
+        }
+        if (tv.dem("SELECT COUNT(*) FROM PhieuChiDinh WHERE MaLK = ? AND TrangThai IN (?)", maLK, PHIEU_CHUA_XONG) > 0) {
+            return "Đang chờ kết quả cận lâm sàng: chỉ kê đơn sau khi có đủ kết quả và bạn xác nhận";
+        }
+        if (tv.giaTri("SELECT ThoiDiemXacNhanCls FROM HoSoBenhAn WHERE MaLK = ?", maLK) == null) {
+            return "Hãy xác nhận đã xem kết quả cận lâm sàng trước khi kê đơn và hoàn tất";
+        }
+        return null;
     }
 
     /** UC8.11: bác sĩ điều trị bổ sung ghi chú cho hồ sơ đã hoàn tất. */
@@ -523,9 +572,78 @@ public class KhamBenhService {
     public List<Map<String, Object>> dsDichVuCls() {
         return tv.ds("""
                 SELECT dv.MaDV, dv.TenDV, dv.LoaiDV, dv.GiaDichVu, dv.GiaBHYT, dv.YeuCauNhinAn, dv.ThoiGianTraKetQua,
-                       p.MaSoPhong, p.TenPhong
+                       p.MaSoPhong, p.TenPhong, """ + BAC_SI_PHONG.formatted("p.MaPhong") + """
                 FROM DichVu dv JOIN Phong p ON p.MaPhong = dv.MaPhong
                 WHERE dv.LoaiDV <> 'KHAM' AND dv.TrangThai = 'HOAT_DONG' ORDER BY dv.LoaiDV, dv.TenDV""");
+    }
+
+    /** Bác sĩ cận lâm sàng đang phụ trách phòng (tài khoản còn hoạt động), để bác sĩ khám biết ai thực hiện. */
+    private static final String BAC_SI_PHONG = """
+            (SELECT GROUP_CONCAT(DISTINCT nv.HoTen ORDER BY nv.HoTen SEPARATOR ', ')
+             FROM NhanVien nv JOIN TaiKhoan tk ON tk.MaTK = nv.MaTK
+             WHERE nv.MaPhongPhuTrach = %s AND nv.TrangThai = 'HOAT_DONG' AND tk.TrangThai = 'HOAT_DONG') AS BacSiPhong
+            """;
+
+    // ================= Lịch sử khám của bác sĩ =================
+
+    private static final int GIOI_HAN_LICH_SU = 500;
+
+    /**
+     * Các lượt bác sĩ đã khám xong (mới nhất trước): thông tin bệnh nhân, chẩn đoán, đơn thuốc và chỉ định CLS.
+     * Lọc theo khoảng ngày và từ khóa (tên, SĐT, mã lịch hẹn); tối đa 500 lượt.
+     */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> lichSuKham(Integer maBS, LocalDate tuNgay, LocalDate denNgay, String tuKhoa) {
+        StringBuilder sql = new StringBuilder("""
+                SELECT lk.MaLK, lk.MaLichHen, lk.NgayKham, lk.LyDoKham, lk.ThoiDiemKetThucKham, lk.TrangThaiBHYT,
+                       bn.MaBN, bn.HoTen, bn.NgaySinh, bn.GioiTinh, bn.SDT, bn.DiaChi, bn.DiUng,
+                       hs.MaHSBA, hs.MaICD, icd.TenBenh, hs.ChanDoan, hs.LoiDan, hs.NgayTaiKham
+                FROM LuotKham lk JOIN BenhNhan bn ON bn.MaBN = lk.MaBN
+                LEFT JOIN HoSoBenhAn hs ON hs.MaLK = lk.MaLK LEFT JOIN BenhICD icd ON icd.MaICD = hs.MaICD
+                WHERE lk.MaBS = ? AND lk.TrangThai = 'HOAN_THANH'""");
+        List<Object> thamSo = new ArrayList<>(List.of(maBS));
+        if (tuNgay != null) {
+            sql.append(" AND lk.NgayKham >= ?");
+            thamSo.add(tuNgay);
+        }
+        if (denNgay != null) {
+            sql.append(" AND lk.NgayKham <= ?");
+            thamSo.add(denNgay);
+        }
+        String tk = rong(tuKhoa);
+        if (tk != null) {
+            sql.append(" AND (bn.HoTen LIKE ? OR bn.SDT LIKE ? OR lk.MaLichHen LIKE ?)");
+            String mau = "%" + tk + "%";
+            thamSo.addAll(List.of(mau, mau, mau));
+        }
+        sql.append(" ORDER BY lk.NgayKham DESC, lk.ThoiDiemKetThucKham DESC, lk.MaLK DESC LIMIT ").append(GIOI_HAN_LICH_SU);
+        List<Map<String, Object>> ds = tv.ds(sql.toString(), thamSo.toArray());
+        if (ds.isEmpty()) {
+            return ds;
+        }
+        List<Object> dsMaLK = ds.stream().map(r -> r.get("MaLK")).toList();
+        // Gom một lần cho cả danh sách, tránh truy vấn từng lượt
+        Map<Object, List<Map<String, Object>>> thuoc = theoLuot(tv.ds("""
+                SELECT hs.MaLK, t.TenThuoc, t.HamLuong, t.DonViTinh, ct.SoLuong, ct.LieuDung, ct.CachDung, ct.SoNgayDung
+                FROM HoSoBenhAn hs JOIN DonThuoc d ON d.MaHSBA = hs.MaHSBA JOIN ChiTietDonThuoc ct ON ct.MaDon = d.MaDon
+                JOIN Thuoc t ON t.MaThuoc = ct.MaThuoc WHERE hs.MaLK IN (?) ORDER BY t.TenThuoc""", dsMaLK));
+        Map<Object, List<Map<String, Object>>> cls = theoLuot(tv.ds("""
+                SELECT p.MaLK, p.MaPCD, dv.TenDV, dv.LoaiDV, p.TrangThai, kq.KetLuan
+                FROM PhieuChiDinh p JOIN DichVu dv ON dv.MaDV = p.MaDV LEFT JOIN KetQuaCLS kq ON kq.MaPCD = p.MaPCD
+                WHERE p.MaLK IN (?) AND p.TrangThai <> 'DA_HUY' ORDER BY p.ThoiDiemChiDinh, p.MaPCD""", dsMaLK));
+        for (Map<String, Object> r : ds) {
+            r.put("DonThuoc", thuoc.getOrDefault(r.get("MaLK"), List.of()));
+            r.put("ChiDinh", cls.getOrDefault(r.get("MaLK"), List.of()));
+        }
+        return ds;
+    }
+
+    private static Map<Object, List<Map<String, Object>>> theoLuot(List<Map<String, Object>> ds) {
+        Map<Object, List<Map<String, Object>>> kq = new HashMap<>();
+        for (Map<String, Object> r : ds) {
+            kq.computeIfAbsent(r.remove("MaLK"), k -> new ArrayList<>()).add(r);
+        }
+        return kq;
     }
 
     // ================= Dùng chung =================
@@ -569,9 +687,10 @@ public class KhamBenhService {
     private List<Map<String, Object>> chiDinhCuaLuot(Integer maLK) {
         List<Map<String, Object>> ds = tv.ds("""
                 SELECT p.MaPCD, p.MaDV, dv.TenDV, dv.LoaiDV, ph.MaSoPhong, ph.TenPhong, p.YeuCau, p.GiaDichVu, p.BHYTChiTra,
-                       p.BenhNhanTra, p.TrangThai, p.LyDoHuy, p.GhiChu, p.ThoiDiemChiDinh, p.ThoiDiemCoKetQua,
+                       p.BenhNhanTra, p.TrangThai, p.LyDoHuy, p.GhiChu, p.ThoiDiemChiDinh, p.ThoiDiemCoKetQua, p.ThuTuGoiY,
                        kq.MaKQ, kq.MoTa, kq.KetLuan, kq.NhanXet, kq.DaNhinAn, kq.CoSinhThiet, kq.SoMauSinhThiet,
-                       kq.ViTriSinhThiet, kq.PhienBan, kq.NgayCapNhat, th.HoTen AS BacSiThucHien
+                       kq.ViTriSinhThiet, kq.PhienBan, kq.NgayCapNhat, th.HoTen AS BacSiThucHien,
+                       """ + BAC_SI_PHONG.formatted("p.MaPhong") + """
                 FROM PhieuChiDinh p JOIN DichVu dv ON dv.MaDV = p.MaDV JOIN Phong ph ON ph.MaPhong = p.MaPhong
                 LEFT JOIN KetQuaCLS kq ON kq.MaPCD = p.MaPCD LEFT JOIN NhanVien th ON th.MaNV = kq.MaBSThucHien
                 WHERE p.MaLK = ? ORDER BY p.ThoiDiemChiDinh, p.MaPCD""", maLK);

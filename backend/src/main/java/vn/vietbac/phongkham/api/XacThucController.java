@@ -119,7 +119,8 @@ public class XacThucController {
     @GetMapping("/thong-tin-phong-kham")
     public Map<String, Object> thongTinPhongKham() {
         Map<String, Object> tt = tv.mot("""
-                SELECT TenPhongKham, GioiThieu, DiaChi, GioLamViec, Hotline, Email FROM ThongTinPhongKham WHERE Id = 1""");
+                SELECT TenPhongKham, GioiThieu, DiaChi, GioLamViec, Hotline, Email, LinkZalo, LinkMessenger
+                FROM ThongTinPhongKham WHERE Id = 1""");
         return tt == null ? Map.of() : tt;
     }
 

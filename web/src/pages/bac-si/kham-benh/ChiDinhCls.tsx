@@ -48,7 +48,7 @@ export default function ChiDinhCls({ lk, onDong, onXong }: { lk: LuotKhamChiTiet
                       {!!Number(d.YeuCauNhinAn) && <Tag color="orange" style={{ marginInlineStart: 6 }}>Nhịn ăn</Tag>}
                       {daChiDinh.has(d.MaDV) && <Tag style={{ marginInlineStart: 6 }}>Đã chỉ định</Tag>}
                       <div><Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                        Phòng {d.MaSoPhong}{d.ThoiGianTraKetQua ? ` · trả kết quả sau khoảng ${d.ThoiGianTraKetQua} phút` : ''}
+                        Phòng {d.MaSoPhong} · {d.BacSiPhong ?? 'Chưa phân công bác sĩ'}{d.ThoiGianTraKetQua ? ` · trả kết quả sau khoảng ${d.ThoiGianTraKetQua} phút` : ''}
                       </Typography.Text></div>
                     </Checkbox>
                     <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>

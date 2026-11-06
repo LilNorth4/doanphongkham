@@ -165,14 +165,16 @@ END$$
 -- BR24: danh gia luot kham da thanh toan, trong 7 ngay; benh nhan va bac si lay theo luot kham
 CREATE TRIGGER trg_DanhGia_bi BEFORE INSERT ON DanhGia FOR EACH ROW
 BEGIN
-  SET @bn = NULL, @bs = NULL, @tt = NULL;
-  SELECT lk.MaBN, lk.MaBS, hd.NgayThanhToan INTO @bn, @bs, @tt
-  FROM LuotKham lk LEFT JOIN HoaDon hd ON hd.MaLK = lk.MaLK AND hd.TrangThai = 'DA_THANH_TOAN'
-  WHERE lk.MaLK = NEW.MaLK AND lk.TrangThai = 'HOAN_THANH';
-  IF @tt IS NULL OR NEW.ThoiGian > @tt + INTERVAL 7 DAY THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'BR24: chi danh gia luot kham da thanh toan, trong vong 7 ngay';
+  IF NEW.MaLK IS NOT NULL THEN
+    SET @bn = NULL, @bs = NULL, @tt = NULL;
+    SELECT lk.MaBN, lk.MaBS, hd.NgayThanhToan INTO @bn, @bs, @tt
+    FROM LuotKham lk LEFT JOIN HoaDon hd ON hd.MaLK = lk.MaLK AND hd.TrangThai = 'DA_THANH_TOAN'
+    WHERE lk.MaLK = NEW.MaLK AND lk.TrangThai = 'HOAN_THANH';
+    IF @tt IS NULL OR NEW.ThoiGian > @tt + INTERVAL 7 DAY THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'BR24: chi danh gia luot kham da thanh toan, trong vong 7 ngay';
+    END IF;
+    SET NEW.MaBN = @bn, NEW.MaBS = @bs;
   END IF;
-  SET NEW.MaBN = @bn, NEW.MaBS = @bs;
 END$$
 
 -- BR21: moi benh nhan toi da 2 dang ky cho con hieu luc

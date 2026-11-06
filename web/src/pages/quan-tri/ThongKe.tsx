@@ -10,9 +10,11 @@ import BieuDoCot from '@/components/BieuDoCot'
 import { api, LoiApi, type BacSi, type ChuyenKhoa, type DongThongKe, type KenhDat, type KetQuaThongKe, type LoaiThongKe, type TongQuan } from '@/lib/api'
 import { taiCsv, TEN_HINH_THUC, TEN_KENH, tien } from '@/lib/hangSo'
 import { inTrang, thoat } from '@/lib/in'
+import GioDongKhach from './thong-ke/GioDongKhach'
+import { gopTheoKy, nhanKy, TEN_KY, type CachGop, type Ky } from './thong-ke/gopKy'
 
 type DinhDang = 'so' | 'tien' | 'phantram' | 'phut'
-interface CotSo { khoa: string; ten: string; kieu: DinhDang }
+interface CotSo { khoa: string; ten: string; kieu: DinhDang; gop?: CachGop }
 
 const dinh = (v: unknown, kieu: DinhDang) => {
   const n = Number(v ?? 0)
@@ -30,11 +32,12 @@ const COT: Record<LoaiThongKe, CotSo[]> = {
     { khoa: 'DaHuy', ten: 'Đã hủy', kieu: 'so' }, { khoa: 'VangMat', ten: 'Vắng mặt', kieu: 'so' }, { khoa: 'CoBHYT', ten: 'Có BHYT', kieu: 'so' },
   ],
   DOANH_THU: [
-    { khoa: 'Thuan', ten: 'Doanh thu thuần', kieu: 'tien' }, { khoa: 'TamThu', ten: 'Tạm thu CLS', kieu: 'tien' },
-    { khoa: 'HoaDon', ten: 'Thu hóa đơn', kieu: 'tien' }, { khoa: 'HoanTien', ten: 'Đã hoàn', kieu: 'tien' },
+    { khoa: 'Thuan', ten: 'Doanh thu thuần', kieu: 'tien' }, { khoa: 'DaThu', ten: 'Đã thu', kieu: 'tien' },
+    { khoa: 'HoanTien', ten: 'Đã hoàn', kieu: 'tien' },
   ],
   HUY_VANG: [
-    { khoa: 'TiLeHuy', ten: 'Tỉ lệ hủy', kieu: 'phantram' }, { khoa: 'TiLeVang', ten: 'Tỉ lệ vắng', kieu: 'phantram' },
+    { khoa: 'TiLeHuy', ten: 'Tỉ lệ hủy', kieu: 'phantram', gop: { tiLe: ['DaHuy', 'TongLich'] } },
+    { khoa: 'TiLeVang', ten: 'Tỉ lệ vắng', kieu: 'phantram', gop: { tiLe: ['VangMat', 'TongLich'] } },
     { khoa: 'TongLich', ten: 'Tổng lịch', kieu: 'so' }, { khoa: 'DaHuy', ten: 'Đã hủy', kieu: 'so' }, { khoa: 'VangMat', ten: 'Vắng mặt', kieu: 'so' },
   ],
   HIEU_SUAT: [
@@ -44,14 +47,15 @@ const COT: Record<LoaiThongKe, CotSo[]> = {
     { khoa: 'SoDanhGia', ten: 'Số đánh giá', kieu: 'so' }, { khoa: 'DoanhThu', ten: 'Doanh thu', kieu: 'tien' },
   ],
   THOI_GIAN_CHO: [
-    { khoa: 'PhutChoTB', ten: 'Chờ trung bình', kieu: 'phut' }, { khoa: 'SoLuot', ten: 'Số lượt', kieu: 'so' },
-    { khoa: 'PhutChoLauNhat', ten: 'Chờ lâu nhất', kieu: 'phut' },
+    { khoa: 'PhutChoTB', ten: 'Chờ trung bình', kieu: 'phut', gop: { trungBinh: 'SoLuot' } }, { khoa: 'SoLuot', ten: 'Số lượt', kieu: 'so' },
+    { khoa: 'PhutChoLauNhat', ten: 'Chờ lâu nhất', kieu: 'phut', gop: 'lonNhat' },
   ],
+  GIO_DONG_KHACH: [{ khoa: 'SoLuot', ten: 'Số lượt', kieu: 'so' }],
 }
 
 const TEN_LOAI: Record<LoaiThongKe, string> = {
   LUOT_KHAM: 'Lượt khám', DOANH_THU: 'Doanh thu & hoàn tiền', HUY_VANG: 'Hủy & vắng mặt', HIEU_SUAT: 'Hiệu suất bác sĩ',
-  THOI_GIAN_CHO: 'Thời gian chờ',
+  THOI_GIAN_CHO: 'Thời gian chờ', GIO_DONG_KHACH: 'Giờ đông khách',
 }
 
 /** Bảng nhóm phụ của từng loại: [khóa trong kết quả, tên cột nhóm, cách đọc tên nhóm]. */
@@ -147,6 +151,7 @@ function ThongKeTheoTieuChi() {
   const [maBs, setMaBs] = useState<number>()
   const [kenh, setKenh] = useState<KenhDat>()
   const [chiSo, setChiSo] = useState<string>(COT.LUOT_KHAM[0].khoa)
+  const [ky, setKy] = useState<Ky>('ngay')
   const [kq, setKq] = useState<KetQuaThongKe | null>(null)
   const [dangTai, setDangTai] = useState(false)
   const [dsCk, setDsCk] = useState<ChuyenKhoa[]>([])
@@ -174,26 +179,36 @@ function ThongKeTheoTieuChi() {
 
   const cot = COT[loai]
   const theoBacSi = loai === 'HIEU_SUAT'
-  const dongChinh: DongThongKe[] = (theoBacSi ? kq?.TheoBacSi : kq?.TheoNgay) ?? []
+  const theoGio = loai === 'GIO_DONG_KHACH'
+  const coKy = !theoBacSi && !theoGio
+  const dongChinh: DongThongKe[] = useMemo(() => {
+    if (theoBacSi) return kq?.TheoBacSi ?? []
+    const ds = kq?.TheoNgay ?? []
+    return ky === 'ngay' ? ds : gopTheoKy(ds, ky, cot)
+  }, [kq, ky, cot, theoBacSi])
+  /** Nhãn của một dòng theo kỳ đang xem: ngắn cho biểu đồ, đầy đủ cho bảng, tệp xuất. */
+  const nhan = useCallback((r: DongThongKe) => nhanKy(dayjs(String(r.Ngay)), ky, khoang[0], khoang[1]), [ky, khoang])
+  const tenKy = theoBacSi ? 'theo bác sĩ' : TEN_KY[ky].toLowerCase()
   const coDuLieu = theoBacSi ? dongChinh.length > 0 : dongChinh.some((r) => cot.some((c) => Number(r[c.khoa] ?? 0) !== 0))
   const cotChon = cot.find((c) => c.khoa === chiSo) ?? cot[0]
 
   const cotBang: TableColumnsType<DongThongKe> = useMemo(() => [
     theoBacSi
       ? { title: 'Bác sĩ', key: 'bs', fixed: 'left', render: (_, r) => <div>{r.BacSi}<div><Typography.Text type="secondary" style={{ fontSize: 12 }}>{r.TenCK}</Typography.Text></div></div> }
-      : { title: 'Ngày', dataIndex: 'Ngay', fixed: 'left', render: (n: string) => dayjs(n).format('dd DD/MM') },
+      : { title: ky === 'ngay' ? 'Ngày' : ky === 'tuan' ? 'Tuần' : 'Tháng', key: 'ky', fixed: 'left', render: (_, r) => nhan(r).day },
     ...cot.map((c) => ({ title: c.ten, key: c.khoa, align: 'right' as const, render: (_: unknown, r: DongThongKe) => dinh(r[c.khoa], c.kieu) })),
-  ], [cot, theoBacSi])
+  ], [cot, theoBacSi, ky, nhan])
 
-  const tenTep = `thong-ke-${loai.toLowerCase()}-${khoang[0].format('YYYYMMDD')}-${khoang[1].format('YYYYMMDD')}`
+  const tenTep = `thong-ke-${loai.toLowerCase()}${coKy && ky !== 'ngay' ? `-${ky}` : ''}-${khoang[0].format('YYYYMMDD')}-${khoang[1].format('YYYYMMDD')}`
   const xuatCsv = () => taiCsv(`${tenTep}.csv`, [
-    theoBacSi ? { ten: 'Bác sĩ', lay: (r: DongThongKe) => r.BacSi } : { ten: 'Ngày', lay: (r: DongThongKe) => dayjs(String(r.Ngay)).format('DD/MM/YYYY') },
+    theoBacSi ? { ten: 'Bác sĩ', lay: (r: DongThongKe) => r.BacSi } : { ten: TEN_KY[ky], lay: (r: DongThongKe) => nhan(r).day },
     ...cot.map((c) => ({ ten: c.ten, lay: (r: DongThongKe) => r[c.khoa] ?? '' })),
   ], dongChinh)
   const inPdf = () => inTrang(tenTep, `<h1>Thống kê ${thoat(TEN_LOAI[loai].toLowerCase())}</h1>
 <div class="giua">${khoang[0].format('DD/MM/YYYY')} – ${khoang[1].format('DD/MM/YYYY')}</div>
-<table><thead><tr><th>${theoBacSi ? 'Bác sĩ' : 'Ngày'}</th>${cot.map((c) => `<th class="so">${thoat(c.ten)}</th>`).join('')}</tr></thead><tbody>
-${dongChinh.map((r) => `<tr><td>${thoat(theoBacSi ? String(r.BacSi) : dayjs(String(r.Ngay)).format('DD/MM/YYYY'))}</td>${cot.map((c) => `<td class="so">${thoat(dinh(r[c.khoa], c.kieu))}</td>`).join('')}</tr>`).join('')}
+<div class="giua">${thoat(theoBacSi ? '' : TEN_KY[ky])}</div>
+<table><thead><tr><th>${theoBacSi ? 'Bác sĩ' : thoat(TEN_KY[ky])}</th>${cot.map((c) => `<th class="so">${thoat(c.ten)}</th>`).join('')}</tr></thead><tbody>
+${dongChinh.map((r) => `<tr><td>${thoat(theoBacSi ? String(r.BacSi) : nhan(r).day)}</td>${cot.map((c) => `<td class="so">${thoat(dinh(r[c.khoa], c.kieu))}</td>`).join('')}</tr>`).join('')}
 ${kq?.TongHop ? `<tr class="tong"><td>Tổng</td>${cot.map((c) => `<td class="so">${thoat(dinh(kq.TongHop![c.khoa], c.kieu))}</td>`).join('')}</tr>` : ''}
 </tbody></table>`)
 
@@ -214,13 +229,19 @@ ${kq?.TongHop ? `<tr class="tong"><td>Tổng</td>${cot.map((c) => `<td class="so
           options={dsBs.filter((b) => !maCk || b.MaCK === maCk).map((b) => ({ value: b.MaBS, label: b.HoTen }))} />
         <Select allowClear placeholder="Kênh đặt" style={{ width: 140 }} value={kenh} onChange={setKenh}
           options={(Object.keys(TEN_KENH) as KenhDat[]).map((k) => ({ value: k, label: TEN_KENH[k] }))} />
-        <Space style={{ marginInlineStart: 'auto' }}>
-          <Button icon={<DownloadOutlined />} disabled={!coDuLieu} onClick={xuatCsv}>Xuất Excel</Button>
-          <Button icon={<PrinterOutlined />} disabled={!coDuLieu} onClick={inPdf}>In / PDF</Button>
-        </Space>
+        {coKy && (
+          <Segmented value={ky} onChange={(v) => setKy(v as Ky)}
+            options={(Object.keys(TEN_KY) as Ky[]).map((k) => ({ value: k, label: TEN_KY[k] }))} />
+        )}
+        {!theoGio && (
+          <Space style={{ marginInlineStart: 'auto' }}>
+            <Button icon={<DownloadOutlined />} disabled={!coDuLieu} onClick={xuatCsv}>Xuất Excel</Button>
+            <Button icon={<PrinterOutlined />} disabled={!coDuLieu} onClick={inPdf}>In / PDF</Button>
+          </Space>
+        )}
       </Flex>
 
-      {dangTai && !kq ? <Skeleton active /> : !kq || !coDuLieu ? <Empty description="Không có dữ liệu trong khoảng thời gian đã chọn" /> : (
+      {dangTai && !kq ? <Skeleton active /> : theoGio ? (kq?.Loai === 'GIO_DONG_KHACH' ? <GioDongKhach kq={kq} /> : <Skeleton active />) : !kq || !coDuLieu ? <Empty description="Không có dữ liệu trong khoảng thời gian đã chọn" /> : (
         <Flex vertical gap={16}>
           {kq.TongHop && (
             <Row gutter={[12, 12]}>
@@ -233,16 +254,16 @@ ${kq?.TongHop ? `<tr class="tong"><td>Tổng</td>${cot.map((c) => `<td class="so
           )}
           <Card size="small" title={
             <Flex justify="space-between" align="center" wrap gap={8}>
-              <span>{cotChon.ten} {theoBacSi ? 'theo bác sĩ' : 'theo ngày'}</span>
+              <span>{cotChon.ten} {tenKy}</span>
               <Segmented size="small" value={cotChon.khoa} onChange={(v) => setChiSo(String(v))}
                 options={cot.slice(0, 5).map((c) => ({ value: c.khoa, label: c.ten }))} />
             </Flex>
           }>
-            <BieuDoCot tieuDe={`${cotChon.ten} ${theoBacSi ? 'theo bác sĩ' : 'theo ngày'}`} dinhDang={(v) => dinh(v, cotChon.kieu)}
+            <BieuDoCot tieuDe={`${cotChon.ten} ${tenKy}`} dinhDang={(v) => dinh(v, cotChon.kieu)}
               duLieu={dongChinh.map((r) => ({
-                nhan: theoBacSi ? String(r.BacSi).replace(/^BS\.\s*/, '').split(' ').slice(-1)[0] : dayjs(String(r.Ngay)).format('DD/MM'),
+                nhan: theoBacSi ? String(r.BacSi).replace(/^BS\.\s*/, '').split(' ').slice(-1)[0] : nhan(r).ngan,
                 giaTri: Number(r[cotChon.khoa] ?? 0),
-                chuThich: theoBacSi ? String(r.BacSi) : dayjs(String(r.Ngay)).format('dddd DD/MM/YYYY'),
+                chuThich: theoBacSi ? String(r.BacSi) : nhan(r).day,
               }))} />
           </Card>
           <Table size="small" rowKey={(r) => String(theoBacSi ? r.MaBS : r.Ngay)} columns={cotBang} dataSource={dongChinh}

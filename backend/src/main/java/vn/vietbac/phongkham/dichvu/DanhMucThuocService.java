@@ -36,7 +36,8 @@ public class DanhMucThuocService {
     }
 
     public record ThongTin(String tenPhongKham, String gioiThieu, String diaChi, String gioLamViec, String hotline,
-                           String email, String maNganHang, String soTaiKhoan, String tenTaiKhoan) {
+                           String email, String maNganHang, String soTaiKhoan, String tenTaiKhoan, String linkZalo,
+                           String linkMessenger) {
     }
 
     @Transactional(readOnly = true)
@@ -166,16 +167,28 @@ public class DanhMucThuocService {
         if (email != null && !email.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
             throw new LoiNghiepVu("Email không hợp lệ");
         }
+        String zalo = lienKet(b.linkZalo(), "Zalo");
+        String messenger = lienKet(b.linkMessenger(), "Messenger");
         String stk = rong(b.soTaiKhoan());
         if (stk != null && !stk.matches("\\d{6,30}")) {
             throw new LoiNghiepVu("Số tài khoản chỉ gồm chữ số");
         }
         tv.capNhat("""
                 UPDATE ThongTinPhongKham SET TenPhongKham = ?, GioiThieu = ?, DiaChi = ?, GioLamViec = ?, Hotline = ?,
-                       Email = ?, MaNganHang = ?, SoTaiKhoan = ?, TenTaiKhoan = ? WHERE Id = 1""",
+                       Email = ?, LinkZalo = ?, LinkMessenger = ?, MaNganHang = ?, SoTaiKhoan = ?, TenTaiKhoan = ?
+                WHERE Id = 1""",
                 batBuoc(b.tenPhongKham(), "tên phòng khám"), rong(b.gioiThieu()), batBuoc(b.diaChi(), "địa chỉ"),
-                batBuoc(b.gioLamViec(), "giờ làm việc"), hotline, email, rong(b.maNganHang()), stk,
+                batBuoc(b.gioLamViec(), "giờ làm việc"), hotline, email, zalo, messenger, rong(b.maNganHang()), stk,
                 rong(b.tenTaiKhoan()) == null ? null : b.tenTaiKhoan().strip().toUpperCase());
         nhatKy.ghi(maTK, "SUA_DANH_MUC", "ThongTinPhongKham", 1, "Cập nhật thông tin phòng khám");
+    }
+
+    /** Đường dẫn trò chuyện (Zalo, Messenger) mở trên trình duyệt bệnh nhân: chỉ nhận https:// để không chèn được javascript:. */
+    private static String lienKet(String giaTri, String ten) {
+        String s = rong(giaTri);
+        if (s != null && (!s.matches("https://[^\\s<>\"']+") || s.length() > 255)) {
+            throw new LoiNghiepVu("Link " + ten + " phải là địa chỉ https://, VD https://zalo.me/0901234567");
+        }
+        return s;
     }
 }

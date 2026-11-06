@@ -5,7 +5,7 @@ import {
 } from 'antd'
 import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useKieuBuoc } from '@/hooks/manHinh'
 import { api, LoiApi, type BacSi, type BenhNhan, type ChuyenKhoa, type KhungGio, type YeuCauDatLich } from '@/lib/api'
@@ -85,15 +85,42 @@ export default function DatLichHo() {
     if (maCk) api.dsBacSi(maCk).then(setDsBs).catch(() => {})
   }, [maCk])
 
+  // SĐT, CCCD lễ tân đã gõ để tìm (kể cả lần tìm trước khi đổi cách tìm): điền sẵn vào hồ sơ mới, không phải nhập lại
+  const daTim = useRef<{ sdt?: string; cccd?: string }>({})
+  const dienSanHoSoMoi = () => {
+    const { sdt, cccd } = daTim.current
+    if (sdt && !formMoi.getFieldValue('sdt')) formMoi.setFieldValue('sdt', sdt)
+    if (cccd && !formMoi.getFieldValue('cccd')) formMoi.setFieldValue('cccd', cccd)
+  }
+  /** Nhớ số đang gõ trong ô tìm (kể cả chưa bấm Tìm) nếu đúng định dạng SĐT / CCCD. */
+  const nhoSoDangGo = () => {
+    const go = String(formTim.getFieldValue('gia_tri') ?? '').trim()
+    if (cachTim === 'sdt' && /^0\d{9,10}$/.test(chuanHoaSdt(go))) daTim.current = { ...daTim.current, sdt: chuanHoaSdt(go) }
+    if (cachTim === 'cccd' && /^\d{12}$/.test(go)) daTim.current = { ...daTim.current, cccd: go }
+  }
+  const doiCachTim = (v: 'sdt' | 'cccd') => {
+    nhoSoDangGo()
+    if (taoMoi) dienSanHoSoMoi()
+    setCachTim(v)
+    formTim.resetFields()
+    setKetQuaTim(null)
+  }
+  const moTaoMoi = () => {
+    setTaoMoi(true)
+    // Form tạo hồ sơ vừa hiện: chờ một nhịp cho các ô gắn vào form rồi mới điền
+    setTimeout(dienSanHoSoMoi)
+  }
+
   const tim = async ({ gia_tri }: { gia_tri: string }) => {
     setDangTim(true)
     setLoi(null)
     try {
-      const ds = await api.timBenhNhan(cachTim === 'sdt' ? { sdt: chuanHoaSdt(gia_tri) } : { cccd: gia_tri.trim() })
+      const giaTri = cachTim === 'sdt' ? chuanHoaSdt(gia_tri) : gia_tri.trim()
+      daTim.current = { ...daTim.current, [cachTim]: giaTri }
+      const ds = await api.timBenhNhan(cachTim === 'sdt' ? { sdt: giaTri } : { cccd: giaTri })
       setKetQuaTim(ds)
-      setTaoMoi(ds.length === 0)
-      if (ds.length === 0 && cachTim === 'sdt') formMoi.setFieldValue('sdt', chuanHoaSdt(gia_tri))
-      if (ds.length === 0 && cachTim === 'cccd') formMoi.setFieldValue('cccd', gia_tri.trim())
+      if (ds.length === 0) moTaoMoi()
+      else setTaoMoi(false)
     } catch (e) {
       ganLoiVaoForm(formTim, e, { sdt: 'gia_tri', cccd: 'gia_tri', dinh_danh: 'gia_tri' })
       setLoi(e instanceof LoiApi ? e.message : 'Tìm kiếm thất bại')
@@ -184,7 +211,7 @@ export default function DatLichHo() {
       {buoc === 0 && (
         <Row gutter={[24, 16]}>
           <Col xs={24} lg={12}>
-            <Segmented<'sdt' | 'cccd'> value={cachTim} onChange={(v) => { setCachTim(v); formTim.resetFields(); setKetQuaTim(null) }}
+            <Segmented<'sdt' | 'cccd'> value={cachTim} onChange={doiCachTim}
               options={[{ value: 'sdt', label: 'Số điện thoại' }, { value: 'cccd', label: 'Số CCCD' }]} style={{ marginBottom: 12 }} />
             <Form form={formTim} layout="inline" onFinish={tim} style={{ marginBottom: 16 }}>
               <Form.Item name="gia_tri" style={{ flex: 1 }}
@@ -220,7 +247,7 @@ export default function DatLichHo() {
               ))}
             </Flex>
             {ketQuaTim && ketQuaTim.length > 0 && !taoMoi && (
-              <Button icon={<UserAddOutlined />} type="link" style={{ paddingInline: 0, marginTop: 8 }} onClick={() => setTaoMoi(true)}>
+              <Button icon={<UserAddOutlined />} type="link" style={{ paddingInline: 0, marginTop: 8 }} onClick={moTaoMoi}>
                 Không phải các bệnh nhân trên? Tạo hồ sơ mới
               </Button>
             )}
@@ -348,7 +375,7 @@ export default function DatLichHo() {
             ]} />
             <Alert type="success" showIcon style={{ marginTop: 16 }}
               title="Lịch do lễ tân tạo được xác nhận ngay"
-              description={kenh === 'TIN_NHAN' ? 'Thông báo cũng được gửi qua kênh tin nhắn.' : undefined} />
+              description={kenh === 'TIN_NHAN' && yeuCau ? 'Khách nhận mã lịch hẹn trong cuộc trò chuyện tin nhắn.' : undefined} />
           </Col>
           <Col xs={24} lg={13}>
             <Form form={formLyDo} layout="vertical" onFinish={datLich}>

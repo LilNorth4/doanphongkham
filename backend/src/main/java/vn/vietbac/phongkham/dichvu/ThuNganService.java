@@ -131,7 +131,7 @@ public class ThuNganService {
                 .filter(b -> "CHO_THUC_HIEN".equals(b.get("TrangThai"))).toList();
         thongBao.benhNhan((Integer) lk.get("MaBN"), "LO_TRINH_CLS", "Đã tạm thu chi phí cận lâm sàng",
                 "Biên lai " + maSo + ". " + (loTrinhMoi.isEmpty() ? "" : LoTrinhClsService.moTa(loTrinhMoi)),
-                "LUOT_KHAM", maLK, false);
+                "LUOT_KHAM", maLK);
         return bienLai(maBL);
     }
 

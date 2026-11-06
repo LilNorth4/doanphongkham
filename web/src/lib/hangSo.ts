@@ -329,8 +329,6 @@ export const TRANG_THAI_HOAN: Record<string, { ten: string; mau: string }> = {
   CHO_DUYET: { ten: 'Chờ duyệt', mau: 'orange' }, CHO_HOAN: { ten: 'Chờ hoàn', mau: 'gold' },
   DA_HOAN: { ten: 'Đã hoàn', mau: 'green' }, TU_CHOI: { ten: 'Từ chối', mau: 'default' },
 }
-/** BR31: phiếu hoàn trên mức này phải được quản trị viên duyệt (khớp HoanTienService.NGUONG_DUYET). */
-export const NGUONG_DUYET_HOAN = 1_000_000
 export const SU_KIEN_SO_HOAN = 'phongkham:so-hoan-tien'
 
 // ---------- Đánh giá, góp ý (gói 12) ----------

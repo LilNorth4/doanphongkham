@@ -434,7 +434,7 @@ public class TiepDonService {
                     long phut = Math.round(cho);
                     thongBao.benhNhan((Integer) lk.get("MaBN"), "SAP_DEN_LUOT", "Sắp đến lượt khám",
                             (phut < 1 ? "Đã đến lượt bạn." : "Còn khoảng " + phut + " phút đến lượt bạn.")
-                                    + " Vui lòng có mặt tại phòng " + lk.get("MaSoPhong") + ".", "LUOT_KHAM", ma, false);
+                                    + " Vui lòng có mặt tại phòng " + lk.get("MaSoPhong") + ".", "LUOT_KHAM", ma);
                     tv.capNhat("UPDATE LuotKham SET DaThongBaoSapDenLuot = TRUE WHERE MaLK = ?", ma);
                 }
                 cho += t * ("DA_CO_KET_QUA".equals(lk.get("TrangThai")) ? 0.5 : 1);            // BR16 quay lại 50%

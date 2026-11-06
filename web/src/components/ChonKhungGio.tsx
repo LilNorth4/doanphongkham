@@ -1,5 +1,5 @@
 import { CalendarOutlined, ClockCircleOutlined } from '@ant-design/icons'
-import { Alert, Col, Empty, Flex, Row, Select, Skeleton, Typography, theme } from 'antd'
+import { Alert, App, Col, Empty, Flex, Row, Select, Skeleton, Typography, theme } from 'antd'
 import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -24,9 +24,13 @@ interface Props {
   khiHetCho?: (ngay: Dayjs | null) => ReactNode
 }
 
+/** Đặt trước tối đa bao nhiêu ngày (BR02). */
+const SO_NGAY_DAT_TRUOC = 30
+
 /** Chọn ngày (chỉ ngày còn chỗ trong 30 ngày tới, BR02) rồi chọn khung giờ theo ca. */
 export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQuaMaKg, maBn, boQuaMaLk, khiHetCho }: Props) {
   const { token } = theme.useToken()
+  const { message } = App.useApp()
   const [ngayTrong, setNgayTrong] = useState<NgayTrong[] | null>(null)
   const [ngay, setNgay] = useState<Dayjs | null>(vangLai ? dayjs() : null)
   const [khung, setKhung] = useState<KhungGio[] | null>(null)
@@ -151,6 +155,23 @@ export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQ
     return <Empty description="Không còn lịch trống trong 30 ngày tới" />
   }
 
+  /** Vì sao ngày d không chọn được, để báo khi người dùng bấm vào ô ngày bị khóa trên lịch. */
+  const lyDoKhongChon = (d: Dayjs) => {
+    const homNay = dayjs().startOf('day')
+    const ai = maBs ? 'Bác sĩ đã chọn' : 'Chuyên khoa này'
+    if (d.isBefore(homNay, 'day')) return 'Ngày này đã qua, không thể đặt lịch.'
+    if (d.isAfter(homNay.add(SO_NGAY_DAT_TRUOC, 'day'), 'day')) return `Chỉ đặt lịch trước tối đa ${SO_NGAY_DAT_TRUOC} ngày.`
+    if (soKhung.get(d.format('YYYY-MM-DD')) === 0) {
+      return `${thuNgay(d)} đã kín lịch: mọi khung giờ đều có người đặt. Vui lòng chọn ngày khác${maBs ? ' hoặc bác sĩ khác' : ''}.`
+    }
+    if (d.isSame(homNay, 'day')) {
+      return `Hôm nay không còn khung giờ nào để đặt: các ca khám hôm nay đã qua giờ hoặc ${ai.toLowerCase()} không có lịch khám hôm nay. Vui lòng chọn ngày khác.`
+    }
+    if (d.day() === 0) return 'Phòng khám nghỉ Chủ nhật, không có lịch khám.'
+    return `${ai} chưa có lịch khám ${thuNgay(d)}. Vui lòng chọn ngày khác.`
+  }
+  const baoKhongChon = (d: Dayjs) => message.warning({ content: lyDoKhongChon(d), key: 'ngay-khong-chon', duration: 4 })
+
   const soConTrong = ngay ? soKhung.get(ngay.format('YYYY-MM-DD')) : undefined
 
   return (
@@ -167,21 +188,27 @@ export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQ
           placeholder="Chọn hoặc gõ ngày, VD: 12/11"
           format="DD/MM/YYYY"
           minDate={dayjs().startOf('day')}
-          maxDate={dayjs().add(30, 'day').endOf('day')}
+          maxDate={dayjs().add(SO_NGAY_DAT_TRUOC, 'day').endOf('day')}
           disabledDate={(d) => !chonDuoc(d)}
           showToday={false}
           onChange={(d) => {
             if (d && chonDuoc(d)) {
               setNgay(d)
               onChange(null)
+            } else if (d) {
+              // Gõ tay một ngày không đặt được: báo lý do thay vì im lặng bỏ qua
+              baoKhongChon(d)
             }
           }}
           cellRender={(d, info) => {
             if (info.type !== 'date' || !dayjs.isDayjs(d)) return info.originNode
             const n = soKhung.get(d.format('YYYY-MM-DD'))
             const chon = ngay?.isSame(d, 'day')
+            // Ô ngày bị khóa: lịch không phản hồi khi bấm, nên tự báo lý do
+            const khoa = !chonDuoc(d)
             return (
-              <div className="ant-picker-cell-inner" style={{ height: 'auto', lineHeight: 1.15, padding: '2px 4px', minWidth: 30 }}>
+              <div className="ant-picker-cell-inner" style={{ height: 'auto', lineHeight: 1.15, padding: '2px 4px', minWidth: 30 }}
+                title={khoa ? lyDoKhongChon(d) : undefined} onClick={khoa ? () => baoKhongChon(d) : undefined}>
                 <div>{d.date()}</div>
                 <div style={{ fontSize: 9, minHeight: 10, color: chon ? '#fff' : n === 0 ? token.colorError : token.colorSuccess }}>
                   {n === 0 ? 'Kín' : n || ''}

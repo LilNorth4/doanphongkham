@@ -42,6 +42,7 @@ const HangChoCls = lazy(() => import('@/pages/can-lam-sang/HangChoCls'))
 // Bác sĩ
 const LichKham = lazy(() => import('@/pages/bac-si/LichKham'))
 const KhamBenh = lazy(() => import('@/pages/bac-si/KhamBenh'))
+const LichSuKham = lazy(() => import('@/pages/bac-si/LichSuKham'))
 // Lịch làm việc
 const DangKyCa = lazy(() => import('@/pages/lich-lam-viec/DangKyCa'))
 const DuyetDangKyCa = lazy(() => import('@/pages/lich-lam-viec/DuyetDangKyCa'))
@@ -99,6 +100,7 @@ const privateRoutes: RouteItem[] = [
   { path: '/quan-ly/gop-y', element: <CanDangNhap quyen="GOP_Y.XU_LY"><GopY /></CanDangNhap> },
   { path: '/can-lam-sang', element: <CanDangNhap quyen="CLS.THUC_HIEN"><HangChoCls /></CanDangNhap> },
   { path: '/bac-si/lich-kham', element: <CanDangNhap quyen="KHAM.THUC_HIEN"><LichKham /></CanDangNhap> },
+  { path: '/bac-si/lich-su-kham', element: <CanDangNhap quyen="KHAM.THUC_HIEN"><LichSuKham /></CanDangNhap> },
   { path: '/bac-si/kham/:maLk', element: <CanDangNhap quyen={['KHAM.THUC_HIEN', 'KHAM.XEM']}><KhamBenh /></CanDangNhap> },
   { path: '/lich-lam-viec', element: <CanDangNhap quyen="LICH_LV.XEM"><LichLamViec /></CanDangNhap> },
   { path: '/lich-lam-viec/dang-ky', element: <CanDangNhap quyen="LICH_LV.DANG_KY"><DangKyCa /></CanDangNhap> },

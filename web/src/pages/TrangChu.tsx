@@ -1,43 +1,14 @@
 import {
-  AppstoreOutlined, ArrowRightOutlined, CalendarOutlined, ClusterOutlined, CheckCircleTwoTone, ClockCircleOutlined, FileProtectOutlined, FileSearchOutlined, FormOutlined, GlobalOutlined, MedicineBoxOutlined,
+  AppstoreOutlined, ArrowRightOutlined, BarChartOutlined, CalendarOutlined, ClusterOutlined, ClockCircleOutlined, FileProtectOutlined, FileSearchOutlined, FormOutlined, GlobalOutlined, HistoryOutlined, MedicineBoxOutlined,
   PhoneOutlined, SafetyCertificateOutlined, ScheduleOutlined, SolutionOutlined, TeamOutlined,
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
-import { Button, Card, Col, Empty, Flex, Row, Typography, theme } from 'antd'
+import { Button, Card, Col, Flex, Row, Typography, theme } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import BannerAnh from '@/components/BannerAnh'
 import { ANH } from '@/lib/anh'
 import { usePhien } from '@/lib/auth'
 import { TEN_PHONG_KHAM, thuNgay } from '@/lib/hangSo'
-
-// Tên quyền theo bảng Quyen trong backend/src/main/resources/db/migration/V1__tao_bang.sql
-const TEN_QUYEN: Record<string, string> = {
-  'TAI_KHOAN.QUAN_LY': 'Quản lý tài khoản người dùng',
-  'VAI_TRO.QUAN_LY': 'Quản lý vai trò và quyền',
-  'NHAT_KY.XEM': 'Xem nhật ký truy cập hồ sơ',
-  'DANH_MUC.QUAN_LY': 'Quản lý danh mục',
-  'MAT_BANG.QUAN_LY': 'Quản lý sơ đồ mặt bằng',
-  'LICH_LV.QUAN_LY': 'Tạo, duyệt ca làm việc',
-  'LICH_LV.DANG_KY': 'Đăng ký ca làm việc',
-  'KHUNG_GIO.KHOA': 'Khóa, mở khung giờ',
-  'LICH_LV.XEM': 'Xem lịch làm việc',
-  'LICH_HEN.DAT': 'Đặt, hủy, đổi lịch khám',
-  'LICH_HEN.DUYET': 'Duyệt, từ chối, hủy lịch hẹn',
-  'TIEP_DON.CHECK_IN': 'Check-in, kiểm tra BHYT',
-  'BENH_NHAN.QUAN_LY': 'Quản lý hồ sơ bệnh nhân',
-  'KHAM.THUC_HIEN': 'Khám, ghi hồ sơ bệnh án',
-  'KHAM.CHI_DINH': 'Chỉ định cận lâm sàng',
-  'KHAM.KE_DON': 'Kê đơn thuốc',
-  'HO_SO.XEM_CUA_MINH': 'Xem hồ sơ sức khỏe cá nhân',
-  'DANH_GIA.GUI': 'Đánh giá, gửi góp ý',
-  'THANH_TOAN.THU': 'Thu tiền, thanh toán hóa đơn',
-  'HOA_DON.HUY': 'Hủy hóa đơn',
-  'THONG_KE.XEM': 'Xem thống kê, xuất báo cáo',
-  'GOP_Y.XU_LY': 'Xử lý góp ý, khiếu nại',
-  'CHATBOT.TRI_THUC': 'Quản lý dữ liệu tri thức',
-  'AI.TU_VAN': 'Tư vấn sức khỏe sau khám',
-  'CLS.THUC_HIEN': 'Tiếp nhận, trả kết quả cận lâm sàng',
-}
 
 function loiChao() {
   const gio = new Date().getHours()
@@ -51,10 +22,12 @@ const LOI_TAT = [
   { quyen: 'LICH_HEN.DUYET', duong: '/le-tan/lich-hen', icon: <SolutionOutlined />, ten: 'Quản lý lịch hẹn', moTa: 'Duyệt lịch, check-in bệnh nhân' },
   { quyen: 'LICH_HEN.DUYET', duong: '/le-tan/dat-lich', icon: <PhoneOutlined />, ten: 'Đặt lịch hộ', moTa: 'Điện thoại, tin nhắn, vãng lai' },
   { quyen: 'KHAM.THUC_HIEN', duong: '/bac-si/lich-kham', icon: <FormOutlined />, ten: 'Lịch khám', moTa: 'Gọi bệnh nhân, khám, kê đơn, chỉ định CLS' },
+  { quyen: 'KHAM.THUC_HIEN', duong: '/bac-si/lich-su-kham', icon: <HistoryOutlined />, ten: 'Lịch sử khám', moTa: 'Bệnh nhân đã khám, đơn thuốc, cận lâm sàng' },
   { quyen: 'TAI_KHOAN.QUAN_LY', duong: '/quan-ly/tai-khoan', icon: <TeamOutlined />, ten: 'Quản lý tài khoản', moTa: 'Nhân viên, bệnh nhân, khóa, mật khẩu' },
   { quyen: 'VAI_TRO.QUAN_LY', duong: '/quan-ly/phan-quyen', icon: <SafetyCertificateOutlined />, ten: 'Phân quyền', moTa: 'Quyền của từng vai trò' },
   { quyen: 'DANH_MUC.QUAN_LY', duong: '/quan-ly/danh-muc', icon: <AppstoreOutlined />, ten: 'Danh mục', moTa: 'Chuyên khoa, phòng, dịch vụ, thuốc, ICD' },
   { quyen: 'MAT_BANG.QUAN_LY', duong: '/quan-ly/mat-bang', icon: <ClusterOutlined />, ten: 'Sơ đồ mặt bằng', moTa: 'Vị trí phòng, đường đi, chỉ đường' },
+  { quyen: 'THONG_KE.XEM', duong: '/quan-ly/thong-ke', icon: <BarChartOutlined />, ten: 'Thống kê', moTa: 'Lượt khách, doanh thu, giờ đông khách' },
   { quyen: 'NHAT_KY.XEM', duong: '/quan-ly/nhat-ky', icon: <FileSearchOutlined />, ten: 'Nhật ký hệ thống', moTa: 'Thao tác quản trị, truy cập hồ sơ' },
 ]
 
@@ -131,18 +104,6 @@ export default function TrangChu() {
           </Card>
         </Col>
       )}
-      <Col span={24}>
-        <Card title="Chức năng của bạn">
-          {nguoiDung.Quyen.length === 0 && <Empty description="Vai trò chưa được cấp quyền nào" />}
-          <Row gutter={[12, 12]}>
-            {nguoiDung.Quyen.map((q) => (
-              <Col key={q} xs={24} sm={12} lg={8}>
-                <CheckCircleTwoTone twoToneColor={token.colorPrimary} /> {TEN_QUYEN[q] ?? q}
-              </Col>
-            ))}
-          </Row>
-        </Card>
-      </Col>
       {laBenhNhan && (
         <Col span={24}>
           <section className="lien-he">

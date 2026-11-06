@@ -26,7 +26,10 @@ public class ThongKeService {
 
     /** Lượt khám bệnh nhân đã đến (đã check-in trở đi, trừ hủy / vắng). */
     private static final List<String> DA_DEN = List.of("DA_CHECK_IN", "DANG_KHAM", "CHO_CLS", "DA_CO_KET_QUA", "HOAN_THANH");
-    public static final List<String> LOAI = List.of("LUOT_KHAM", "DOANH_THU", "HUY_VANG", "HIEU_SUAT", "THOI_GIAN_CHO");
+    public static final List<String> LOAI = List.of("LUOT_KHAM", "DOANH_THU", "HUY_VANG", "HIEU_SUAT", "THOI_GIAN_CHO",
+            "GIO_DONG_KHACH");
+    /** Giờ làm việc của phòng khám: biểu đồ giờ luôn đủ các mốc này dù không có lượt nào. */
+    private static final int GIO_MO_CUA = 7, GIO_DONG_CUA = 17;
 
     private final TruyVan tv;
     private final DongHo dongHo;
@@ -115,6 +118,7 @@ public class ThongKeService {
             case "DOANH_THU" -> doanhThuTheoNgay(kq, tu, den, loc);
             case "HUY_VANG" -> huyVang(kq, tu, den, loc);
             case "HIEU_SUAT" -> hieuSuat(kq, tu, den, loc);
+            case "GIO_DONG_KHACH" -> gioDongKhach(kq, tu, den, loc);
             default -> thoiGianCho(kq, tu, den, loc);
         }
         return kq;
@@ -189,6 +193,46 @@ public class ThongKeService {
         kq.put("TongHop", tv.mot("SELECT " + cot + tu_, ts.toArray()));
     }
 
+    /**
+     * Khoảng thời gian đông khách: số lượt đã đến theo giờ trong ngày, theo thứ trong tuần và theo từng ô thứ × giờ.
+     * Giờ lấy từ lúc check-in; lượt chưa có giờ check-in thì lấy giờ bắt đầu của khung giờ đã đặt.
+     */
+    private void gioDongKhach(Map<String, Object> kq, LocalDate tu, LocalDate den, BoLoc loc) {
+        List<Object> ts = new ArrayList<>(List.of(DA_DEN, tu, den));
+        String dk = dieuKien(loc, ts);
+        String gio = "COALESCE(HOUR(lk.ThoiDiemCheckIn), HOUR(kg.GioBatDau))";
+        String nguon = " FROM LuotKham lk JOIN NhanVien bs ON bs.MaNV = lk.MaBS LEFT JOIN KhungGio kg ON kg.MaKG = lk.MaKG"
+                + " WHERE lk.TrangThai IN (?) AND lk.NgayKham BETWEEN ? AND ?" + dk;
+        List<Map<String, Object>> theoGio = tv.ds("SELECT " + gio + " AS Gio, COUNT(*) AS SoLuot" + nguon
+                + " GROUP BY Gio HAVING Gio IS NOT NULL ORDER BY Gio", ts.toArray());
+        kq.put("TheoGio", duGio(theoGio));
+        // WEEKDAY: 0 = thứ Hai ... 6 = Chủ nhật
+        kq.put("TheoThu", tv.ds("SELECT WEEKDAY(lk.NgayKham) AS Thu, COUNT(*) AS SoLuot, COUNT(DISTINCT lk.NgayKham) AS SoNgay"
+                + nguon + " GROUP BY Thu ORDER BY Thu", ts.toArray()));
+        kq.put("TheoThuGio", tv.ds("SELECT WEEKDAY(lk.NgayKham) AS Thu, " + gio + " AS Gio, COUNT(*) AS SoLuot" + nguon
+                + " GROUP BY Thu, Gio HAVING Gio IS NOT NULL", ts.toArray()));
+        kq.put("TongHop", tv.mot("SELECT COUNT(*) AS SoLuot, COUNT(DISTINCT lk.NgayKham) AS SoNgay" + nguon, ts.toArray()));
+    }
+
+    /** Đủ các giờ từ giờ mở cửa đến giờ đóng cửa (và các giờ ngoài khoảng đó nếu có lượt). */
+    private static List<Map<String, Object>> duGio(List<Map<String, Object>> ds) {
+        Map<Integer, Map<String, Object>> theoGio = new LinkedHashMap<>();
+        ds.forEach(r -> theoGio.put(((Number) r.get("Gio")).intValue(), r));
+        int dau = Math.min(GIO_MO_CUA, theoGio.keySet().stream().min(Integer::compare).orElse(GIO_MO_CUA));
+        int cuoi = Math.max(GIO_DONG_CUA, theoGio.keySet().stream().max(Integer::compare).orElse(GIO_DONG_CUA));
+        List<Map<String, Object>> kq = new ArrayList<>();
+        for (int g = dau; g <= cuoi; g++) {
+            Map<String, Object> r = theoGio.get(g);
+            if (r == null) {
+                r = new LinkedHashMap<>();
+                r.put("Gio", g);
+                r.put("SoLuot", 0);
+            }
+            kq.add(r);
+        }
+        return kq;
+    }
+
     /** Doanh thu theo ngày thu tiền: tạm thu CLS, thu hóa đơn, tiền đã hoàn; lọc theo bác sĩ / chuyên khoa của lượt khám. */
     private void doanhThuTheoNgay(Map<String, Object> kq, LocalDate tu, LocalDate den, BoLoc loc) {
         LocalDateTime a = tu.atStartOfDay(), b = den.plusDays(1).atStartOfDay();
@@ -221,10 +265,11 @@ public class ThongKeService {
                       JOIN LuotKham lk ON lk.MaLK = COALESCE(bl.MaLK, h.MaLK) JOIN NhanVien bs ON bs.MaNV = lk.MaBS
                       WHERE p.TrangThai = 'DA_HOAN' AND p.ThoiDiemHoan >= ? AND p.ThoiDiemHoan < ?) x
                 WHERE 1 = 1""" + dk;
-        String cot = "COALESCE(SUM(x.TamThu), 0) AS TamThu, COALESCE(SUM(x.HoaDon), 0) AS HoaDon, "
+        // Tiền CLS nay thu cùng hóa đơn cuối buổi: gộp khoản tạm thu cũ vào "Đã thu" để số liệu cũ, mới cộng được với nhau
+        String cot = "COALESCE(SUM(x.TamThu + x.HoaDon), 0) AS DaThu, COALESCE(SUM(x.TamThu), 0) AS TamThu, COALESCE(SUM(x.HoaDon), 0) AS HoaDon, "
                 + "COALESCE(SUM(x.HoanTien), 0) AS HoanTien, COALESCE(SUM(x.TamThu + x.HoaDon - x.HoanTien), 0) AS Thuan";
         kq.put("TheoNgay", duNgay(tv.ds("SELECT x.Ngay, " + cot + " " + nguon + " GROUP BY x.Ngay", ts.toArray()),
-                tu, den, List.of("TamThu", "HoaDon", "HoanTien", "Thuan")));
+                tu, den, List.of("DaThu", "TamThu", "HoaDon", "HoanTien", "Thuan")));
         kq.put("TheoHinhThuc", tv.ds("SELECT x.HinhThuc AS Nhom, " + cot + " " + nguon
                 + " GROUP BY x.HinhThuc ORDER BY Thuan DESC", ts.toArray()));
         kq.put("TongHop", tv.mot("SELECT " + cot + " " + nguon, ts.toArray()));

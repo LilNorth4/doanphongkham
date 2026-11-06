@@ -85,7 +85,9 @@ public class DanhMucController {
                            @JsonProperty("gio_lam_viec") String gioLamViec, String hotline, String email,
                            @JsonProperty("ma_ngan_hang") String maNganHang,
                            @JsonProperty("so_tai_khoan") String soTaiKhoan,
-                           @JsonProperty("ten_tai_khoan") String tenTaiKhoan) {
+                           @JsonProperty("ten_tai_khoan") String tenTaiKhoan,
+                           @JsonProperty("link_zalo") String linkZalo,
+                           @JsonProperty("link_messenger") String linkMessenger) {
     }
 
     public record Tang(@JsonProperty("so_tang") Integer soTang, @JsonProperty("ten_tang") String tenTang,
@@ -320,7 +322,8 @@ public class DanhMucController {
     @CanQuyen(DANH_MUC)
     public Map<String, Object> luuThongTin(@RequestBody ThongTin b, NguoiDung nd) {
         thuocIcd.luuThongTin(new DanhMucThuocService.ThongTin(b.tenPhongKham(), b.gioiThieu(), b.diaChi(), b.gioLamViec(),
-                b.hotline(), b.email(), b.maNganHang(), b.soTaiKhoan(), b.tenTaiKhoan()), nd.maTK());
+                b.hotline(), b.email(), b.maNganHang(), b.soTaiKhoan(), b.tenTaiKhoan(), b.linkZalo(), b.linkMessenger()),
+                nd.maTK());
         return XacThucController.OK;
     }
 
