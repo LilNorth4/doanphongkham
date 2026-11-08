@@ -9,6 +9,7 @@ import BannerAnh from '@/components/BannerAnh'
 import { ANH } from '@/lib/anh'
 import { usePhien } from '@/lib/auth'
 import { TEN_PHONG_KHAM, thuNgay } from '@/lib/hangSo'
+import { docHotline, useHotline } from '@/lib/lienHe'
 
 function loiChao() {
   const gio = new Date().getHours()
@@ -42,6 +43,7 @@ const LY_DO = [
 export default function TrangChu() {
   const { nguoiDung } = usePhien()
   const navigate = useNavigate()
+  const hotline = useHotline()
   const { token } = theme.useToken()
   if (!nguoiDung) return null
   const loiTat = LOI_TAT.filter((l) => nguoiDung.Quyen.includes(l.quyen))
@@ -67,7 +69,7 @@ export default function TrangChu() {
                 </Button>
               )}
               {laBenhNhan && (
-                <Button size="large" className="nut-vien-trang" icon={<PhoneOutlined />} href="tel:19001234">1900 1234</Button>
+                <Button size="large" className="nut-vien-trang" icon={<PhoneOutlined />} href={`tel:${hotline}`}>{docHotline(hotline)}</Button>
               )}
             </Flex>
           </div>
@@ -109,7 +111,7 @@ export default function TrangChu() {
           <section className="lien-he">
             <strong>{TEN_PHONG_KHAM}</strong>
             <Flex wrap gap="12px 32px">
-              <span><PhoneOutlined /> Hotline: 1900 1234</span>
+              <span><PhoneOutlined /> Hotline: {docHotline(hotline)}</span>
               <span><ClockCircleOutlined /> Thứ 2 – Thứ 7: 7h00–11h30, 13h30–17h00</span>
               <span><GlobalOutlined /> Đặt lịch trực tuyến 24/7</span>
             </Flex>

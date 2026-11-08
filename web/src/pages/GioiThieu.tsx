@@ -11,6 +11,7 @@ import { ANH, anhChuyenKhoa } from '@/lib/anh'
 import { api, type ChuyenKhoa, type ThongTinLienHe } from '@/lib/api'
 import { usePhien } from '@/lib/auth'
 import { TEN_PHONG_KHAM } from '@/lib/hangSo'
+import { docHotline as docSo, HOTLINE_MAC_DINH, linkBanDo } from '@/lib/lienHe'
 
 // Dùng khi chưa tải được danh sách từ máy chủ (khớp dữ liệu mẫu bảng ChuyenKhoa)
 const CK_MAC_DINH: ChuyenKhoa[] = [
@@ -56,8 +57,6 @@ const MENU = [
   { id: 'lien-he', ten: 'Liên hệ' },
 ]
 
-/** Hotline 19001234 → "1900 1234" cho dễ đọc; số khác giữ nguyên. */
-const docSo = (s: string) => (/^1[89]00\d{4}$/.test(s) ? `${s.slice(0, 4)} ${s.slice(4)}` : s)
 
 const cuonToi = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
@@ -97,7 +96,7 @@ export default function GioiThieu() {
     return () => window.removeEventListener('scroll', kiem)
   }, [])
 
-  const hotline = tt?.Hotline ?? '19001234'
+  const hotline = tt?.Hotline || HOTLINE_MAC_DINH
   const tenPk = tt?.TenPhongKham ?? TEN_PHONG_KHAM
   // Chưa đăng nhập thì mọi nút đặt lịch đưa sang đăng ký; đã đăng nhập thì vào thẳng trang đặt lịch
   // Khách chưa đăng nhập: đưa tới trang đăng nhập (có sẵn nút đăng ký), xong thì quay lại đặt lịch
@@ -304,7 +303,7 @@ export default function GioiThieu() {
             {tt?.GioiThieu && <p>{tt.GioiThieu}</p>}
           </div>
           <ul>
-            {tt?.DiaChi && <li><EnvironmentOutlined /> {tt.DiaChi}</li>}
+            {tt?.DiaChi && <li><EnvironmentOutlined /> <a href={linkBanDo(tt.DiaChi)} target="_blank" rel="noopener noreferrer" title="Xem đường đi trên Google Maps">{tt.DiaChi}</a></li>}
             <li><PhoneOutlined /> Hotline: <a href={`tel:${hotline}`}>{docSo(hotline)}</a></li>
             {tt?.Email && <li><MailOutlined /> <a href={`mailto:${tt.Email}`}>{tt.Email}</a></li>}
             {tt?.GioLamViec && <li><ClockCircleOutlined /> {tt.GioLamViec}</li>}

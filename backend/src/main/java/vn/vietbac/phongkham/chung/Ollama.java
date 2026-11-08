@@ -28,6 +28,8 @@ import tools.jackson.databind.ObjectMapper;
 public class Ollama {
 
     private static final Duration KIEM_TRA_LAI = Duration.ofSeconds(60);
+    /** Cửa sổ ngữ cảnh dùng chung cho mọi lời gọi: đổi num_ctx giữa các lời gọi buộc Ollama nạp lại mô hình (chậm). */
+    static final int SO_TOKEN_NGU_CANH = 8192;
 
     private final ObjectMapper json;
     private final String url;
@@ -133,12 +135,39 @@ public class Ollama {
                     "stream", false,
                     "keep_alive", "30m",
                     // Nhiệt độ thấp: trả lời bám tài liệu, ít bịa
-                    "options", Map.of("temperature", 0.2, "num_ctx", 8192)), Duration.ofSeconds(150));
+                    "options", Map.of("temperature", 0.2, "num_ctx", SO_TOKEN_NGU_CANH)), Duration.ofSeconds(150));
             String text = json.readTree(kq).path("message").path("content").asString("").strip();
             return text.isEmpty() ? Optional.empty() : Optional.of(text);
         } catch (IOException | RuntimeException e) {
             log.warn("Ollama trả lời lỗi: {}", e.getMessage());
             sanSang = false;
+            return Optional.empty();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Trả lời đúng một đối tượng JSON theo lược đồ (Ollama ép định dạng đầu ra), nhiệt độ 0 để cùng câu luôn ra cùng
+     * kết quả; dùng cho phân loại đánh giá, góp ý. Cùng num_ctx với trò chuyện để Ollama không phải nạp lại mô hình.
+     */
+    public Optional<String> json(List<Map<String, String>> tinNhan, Map<String, Object> luocDo) {
+        if (url.isEmpty()) {
+            return Optional.empty();
+        }
+        try {
+            String kq = gui("POST", "/api/chat", Map.of(
+                    "model", moHinh,
+                    "messages", tinNhan,
+                    "stream", false,
+                    "format", luocDo,
+                    "keep_alive", "30m",
+                    "options", Map.of("temperature", 0, "num_ctx", SO_TOKEN_NGU_CANH)), Duration.ofSeconds(90));
+            String text = json.readTree(kq).path("message").path("content").asString("").strip();
+            return text.isEmpty() ? Optional.empty() : Optional.of(text);
+        } catch (IOException | RuntimeException e) {
+            log.warn("Ollama phân loại lỗi: {}", e.getMessage());
             return Optional.empty();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

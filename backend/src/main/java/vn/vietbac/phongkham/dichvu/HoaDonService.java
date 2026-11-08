@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,7 +18,6 @@ import vn.vietbac.phongkham.chung.BaoHiemYTe;
 import vn.vietbac.phongkham.chung.DongHo;
 import vn.vietbac.phongkham.chung.KhongTimThay;
 import vn.vietbac.phongkham.chung.LoiNghiepVu;
-import vn.vietbac.phongkham.chung.LoiQuyen;
 import vn.vietbac.phongkham.chung.MoMo;
 import vn.vietbac.phongkham.chung.TruyVan;
 

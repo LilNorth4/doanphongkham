@@ -4,11 +4,10 @@ import { Link } from 'react-router-dom'
 import { api, type ChuyenKhoa, type ThongTinLienHe } from '@/lib/api'
 import { usePhien } from '@/lib/auth'
 import { TEN_PHONG_KHAM } from '@/lib/hangSo'
+import { docHotline as docSo, linkBanDo } from '@/lib/lienHe'
 
 interface DuongDan { ten: string; den: string }
 
-/** Hotline 19001234 → "1900 1234" cho dễ đọc; số khác giữ nguyên. */
-const docSo = (s: string) => (/^1[89]00\d{4}$/.test(s) ? `${s.slice(0, 4)} ${s.slice(4)}` : s)
 
 /**
  * Chân trang chung của mọi trang sau đăng nhập: giới thiệu và liên hệ phòng khám, chuyên khoa,
@@ -66,7 +65,7 @@ export default function ChanTrang() {
           </Link>
           {tt?.GioiThieu && <p className="chan-trang-mo-ta">{tt.GioiThieu}</p>}
           <ul className="chan-trang-lien-he">
-            {tt?.DiaChi && <li><EnvironmentOutlined aria-hidden /><span><b>Địa chỉ:</b> {tt.DiaChi}</span></li>}
+            {tt?.DiaChi && <li><EnvironmentOutlined aria-hidden /><span><b>Địa chỉ:</b> <a href={linkBanDo(tt.DiaChi)} target="_blank" rel="noopener noreferrer" title="Xem đường đi trên Google Maps">{tt.DiaChi}</a></span></li>}
             {hotline && <li><PhoneOutlined aria-hidden /><span><b>Hotline:</b> <a href={`tel:${hotline}`}>{docSo(hotline)}</a></span></li>}
             {tt?.Email && <li><MailOutlined aria-hidden /><span><b>Email:</b> <a href={`mailto:${tt.Email}`}>{tt.Email}</a></span></li>}
             {tt?.GioLamViec && <li><ClockCircleOutlined aria-hidden /><span><b>Giờ làm việc:</b> {tt.GioLamViec}</span></li>}

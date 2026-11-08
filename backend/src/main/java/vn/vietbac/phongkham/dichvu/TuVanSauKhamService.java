@@ -8,12 +8,15 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Service;
 
 import tools.jackson.databind.ObjectMapper;
 import vn.vietbac.phongkham.chung.KhongTimThay;
 import vn.vietbac.phongkham.chung.LoiNghiepVu;
+import vn.vietbac.phongkham.chung.Ollama;
 import vn.vietbac.phongkham.chung.TroLyAI;
 import vn.vietbac.phongkham.chung.TroLyLuat;
 import vn.vietbac.phongkham.chung.TruyVan;
@@ -21,8 +24,9 @@ import vn.vietbac.phongkham.xacthuc.NguoiDung;
 
 /**
  * UC14.2: bệnh nhân chọn "Hỏi AI về kết quả này" ở một lần khám đã hoàn tất. Hệ thống gom dữ liệu lượt khám đã bỏ định
- * danh (BR14: không họ tên, SĐT, địa chỉ, CCCD, số thẻ), nhờ Claude tóm tắt dễ hiểu theo ràng buộc BR13; không có khóa
- * Claude hoặc Claude lỗi thì tóm tắt bằng luật. Câu hỏi tiếp theo đi qua trợ lý sức khỏe trong cùng hội thoại.
+ * danh (BR14: không họ tên, SĐT, địa chỉ, CCCD, số thẻ), nhờ Claude tóm tắt dễ hiểu theo ràng buộc BR13. Không có khóa
+ * Claude: số liệu tóm tắt bằng mã nguồn (chính xác), mô hình trên máy (Ollama) viết thêm lời khuyên chăm sóc; không có
+ * cả hai thì chỉ tóm tắt bằng luật. Câu hỏi tiếp theo đi qua trợ lý sức khỏe trong cùng hội thoại.
  */
 @Service
 public class TuVanSauKhamService {
@@ -35,14 +39,16 @@ public class TuVanSauKhamService {
     private final NguoiThanService nguoiThan;
     private final TroLySucKhoeService troLy;
     private final TroLyAI ai;
+    private final Ollama ollama;
     private final ObjectMapper json;
 
     public TuVanSauKhamService(TruyVan tv, NguoiThanService nguoiThan, TroLySucKhoeService troLy, TroLyAI ai,
-                               ObjectMapper json) {
+                               Ollama ollama, ObjectMapper json) {
         this.tv = tv;
         this.nguoiThan = nguoiThan;
         this.troLy = troLy;
         this.ai = ai;
+        this.ollama = ollama;
         this.json = json;
     }
 
@@ -65,10 +71,40 @@ public class TuVanSauKhamService {
                 + "\nHãy tóm tắt bằng ngôn ngữ dễ hiểu: chỉ số nào bình thường, chỉ số nào cần lưu ý và vì sao, kết luận "
                 + "chẩn đoán hình ảnh, cách dùng thuốc theo đơn, lời dặn và ngày tái khám. Không đưa chẩn đoán mới, không đề "
                 + "xuất đổi thuốc hay liều. Kết thúc bằng lưu ý thông tin chỉ mang tính tham khảo.";
-        String nguon = ai.batAI() ? "AI" : "LUAT";
+        boolean llm = !ai.batAI() && ollama.sanSang();
+        String nguon = ai.batAI() ? "AI" : llm ? "LLM" : "LUAT";
         return troLy.ghiHoiDap(nd, (Integer) lk.get("MaBN"), cau, lichSu -> ai.traLoi(lichSu, yeuCau, ten -> "{}")
                 .map(t -> new TroLyAI.TraLoi(t.noiDung(), goiY))
-                .orElseGet(() -> new TroLyAI.TraLoi(tomTatLuat(duLieu), goiY)), nguon);
+                .orElseGet(() -> new TroLyAI.TraLoi(llm ? kemLoiKhuyen(duLieu) : tomTatLuat(duLieu), goiY)), nguon);
+    }
+
+    private static final Pattern CHU_HAN = Pattern.compile("[\\u3040-\\u30ff\\u4e00-\\u9fff]");
+    private static final String CAU_CUOI = "Bạn có thể hỏi tiếp về chế độ ăn uống, sinh hoạt phù hợp với kết quả này.";
+
+    /**
+     * Tóm tắt số liệu bằng mã nguồn (không để mô hình chép sai số), rồi nhờ mô hình trên máy viết mục lời khuyên chăm sóc
+     * dựa trên chẩn đoán, chỉ số bất thường và lời dặn. Mô hình lỗi hoặc lẫn chữ Hán thì giữ bản tóm tắt bằng luật.
+     */
+    private String kemLoiKhuyen(Map<String, Object> duLieu) {
+        String tomTat = tomTatLuat(duLieu);
+        String yeuCau = "Tóm tắt kết quả lần khám (số liệu đã chính xác, đã hiển thị cho bệnh nhân):\n"
+                + tomTat.replace(LUU_Y, "").replace(CAU_CUOI, "").strip()
+                + "\n\nViết mục **Lời khuyên chăm sóc** gồm 3-6 ý ngắn (mỗi ý một dòng bắt đầu bằng \"- \") về ăn uống, sinh "
+                + "hoạt, theo dõi tại nhà và dấu hiệu cần đi khám lại, dựa đúng vào chẩn đoán, chỉ số cần lưu ý và lời dặn ở "
+                + "trên. Không nhắc lại số liệu, không đưa chẩn đoán mới, không nêu thuốc mới, không đổi liều thuốc đã kê. "
+                + "Viết hoàn toàn bằng tiếng Việt, xưng \"mình\", gọi \"bạn\", chỉ dùng **in đậm** và gạch đầu dòng.";
+        List<Map<String, String>> tin = List.of(Map.of("role", "system", "content",
+                        "Bạn là trợ lý sức khỏe của Phòng khám Đa khoa Việt Bắc, giải thích kết quả khám cho bệnh nhân."),
+                Map.of("role", "user", "content", yeuCau));
+        Optional<String> loiKhuyen = ollama.troChuyen(tin).filter(t -> !CHU_HAN.matcher(t).find());
+        if (loiKhuyen.isEmpty() || !tomTat.contains(CAU_CUOI)) {
+            return tomTat;
+        }
+        String them = loiKhuyen.get().strip();
+        if (!them.startsWith("**")) {
+            them = "**Lời khuyên chăm sóc**\n" + them;
+        }
+        return tomTat.replace(CAU_CUOI, them + "\n\n" + CAU_CUOI);
     }
 
     /** Dữ liệu lượt khám không kèm định danh: tuổi, giới, chẩn đoán, sinh hiệu, chỉ số, CĐHA, đơn thuốc, lời dặn. */

@@ -878,10 +878,10 @@ CREATE TABLE ThongBao (
   CHECK (MaTKNhan IS NOT NULL OR MaBN IS NOT NULL)
 ) ENGINE=InnoDB;
 
-CREATE TABLE GuiThongBao (                       -- gui qua Firebase / SMTP / nen tang nhan tin, thu lai toi da 3 lan
+CREATE TABLE GuiThongBao (                       -- hang cho email (GuiEmailService), thu lai toi da 3 lan
   MaGui     BIGINT AUTO_INCREMENT PRIMARY KEY,
   MaTB      BIGINT NOT NULL,
-  Kenh      ENUM('PUSH','EMAIL','TIN_NHAN') NOT NULL,
+  Kenh      ENUM('EMAIL') NOT NULL,
   TrangThai ENUM('CHO_GUI','DA_GUI','THAT_BAI') NOT NULL DEFAULT 'CHO_GUI',
   SoLanThu  TINYINT NOT NULL DEFAULT 0,
   LoiCuoi   VARCHAR(500),
@@ -1082,141 +1082,12 @@ CREATE TABLE KienThucYTe (
 -- =====================================================
 -- VIEW
 -- =====================================================
--- Lich trong (UC5.6, BR02: trong 30 ngay toi va truoc gio kham it nhat 2 gio)
-CREATE VIEW v_LichTrong AS
-SELECT kg.MaKG, kg.NgayKham, kg.GioBatDau, kg.GioKetThuc, ca.CaLam,
-       bs.MaNV AS MaBS, bs.HoTen AS BacSi, ck.MaCK, ck.TenCK, p.MaSoPhong, p.TenPhong
-FROM KhungGio kg
-JOIN CaLamViec  ca ON ca.MaCa   = kg.MaCa
-JOIN NhanVien   bs ON bs.MaNV   = ca.MaBS
-JOIN ChuyenKhoa ck ON ck.MaCK   = bs.MaCK
-JOIN Phong      p  ON p.MaPhong = ca.MaPhong
-WHERE kg.TrangThai = 'TRONG' AND bs.TrangThai = 'HOAT_DONG'
-  AND TIMESTAMP(kg.NgayKham, kg.GioBatDau) >= NOW() + INTERVAL 2 HOUR
-  AND kg.NgayKham <= CURDATE() + INTERVAL 30 DAY;
-
--- Hang cho kham hom nay cua tung bac si (UC8.1, UC7.12)
-CREATE VIEW v_HangDoiKham AS
-SELECT lk.MaLK, lk.MaLichHen, lk.MaBS, bs.HoTen AS BacSi, p.MaSoPhong, lk.SoThuTu, lk.ThuTuHangCho,
-       lk.TrangThai, lk.ThoiDiemCheckIn, lk.ThoiGianChoDuKien, lk.GioDuKienVaoKham,
-       bn.MaBN, bn.HoTen, bn.NgaySinh, bn.GioiTinh, lk.TrangThaiBHYT
-FROM LuotKham lk
-JOIN BenhNhan  bn ON bn.MaBN = lk.MaBN
-JOIN NhanVien  bs ON bs.MaNV = lk.MaBS
-JOIN KhungGio  kg ON kg.MaKG = lk.MaKG
-JOIN CaLamViec ca ON ca.MaCa = kg.MaCa
-JOIN Phong     p  ON p.MaPhong = ca.MaPhong
-WHERE lk.NgayKham = CURDATE()
-  AND lk.TrangThai IN ('DA_CHECK_IN','DANG_KHAM','CHO_CLS','DA_CO_KET_QUA');
-
--- Hang cho cac phong can lam sang (UC14.1, BR11)
-CREATE VIEW v_HangDoiCLS AS
-SELECT pcd.MaPCD, pcd.MaPhong, p.MaSoPhong, p.TenPhong, dv.TenDV, pcd.TrangThai,
-       pcd.ThoiDiemVaoHangCho, pcd.ThuTuGoiY, bn.HoTen, bn.NgaySinh, bn.GioiTinh,
-       bs.HoTen AS BacSiChiDinh, pcd.ChanDoanSoBo, pcd.YeuCau
-FROM PhieuChiDinh pcd
-JOIN LuotKham lk ON lk.MaLK = pcd.MaLK
-JOIN BenhNhan bn ON bn.MaBN = lk.MaBN
-JOIN DichVu   dv ON dv.MaDV = pcd.MaDV
-JOIN Phong    p  ON p.MaPhong = pcd.MaPhong
-JOIN NhanVien bs ON bs.MaNV = pcd.MaBSChiDinh
-WHERE pcd.TrangThai IN ('CHO_THUC_HIEN','DANG_THUC_HIEN');
-
--- Doanh thu theo ngay (UC11.3): hoa don da thanh toan
-CREATE VIEW v_DoanhThuNgay AS
-SELECT DATE(NgayThanhToan) AS Ngay, COUNT(*) AS SoHoaDon,
-       SUM(TongTien) AS TongTien, SUM(BHYTChiTra) AS BHYTChiTra,
-       SUM(BenhNhanTra) AS BenhNhanTra, SUM(DaTamThu) AS DaTamThu, SUM(ConPhaiThu) AS ThuCuoiLuot
-FROM HoaDon
-WHERE TrangThai = 'DA_THANH_TOAN'
-GROUP BY DATE(NgayThanhToan);
-
--- Ti le huy va vang mat theo ngay, kenh dat (UC11.4)
-CREATE VIEW v_TiLeHuyVangMat AS
-SELECT NgayKham, KenhDat, COUNT(*) AS TongLich,
-       SUM(TrangThai = 'DA_HUY')   AS SoHuy,
-       SUM(TrangThai = 'VANG_MAT') AS SoVangMat
-FROM LuotKham
-GROUP BY NgayKham, KenhDat;
-
--- Hieu suat bac si theo thang (UC11.5)
-CREATE VIEW v_HieuSuatBacSi AS
-SELECT DATE_FORMAT(lk.NgayKham, '%Y-%m') AS Thang, bs.MaNV AS MaBS, bs.HoTen AS BacSi, ck.TenCK,
-       COUNT(*)                          AS TongLich,
-       SUM(lk.TrangThai = 'HOAN_THANH')  AS SoLuotHoanThanh,
-       SUM(lk.TrangThai = 'VANG_MAT')    AS SoVangMat,
-       SUM(lk.TrangThai = 'DA_HUY')      AS SoHuy,
-       ROUND(AVG(CASE WHEN lk.TrangThai = 'HOAN_THANH'
-                      THEN TIMESTAMPDIFF(MINUTE, lk.ThoiDiemBatDauKham, lk.ThoiDiemKetThucKham) END), 1) AS PhutKhamTB,
-       ROUND(AVG(dg.DiemBacSi), 2)       AS DiemDanhGiaTB,
-       COUNT(dg.MaDG)                    AS SoDanhGia,
-       COALESCE(SUM(hd.TongTien), 0)     AS DoanhThu
-FROM LuotKham lk
-JOIN NhanVien   bs ON bs.MaNV = lk.MaBS
-JOIN ChuyenKhoa ck ON ck.MaCK = bs.MaCK
-LEFT JOIN DanhGia dg ON dg.MaLK = lk.MaLK
-LEFT JOIN HoaDon  hd ON hd.MaLK = lk.MaLK AND hd.TrangThai = 'DA_THANH_TOAN'
-GROUP BY Thang, bs.MaNV, bs.HoTen, ck.TenCK;
-
--- Thong ke luot kham theo ngay, chuyen khoa, bac si, kenh dat (UC11.2)
-CREATE VIEW v_ThongKeLuotKham AS
-SELECT lk.NgayKham, ck.MaCK, ck.TenCK, lk.MaBS, bs.HoTen AS BacSi, lk.KenhDat,
-       COUNT(*) AS TongLich,
-       SUM(lk.TrangThai = 'HOAN_THANH') AS HoanThanh,
-       SUM(lk.TrangThai IN ('DA_CHECK_IN','DANG_KHAM','CHO_CLS','DA_CO_KET_QUA')) AS DangXuLy,
-       SUM(lk.TrangThai = 'DA_HUY')     AS DaHuy,
-       SUM(lk.TrangThai = 'VANG_MAT')   AS VangMat,
-       SUM(lk.TrangThaiBHYT = 'HOP_LE') AS CoBHYT
-FROM LuotKham lk
-JOIN NhanVien bs   ON bs.MaNV = lk.MaBS
-JOIN ChuyenKhoa ck ON ck.MaCK = bs.MaCK
-GROUP BY lk.NgayKham, ck.MaCK, ck.TenCK, lk.MaBS, bs.HoTen, lk.KenhDat;
-
--- Diem danh gia trung binh theo tieu chi va ti le cam xuc theo thang (UC11.7)
-CREATE VIEW v_DanhGiaTheoThang AS
-SELECT DATE_FORMAT(ThoiGian, '%Y-%m') AS Thang, COUNT(*) AS SoDanhGia,
-       ROUND(AVG(DiemBacSi), 2)          AS BacSi,
-       ROUND(AVG(DiemThoiGianCho), 2)    AS ThoiGianCho,
-       ROUND(AVG(DiemThuTucTiepDon), 2)  AS ThuTucTiepDon,
-       ROUND(AVG(DiemThaiDoNhanVien), 2) AS ThaiDoNhanVien,
-       ROUND(AVG(DiemCoSoVatChat), 2)    AS CoSoVatChat,
-       ROUND(AVG(DiemDichVuCLS), 2)      AS DichVuCLS,
-       ROUND(AVG(DiemChiPhi), 2)         AS ChiPhi,
-       SUM(CamXuc = 'TICH_CUC')   AS TichCuc,
-       SUM(CamXuc = 'TRUNG_TINH') AS TrungTinh,
-       SUM(CamXuc = 'TIEU_CUC')   AS TieuCuc
-FROM DanhGia
-GROUP BY Thang;
-
 -- Phieu gop y qua han phan hoi 48 gio (BR25, UC11.8)
 CREATE VIEW v_GopYQuaHan AS
 SELECT g.MaPhieu, g.MaSoPhieu, g.Loai, g.ChuDe, g.TrangThai, g.ThoiDiemGui, g.HanPhanHoi,
        TIMESTAMPDIFF(HOUR, g.HanPhanHoi, NOW()) AS SoGioQuaHan, bn.HoTen, g.MucDoNghiemTrong
 FROM PhieuGopY g JOIN BenhNhan bn ON bn.MaBN = g.MaBN
 WHERE g.TrangThai IN ('MOI','DANG_XU_LY') AND g.HanPhanHoi < NOW();
-
--- Danh sach cho thanh toan tai quay (UC10.1, UC10.7)
-CREATE VIEW v_ChoThanhToan AS
-SELECT 'TAM_THU_CLS' AS LoaiThu, lk.MaLK, lk.MaLichHen, bn.HoTen, bn.SDT,
-       SUM(p.BenhNhanTra) AS SoTienPhaiThu, MIN(p.ThoiDiemChiDinh) AS ThoiDiem
-FROM PhieuChiDinh p JOIN LuotKham lk ON lk.MaLK = p.MaLK JOIN BenhNhan bn ON bn.MaBN = lk.MaBN
-WHERE p.TrangThai = 'CHO_THANH_TOAN'
-GROUP BY lk.MaLK, lk.MaLichHen, bn.HoTen, bn.SDT
-UNION ALL
-SELECT 'HOA_DON', lk.MaLK, lk.MaLichHen, bn.HoTen, bn.SDT, GREATEST(hd.ConPhaiThu, 0), hd.NgayLap
-FROM HoaDon hd JOIN LuotKham lk ON lk.MaLK = hd.MaLK JOIN BenhNhan bn ON bn.MaBN = lk.MaBN
-WHERE hd.TrangThai = 'CHUA_THANH_TOAN';
-
--- Chi so xet nghiem qua cac lan kham, chi lay luot da hoan tat (UC9.8, BR12)
-CREATE VIEW v_ChiSoXetNghiem AS
-SELECT lk.MaBN, lk.MaLK, lk.NgayKham, ms.MaChiSo, ms.TenChiSo, kq.GiaTri, ms.DonVi,
-       ms.GioiHanDuoi, ms.GioiHanTren, kq.DanhGia
-FROM KetQuaChiSo kq
-JOIN MauChiSo     ms ON ms.MaChiSo = kq.MaChiSo
-JOIN KetQuaCLS    k  ON k.MaKQ = kq.MaKQ
-JOIN PhieuChiDinh p  ON p.MaPCD = k.MaPCD
-JOIN LuotKham     lk ON lk.MaLK = p.MaLK
-WHERE lk.TrangThai = 'HOAN_THANH';
 
 -- =====================================================
 -- CHU THICH BANG (hien trong Workbench / so do ER)
@@ -1266,7 +1137,7 @@ ALTER TABLE GiaoDichMoMo      COMMENT = 'Giao dịch thanh toán hóa đơn qua 
 ALTER TABLE PhieuHoanTien     COMMENT = 'Phiếu hoàn tiền gắn biên lai hoặc hóa đơn gốc (UC10.4, BR31)';
 ALTER TABLE DangKyCho         COMMENT = 'Danh sách chờ khi hết khung giờ (UC6.8, BR21)';
 ALTER TABLE ThongBao          COMMENT = 'Thông báo trong hệ thống (UC1.8, UC13.1)';
-ALTER TABLE GuiThongBao       COMMENT = 'Trạng thái gửi push/email/tin nhắn, thử lại tối đa 3 lần';
+ALTER TABLE GuiThongBao       COMMENT = 'Hàng chờ gửi email thông báo qua SMTP, thử lại tối đa 3 lần';
 ALTER TABLE DanhGia           COMMENT = 'Đánh giá bác sĩ và 6 tiêu chí dịch vụ, kết quả phân tích AI (UC9.9, BR24)';
 ALTER TABLE PhieuGopY         COMMENT = 'Góp ý, khiếu nại; phản hồi trong 48 giờ (UC9.10, BR25)';
 ALTER TABLE TraoDoiGopY       COMMENT = 'Phản hồi, bổ sung, ghi chú nội bộ của phiếu góp ý';

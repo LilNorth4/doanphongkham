@@ -1,5 +1,5 @@
 import { CalendarOutlined, ClockCircleOutlined } from '@ant-design/icons'
-import { Alert, App, Col, Empty, Flex, Row, Select, Skeleton, Typography, theme } from 'antd'
+import { Alert, App, Button, Col, Empty, Flex, Row, Select, Skeleton, Typography, theme } from 'antd'
 import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -35,6 +35,8 @@ export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQ
   const [ngay, setNgay] = useState<Dayjs | null>(vangLai ? dayjs() : null)
   const [khung, setKhung] = useState<KhungGio[] | null>(null)
   const [loi, setLoi] = useState<string | null>(null)
+  // Ngày gần nhất còn khung trống: gợi ý bằng nút bấm khi hôm nay nghỉ / hết chỗ, không tự đổi ngày thay bệnh nhân
+  const [ganNhat, setGanNhat] = useState<Dayjs | null>(null)
 
   // Ngày -> số khung còn trống; ngày có bác sĩ làm nhưng đã kín lịch có giá trị 0
   const soKhung = useMemo(() => new Map((ngayTrong ?? []).map((n) => [n.Ngay, Number(n.SoKhungTrong)])), [ngayTrong])
@@ -49,7 +51,9 @@ export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQ
         if (huy) return
         setNgayTrong(ds)
         const dau = ds.find((n) => Number(n.SoKhungTrong) > 0)
-        setNgay(dau ? dayjs(dau.Ngay) : null)
+        setGanNhat(dau ? dayjs(dau.Ngay) : null)
+        // Hôm nay còn chỗ thì chọn hôm nay; không thì vẫn hiện hôm nay để báo rõ lý do (nghỉ, hết giờ, kín lịch)
+        setNgay(dayjs().startOf('day'))
       })
       .catch((e) => !huy && setLoi(e.message))
     return () => { huy = true }
@@ -81,6 +85,30 @@ export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQ
   const lyDoTrung = [...new Set((khung ?? []).map((k) => k.LyDoTrung).filter((l): l is string => !!l))]
   const tatCaTrung = !!khung?.length && khung.every((k) => k.LyDoTrung)
 
+  // Có khiHetCho (đăng ký danh sách chờ) thì ngày đã kín vẫn chọn được, để hiện nút đăng ký chờ cho ngày đó.
+  // Ngày không có bác sĩ làm (Chủ nhật, ngày chưa xếp ca) thì không chọn được: không có gì để chờ.
+  const chonDuoc = (d: Dayjs) => conTrong(d) || (!!khiHetCho && soKhung.get(d.format('YYYY-MM-DD')) === 0)
+
+  /** Vì sao ngày d không chọn được, để báo khi người dùng bấm vào ô ngày bị khóa trên lịch. */
+  const lyDoKhongChon = (d: Dayjs) => {
+    const homNay = dayjs().startOf('day')
+    const ai = maBs ? 'Bác sĩ đã chọn' : 'Chuyên khoa này'
+    if (d.isBefore(homNay, 'day')) return 'Ngày này đã qua, không thể đặt lịch.'
+    if (d.isAfter(homNay.add(SO_NGAY_DAT_TRUOC, 'day'), 'day')) return `Chỉ đặt lịch trước tối đa ${SO_NGAY_DAT_TRUOC} ngày.`
+    if (soKhung.get(d.format('YYYY-MM-DD')) === 0) {
+      return `${thuNgay(d)} đã kín lịch: mọi khung giờ đều có người đặt. Vui lòng chọn ngày khác${maBs ? ' hoặc bác sĩ khác' : ''}.`
+    }
+    if (d.day() === 0) {
+      return d.isSame(homNay, 'day') ? 'Hôm nay là Chủ nhật, phòng khám nghỉ, không có lịch khám.'
+        : `${thuNgay(d)} là Chủ nhật, phòng khám nghỉ, không có lịch khám.`
+    }
+    if (d.isSame(homNay, 'day')) {
+      return `Hôm nay không còn khung giờ nào để đặt: các ca khám hôm nay đã qua giờ hoặc ${ai.toLowerCase()} không có lịch khám hôm nay. Vui lòng chọn ngày khác.`
+    }
+    return `${ai} chưa có lịch khám ${thuNgay(d)}. Vui lòng chọn ngày khác.`
+  }
+  const baoKhongChon = (d: Dayjs) => message.warning({ content: lyDoKhongChon(d), key: 'ngay-khong-chon', duration: 4 })
+
   const lyDoHetCho = () => {
     if (vangLai) return 'Hôm nay không còn khung giờ trống'
     if (ngay && soKhung.get(ngay.format('YYYY-MM-DD')) === 0) return 'Ngày này đã kín lịch'
@@ -96,6 +124,14 @@ export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQ
       </div>
       {khung === null ? (
         <Skeleton active paragraph={{ rows: 4 }} />
+      ) : khung.length === 0 && !vangLai && ngay && !chonDuoc(ngay) ? (
+        <Alert type="warning" showIcon title={lyDoKhongChon(ngay)}
+          description={ganNhat ? 'Bạn chọn ngày khác trong lịch bên cạnh.' : 'Không còn lịch trống trong 30 ngày tới.'}
+          action={ganNhat && (
+            <Button size="small" type="primary" onClick={() => { setNgay(ganNhat); onChange(null) }}>
+              Chọn {thuNgay(ganNhat)}
+            </Button>
+          )} />
       ) : khung.length === 0 ? (
         <>
           <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={lyDoHetCho()} />
@@ -150,27 +186,6 @@ export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQ
   if (ngayTrong === null) return <Skeleton active paragraph={{ rows: 6 }} />
   // Có khiHetCho (đăng ký danh sách chờ) thì ngày đã kín vẫn chọn được, để hiện nút đăng ký chờ cho ngày đó.
   // Ngày không có bác sĩ làm (Chủ nhật, ngày chưa xếp ca) thì không chọn được: không có gì để chờ.
-  const chonDuoc = (d: Dayjs) => conTrong(d) || (!!khiHetCho && soKhung.get(d.format('YYYY-MM-DD')) === 0)
-  if (!ngayTrong.some((n) => Number(n.SoKhungTrong) > 0) && !khiHetCho) {
-    return <Empty description="Không còn lịch trống trong 30 ngày tới" />
-  }
-
-  /** Vì sao ngày d không chọn được, để báo khi người dùng bấm vào ô ngày bị khóa trên lịch. */
-  const lyDoKhongChon = (d: Dayjs) => {
-    const homNay = dayjs().startOf('day')
-    const ai = maBs ? 'Bác sĩ đã chọn' : 'Chuyên khoa này'
-    if (d.isBefore(homNay, 'day')) return 'Ngày này đã qua, không thể đặt lịch.'
-    if (d.isAfter(homNay.add(SO_NGAY_DAT_TRUOC, 'day'), 'day')) return `Chỉ đặt lịch trước tối đa ${SO_NGAY_DAT_TRUOC} ngày.`
-    if (soKhung.get(d.format('YYYY-MM-DD')) === 0) {
-      return `${thuNgay(d)} đã kín lịch: mọi khung giờ đều có người đặt. Vui lòng chọn ngày khác${maBs ? ' hoặc bác sĩ khác' : ''}.`
-    }
-    if (d.isSame(homNay, 'day')) {
-      return `Hôm nay không còn khung giờ nào để đặt: các ca khám hôm nay đã qua giờ hoặc ${ai.toLowerCase()} không có lịch khám hôm nay. Vui lòng chọn ngày khác.`
-    }
-    if (d.day() === 0) return 'Phòng khám nghỉ Chủ nhật, không có lịch khám.'
-    return `${ai} chưa có lịch khám ${thuNgay(d)}. Vui lòng chọn ngày khác.`
-  }
-  const baoKhongChon = (d: Dayjs) => message.warning({ content: lyDoKhongChon(d), key: 'ngay-khong-chon', duration: 4 })
 
   const soConTrong = ngay ? soKhung.get(ngay.format('YYYY-MM-DD')) : undefined
 
@@ -190,6 +205,7 @@ export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQ
           minDate={dayjs().startOf('day')}
           maxDate={dayjs().add(SO_NGAY_DAT_TRUOC, 'day').endOf('day')}
           disabledDate={(d) => !chonDuoc(d)}
+          onNgayKhoa={baoKhongChon}
           showToday={false}
           onChange={(d) => {
             if (d && chonDuoc(d)) {
@@ -218,7 +234,7 @@ export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQ
           }}
         />
         <Typography.Paragraph type="secondary" style={{ fontSize: 12, margin: '6px 0 0' }}>
-          {ngay && <><b>{thuNgay(ngay)}</b>{soConTrong === 0 ? ' · đã kín lịch' : soConTrong ? ` · còn ${soConTrong} khung trống` : ''}. </>}
+          {ngay && <><b>{thuNgay(ngay)}</b>{soConTrong === 0 ? ' · đã kín lịch' : soConTrong ? ` · còn ${soConTrong} khung trống` : ' · không có lịch khám'}. </>}
           Số nhỏ dưới mỗi ngày trong lịch là số khung còn trống.
           {khiHetCho && ' Ngày đã kín chỗ có thể đăng ký danh sách chờ.'}
         </Typography.Paragraph>

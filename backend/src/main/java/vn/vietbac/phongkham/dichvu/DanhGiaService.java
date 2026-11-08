@@ -1,9 +1,7 @@
 package vn.vietbac.phongkham.dichvu;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -21,8 +19,6 @@ import vn.vietbac.phongkham.chung.DongHo;
 import vn.vietbac.phongkham.chung.KhongTimThay;
 import vn.vietbac.phongkham.chung.LoiNghiepVu;
 import vn.vietbac.phongkham.chung.LuuAnh;
-import vn.vietbac.phongkham.chung.PhanTichAI;
-import vn.vietbac.phongkham.chung.PhanTichCamXuc;
 import vn.vietbac.phongkham.chung.TruyVan;
 
 /**

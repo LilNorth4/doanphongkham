@@ -165,7 +165,7 @@ export default function BaoCaoDanhGia() {
                 </Row>
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   Tổng hợp tự động từ điểm số và kết quả phân tích nhận xét trong kỳ
-                  ({kq.PhanTichAI ? 'phân tích bằng AI Claude' : 'phân tích theo từ khóa, chưa cấu hình AI'}).
+                  ({kq.PhanTichNguon ? `phân tích bằng ${kq.PhanTichNguon}` : kq.PhanTichAI ? 'phân tích bằng AI' : 'phân tích theo từ khóa, chưa cấu hình AI'}).
                 </Typography.Text>
               </Flex>
             ) : <Typography.Text type="secondary">{kq.TongHop.LyDo}. Bảng số liệu bên dưới vẫn đầy đủ.</Typography.Text>}

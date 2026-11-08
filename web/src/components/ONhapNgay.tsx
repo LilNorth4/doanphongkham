@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { DatePicker, type DatePickerProps } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 
@@ -39,18 +40,26 @@ export function docNgay(chu: string, thieuNam = false): Dayjs | null {
 type Props = Omit<DatePickerProps, 'onChange'> & {
   choGoThieuNam?: boolean
   onChange?: (ngay: Dayjs | null, chu: string) => void
+  /** Gõ tay một ngày bị khóa (disabledDate): ô quay về ngày đang chọn, gọi hàm này để báo lý do */
+  onNgayKhoa?: (ngay: Dayjs) => void
 }
 
-export default function ONhapNgay({ choGoThieuNam = false, ...props }: Props) {
+export default function ONhapNgay({ choGoThieuNam = false, onNgayKhoa, ...props }: Props) {
   const { onBlur, onKeyDown, onChange, disabledDate, format = 'DD/MM/YYYY', placeholder = 'dd/mm/yyyy', ...con } = props
+  // Đổi key để dựng lại ô: chữ đã gõ không hợp lệ bị bỏ, ô hiện lại đúng ngày đang chọn (không để "08/11" trong khi chọn 09/11)
+  const [lan, setLan] = useState(0)
   const nhan = (chu: string) => {
     const ngay = docNgay(chu, choGoThieuNam)
     if (!ngay || (props.value && dayjs(props.value as Dayjs).isSame(ngay, 'day'))) return
-    if (disabledDate?.(ngay, { type: 'date' })) return
+    if (disabledDate?.(ngay, { type: 'date' })) {
+      setLan((l) => l + 1)
+      onNgayKhoa?.(ngay)
+      return
+    }
     onChange?.(ngay, ngay.format('DD/MM/YYYY'))
   }
   return (
-    <DatePicker {...con} format={format} placeholder={placeholder as string} disabledDate={disabledDate}
+    <DatePicker key={lan} {...con} format={format} placeholder={placeholder as string} disabledDate={disabledDate}
       onChange={(d, chu) => onChange?.(d as Dayjs | null, String(chu))}
       onBlur={(e, info) => { nhan((e.target as HTMLInputElement).value); onBlur?.(e, info) }}
       onKeyDown={(e, ...r) => {

@@ -3,14 +3,11 @@ package vn.vietbac.phongkham.dichvu;
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -28,7 +25,6 @@ import vn.vietbac.phongkham.kho.QuyenRepository;
 import vn.vietbac.phongkham.kho.TaiKhoanRepository;
 import vn.vietbac.phongkham.kho.VaiTroRepository;
 import vn.vietbac.phongkham.thucthe.NhanVien;
-import vn.vietbac.phongkham.thucthe.Quyen;
 import vn.vietbac.phongkham.thucthe.TaiKhoan;
 import vn.vietbac.phongkham.thucthe.VaiTro;
 

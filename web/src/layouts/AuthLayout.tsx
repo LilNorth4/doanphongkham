@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useManHinhNho } from '@/hooks/manHinh'
 import { ANH } from '@/lib/anh'
+import { docHotline, useHotline } from '@/lib/lienHe'
 import Logo from './Logo'
 
 interface Props {
@@ -16,6 +17,7 @@ interface Props {
 /** Bố cục chung cho đăng nhập, đăng ký, xác thực, khôi phục mật khẩu: nửa trái giới thiệu nền tối, nửa phải thẻ biểu mẫu. */
 export default function AuthLayout({ tieuDe, moTa, rong, children }: Props) {
   const nho = useManHinhNho()
+  const hotline = useHotline()
   return (
     <div className="auth-trang" style={{ '--anh-nen': `url(${ANH.nenDangNhap})` } as CSSProperties}>
       <aside className="auth-gioi-thieu">
@@ -33,7 +35,7 @@ export default function AuthLayout({ tieuDe, moTa, rong, children }: Props) {
             <li><CheckCircleFilled /> Thanh toán MoMo, nhận thông báo khi đến lượt</li>
           </ul>
         </div>
-        <small>Hotline 1900 1234 · Thứ 2 – Thứ 7: 7h00–11h30, 13h30–17h00</small>
+        <small>Hotline {docHotline(hotline)} · Thứ 2 – Thứ 7: 7h00–11h30, 13h30–17h00</small>
       </aside>
 
       {/* Điện thoại: dải tối thay cho cột giới thiệu (ẩn bằng CSS trên màn hình lớn) */}

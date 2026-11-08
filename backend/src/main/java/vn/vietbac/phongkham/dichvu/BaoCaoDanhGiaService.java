@@ -37,8 +37,8 @@ public class BaoCaoDanhGiaService {
     }
 
     /**
-     * UC15.8: phân tích các đánh giá và phiếu góp ý chưa phân tích bằng Claude (PhanTichAI); chưa cấu hình khóa API
-     * hoặc gọi lỗi thì dùng luật từ khóa (PhanTichCamXuc). Nội dung tiêu cực mức nghiêm trọng cao được báo cho quản trị viên.
+     * UC15.8: phân tích các đánh giá và phiếu góp ý chưa phân tích bằng AI (PhanTichAI: Claude hoặc mô hình trên máy
+     * chủ); không có AI hoặc gọi lỗi thì dùng luật từ khóa (PhanTichCamXuc). Nội dung tiêu cực mức nghiêm trọng cao được báo cho quản trị viên.
      */
     @Transactional
     public int phanTich() {
@@ -130,6 +130,7 @@ public class BaoCaoDanhGiaService {
                 ts.toArray());
         kq.put("ChuDe", chuDe);
         kq.put("PhanTichAI", ai.batAI());
+        kq.put("PhanTichNguon", ai.nguon());
         // Xếp hạng nhân viên: điểm bác sĩ của đánh giá sau khám và điểm từng lễ tân, bác sĩ trong đánh giá tự do
         List<Object> tsNV = new ArrayList<>(List.of(tu.atStartOfDay(), den.plusDays(1).atStartOfDay()));
         StringBuilder dkNV = new StringBuilder();

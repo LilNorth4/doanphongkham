@@ -125,8 +125,9 @@ public class TroLySucKhoeService {
         List<KhoKienThucService.KetQua> thamKhao = kho.tim(laCauBoSung(cau) && truoc != null ? truoc + " " + cau : cau, 4);
         Optional<TroLyAI.TraLoi> tuAI = ai.traLoi(lichSu, kemTaiLieu(cau, thamKhao), ten -> congCu(ten, bn));
         TraLoiLuat luat = tuAI.isPresent() ? null : traLoiLuat(cau, truoc, bn, tuoi, thamKhao);
+        String boSungCho = truoc != null && laCauBoSung(cau) ? truoc : null;
         Optional<String> tuLLM = tuAI.isPresent() || !ollama.sanSang() || !coCanCu(cau, luat, thamKhao) ? Optional.empty()
-                : traLoiLLM(lichSu, cau, bn, tuoi, thamKhao, luat);
+                : traLoiLLM(lichSu, cau, boSungCho, bn, tuoi, thamKhao, luat);
         if (tuAI.isPresent()) {
             traLoi = tuAI.get().noiDung();
             goiY = tuAI.get().goiY();
@@ -265,9 +266,25 @@ public class TroLySucKhoeService {
 
     private static final java.util.regex.Pattern CHU_HAN = java.util.regex.Pattern.compile("[\u3040-\u30ff\u4e00-\u9fff]");
 
-    /** Câu bổ sung cho câu trước: tối đa 6 từ (VD "3 ngày rồi", "có sốt nhẹ nữa"). */
+    /** Từ hay gặp trong câu bổ sung ngắn ("2 ngày rồi", "vẫn còn sốt", "từ tối qua"): thời gian, mức độ, có/không. */
+    private static final Set<String> TU_BO_SUNG = Set.of("rồi", "nữa", "vẫn", "còn", "đã", "chưa", "có", "không", "ko", "k", "bị",
+            "thêm", "hơn", "ít", "nhiều", "lắm", "quá", "ngày", "hôm", "tuần", "tháng", "năm", "giờ", "tiếng", "phút", "độ", "lần",
+            "từ", "sáng", "trưa", "chiều", "tối", "đêm", "qua", "nay", "mai", "kia", "nhẹ", "nặng", "cao", "thấp", "đều", "cháu",
+            "bé", "con", "em", "tôi", "mình", "ạ", "ơi", "vâng", "dạ", "khoảng", "gần", "trên", "dưới", "được", "rưỡi", "mấy",
+            "hết", "đỡ", "vừa", "mới", "lại", "cả", "hay", "thì", "là", "và", "với", "kèm", "theo", "nó", "rất", "hơi", "bây",
+            "khi", "lúc", "đến", "tới", "sau", "trước", "liền", "liên", "tục", "suốt", "cứ", "luôn", "thỉnh", "thoảng", "c");
+
+    /**
+     * Câu bổ sung cho câu trước: tối đa 6 từ và chỉ gồm số, từ về thời gian, mức độ, có/không (VD "3 ngày rồi", "vẫn
+     * còn từ tối qua"), hoặc là một triệu chứng ("có sốt nhẹ nữa"). Câu ngắn khác chủ đề ("giá vàng hôm nay") không ghép.
+     */
     private static boolean laCauBoSung(String cau) {
-        return cau.strip().split("\\s+").length <= 6;
+        String[] tu = cau.strip().toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{L}\\p{N}\\s]", " ").strip().split("\\s+");
+        if (tu.length > 6) {
+            return false;
+        }
+        boolean chiTuBoSung = java.util.Arrays.stream(tu).allMatch(w -> w.matches("\\d+([.,]\\d+)?") || TU_BO_SUNG.contains(w));
+        return chiTuBoSung || TroLyLuat.phanLoai(cau, null) != null;
     }
 
     /**
@@ -286,10 +303,19 @@ public class TroLySucKhoeService {
      * Gọi mô hình trên máy. Câu hỏi về kết quả: phần phân tích chỉ số (số liệu chính xác) do mã nguồn viết, mô hình chỉ
      * viết lời khuyên. Câu trả lời lẫn chữ Hán (Qwen đôi khi chuyển sang tiếng Trung) thì hỏi lại một lần, vẫn lỗi thì bỏ.
      */
-    private Optional<String> traLoiLLM(List<TroLyAI.Luot> lichSu, String cau, Integer maBN, Integer tuoi,
+    private Optional<String> traLoiLLM(List<TroLyAI.Luot> lichSu, String cau, String boSungCho, Integer maBN, Integer tuoi,
                                        List<KhoKienThucService.KetQua> thamKhao, TraLoiLuat luat) {
         boolean ketQua = TroLyLuat.hoiKetQua(cau);
-        List<Map<String, String>> tin = tinNhanLLM(lichSu, cau, maBN, tuoi, thamKhao, luat);
+        // Câu bổ sung: không đưa câu trả lời trước vào (mô hình 7B nhìn thấy là chép lại nguyên văn), chỉ ghép câu hỏi
+        List<Map<String, String>> tin = tinNhanLLM(boSungCho == null ? lichSu : List.of(), boSungCho == null ? cau
+                : "Lúc trước mình đã hỏi: \"" + boSungCho + "\". Bổ sung thêm: \"" + cau + "\". Với thông tin bổ sung "
+                + "này thì nên làm gì, đã cần đi khám chưa?", maBN, tuoi, thamKhao, luat);
+        if (boSungCho != null) {
+            // Mô hình nhỏ hay chép lại nguyên câu trả lời trước khi người dùng chỉ bổ sung "2 ngày rồi"
+            tin.add(Map.of("role", "system", "content", "Người dùng chỉ BỔ SUNG thông tin cho câu trước. Trả lời ngắn "
+                    + "(dưới 120 chữ): thông tin mới thay đổi điều gì (VD đã sốt nhiều ngày thì có cần đi khám chưa, cần "
+                    + "theo dõi thêm gì). KHÔNG chép lại các hướng dẫn đã nói ở câu trả lời trước."));
+        }
         if (ketQua) {
             tin.add(Map.of("role", "system", "content", "Phần số liệu đã được hiển thị cho người dùng. Chỉ viết mục "
                     + "**Lời khuyên chăm sóc** gồm tối đa 6 ý về ăn uống, sinh hoạt, theo dõi, tái khám dựa trên các chỉ số "
@@ -301,10 +327,65 @@ public class TroLySucKhoeService {
             kq = ollama.troChuyen(tin).filter(t -> !CHU_HAN.matcher(t).find());
         }
         if (kq.isEmpty() || !ketQua) {
-            return kq;
+            // Mô hình đôi khi quên câu lưu ý cuối: luôn có
+            return kq.map(t -> nenKhamTheoHeThong(t, luat))
+                    .map(t -> t.contains("chỉ mang tính tham khảo") ? t : t + "\n\n" + LUU_Y);
         }
         String phanTich = luat.noiDung().replace(LUU_Y, "").strip();
         return Optional.of(phanTich + "\n\n" + kq.get().strip() + "\n\n" + LUU_Y);
+    }
+
+    /**
+     * Thay mục **Nên khám** mô hình viết bằng chuyên khoa hệ thống đã chọn (có thật ở phòng khám, kèm thời hạn theo mức
+     * khẩn); hệ thống không chọn chuyên khoa thì giữ nguyên câu của mô hình.
+     */
+    private String nenKhamTheoHeThong(String vanBan, TraLoiLuat luat) {
+        if (luat.goiY() == null || luat.goiY().maCK() == null) {
+            return vanBan;
+        }
+        String tenCK = tv.giaTri("SELECT TenCK FROM ChuyenKhoa WHERE MaCK = ?", luat.goiY().maCK());
+        if (tenCK == null) {
+            return vanBan;
+        }
+        List<String> dong = new ArrayList<>(List.of(vanBan.split("\n", -1)));
+        // Bỏ mọi mục "Nên khám" mô hình tự viết (in đậm hay không), nhớ vị trí mục đầu tiên để chèn mục của hệ thống
+        int dau = -1;
+        for (int i = 0; i < dong.size(); i++) {
+            String d = dong.get(i).strip().replaceFirst("^[-*\\s]+", "");
+            if (!d.startsWith("Nên khám")) {
+                continue;
+            }
+            int cuoi = i + 1;
+            // Mục kéo dài tới dòng trống, mục in đậm kế tiếp hoặc câu lưu ý cuối
+            for (; cuoi < dong.size(); cuoi++) {
+                String k = dong.get(cuoi).strip();
+                if (k.isEmpty() || k.startsWith("**") || k.startsWith("Thông tin chỉ mang tính") || k.startsWith("_Thông tin")) {
+                    break;
+                }
+            }
+            dong.subList(i, cuoi).clear();
+            // Không để lại hai dòng trống liền nhau
+            while (i > 0 && i < dong.size() && dong.get(i).isBlank() && dong.get(i - 1).isBlank()) {
+                dong.remove(i);
+            }
+            dau = dau < 0 ? i : dau;
+            i--;
+        }
+        String muc = "**Nên khám:** chuyên khoa " + tenCK + ("KHAM_SOM".equals(luat.goiY().mucDo())
+                ? " trong 1-2 ngày tới." : " nếu triệu chứng không đỡ sau 2-3 ngày.");
+        int chen = dau >= 0 ? dau : dong.size();
+        for (int i = 0; i < dong.size(); i++) {
+            String d = dong.get(i).strip();
+            if (dau < 0 && (d.startsWith("Thông tin chỉ mang tính") || d.startsWith("_Thông tin"))) {
+                chen = i;
+                break;
+            }
+        }
+        dong.add(chen, muc);
+        if (chen + 1 < dong.size() && !dong.get(chen + 1).isBlank()) {
+            dong.add(chen + 1, "");
+        }
+        return String.join("\n", dong).strip();
     }
 
     /** Câu hỏi gửi Claude kèm các đoạn kiến thức tìm được (chỉ cho lượt hiện tại, lịch sử vẫn lưu câu gốc). */
@@ -412,9 +493,10 @@ public class TroLySucKhoeService {
         if (TroLyLuat.hoiKetQua(cau)) {
             return docKetQua(maBN, kl);
         }
-        if (kl == null && cauTruoc != null && laCauBoSung(cau)) {
-            // Câu bổ sung ngắn ("3 ngày rồi", "có sốt nữa"): ghép với câu trước để nhận triệu chứng
-            kl = TroLyLuat.phanLoai(cauTruoc + " " + cau, tuoi);
+        if (cauTruoc != null && laCauBoSung(cau)) {
+            // Câu bổ sung ngắn ("3 ngày rồi", "vẫn còn sốt 39 độ"): ghép với câu trước để giữ ngữ cảnh (VD "con tôi" → Nhi)
+            TroLyLuat.KetLuan gop = TroLyLuat.phanLoai(cauTruoc + " " + cau, tuoi);
+            kl = gop != null ? gop : kl;
         }
         if (kl != null) {
             return trieuChung(kl);
@@ -423,8 +505,10 @@ public class TroLySucKhoeService {
         if (hoiDap != null) {
             return new TraLoiLuat(hoiDap, null);
         }
-        return new TraLoiLuat("""
-                Chào bạn, mình là trợ lý sức khỏe của Phòng khám Đa khoa Việt Bắc. Mình có thể giúp:
+        String moDau = laChaoHoi(cau) ? "Chào bạn, mình là trợ lý sức khỏe của Phòng khám Đa khoa Việt Bắc."
+                : "Mình chưa nhận ra triệu chứng hay câu hỏi sức khỏe trong tin nhắn này. Mình chỉ hỗ trợ các vấn đề sức khỏe.";
+        return new TraLoiLuat(moDau + """
+                 Mình có thể giúp:
                 - Nhận biết triệu chứng và hướng dẫn sơ cứu, chăm sóc tại nhà
                 - Gợi ý bệnh có thể gặp và chuyên khoa nên khám
                 - Đọc, giải thích kết quả xét nghiệm, chỉ số đã đo tại phòng khám
@@ -526,6 +610,11 @@ public class TroLySucKhoeService {
         Integer maCK = maCK(trieuChung != null ? trieuChung.chuyenKhoa() : batThuong.isEmpty() ? null : "Nội");
         return new TraLoiLuat(sb.toString(), new TroLyAI.GoiY(mucDo, maCK,
                 batThuong.isEmpty() ? "Chỉ số trong giới hạn bình thường" : batThuong.size() + " chỉ số ngoài khoảng bình thường"));
+    }
+
+    private static boolean laChaoHoi(String cau) {
+        return TroLyLuat.khop(PhanTichCamXuc.boDau(cau), List.of("xin chao", "chao", "hello", "hi", "alo", "chao ban",
+                "ban oi", "tro ly oi", "ban la ai", "cam on"));
     }
 
     /** Câu hỏi thường gặp (giờ làm việc, bảo hiểm...) trùng ít nhất 2 từ có nghĩa với câu hỏi. */
@@ -683,13 +772,23 @@ public class TroLySucKhoeService {
         return kq;
     }
 
+    /**
+     * Ngữ cảnh của câu đang hỏi: câu hỏi gốc gần nhất của người dùng cùng các câu bổ sung sau nó (VD "Con tôi 5 tuổi sốt"
+     * + "2 ngày rồi"), để câu bổ sung tiếp theo ("vẫn còn sốt 39 độ") vẫn biết là trẻ 5 tuổi. Tối đa 4 câu.
+     */
     private static String cauTruoc(List<TroLyAI.Luot> lichSu) {
-        for (int i = lichSu.size() - 1; i >= 0; i--) {
-            if (lichSu.get(i).nguoiDung()) {
-                return lichSu.get(i).noiDung();
+        java.util.Deque<String> ds = new java.util.ArrayDeque<>();
+        for (int i = lichSu.size() - 1; i >= 0 && ds.size() < 4; i--) {
+            if (!lichSu.get(i).nguoiDung()) {
+                continue;
+            }
+            String c = lichSu.get(i).noiDung();
+            ds.addFirst(c);
+            if (!laCauBoSung(c)) {
+                break;
             }
         }
-        return null;
+        return ds.isEmpty() ? null : String.join(". ", ds);
     }
 
     private List<Map<String, Object>> tinNhan(Integer maHT) {

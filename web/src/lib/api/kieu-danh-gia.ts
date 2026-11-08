@@ -39,6 +39,8 @@ export interface BaoCaoDanhGia {
   TongHop: { CoTongHop: true; MoDau: string; DiemManh: string[]; CanCaiThien: string[] } | { CoTongHop: false; LyDo: string }
   /** Nội dung nhận xét được phân tích bằng Claude (true) hay luật từ khóa (chưa cấu hình ANTHROPIC_API_KEY) */
   PhanTichAI: boolean
+  /** Nguồn phân tích: "AI Claude", "AI trên máy chủ (qwen2.5:7b)" hoặc "luật từ khóa" */
+  PhanTichNguon?: string
 }
 export type LoaiGopY = 'GOP_Y' | 'KHIEU_NAI'
 export type TrangThaiGopY = 'MOI' | 'DANG_XU_LY' | 'DA_PHAN_HOI' | 'DA_DONG'

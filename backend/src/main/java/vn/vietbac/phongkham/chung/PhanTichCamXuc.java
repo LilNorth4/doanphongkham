@@ -22,7 +22,8 @@ public final class PhanTichCamXuc {
 
     static {
         CHU_DE.put("THOI_GIAN_CHO", List.of("cho lau", "doi lau", "phai cho", "phai doi", "thoi gian cho", "cham qua", "lam cham", "nhanh",
-                "dung gio", "tre hen", "lau qua"));
+                "dung gio", "tre hen", "lau qua", "cho co", "doi co", "cho ca buoi", "doi ca buoi", "cho mai", "doi mai",
+                "cho may tieng", "doi may tieng"));
         CHU_DE.put("THAI_DO", List.of("thai do", "nhiet tinh", "than thien", "chu dao", "niem no", "lich su", "cau gat",
                 "kho chiu", "tho lo", "quat", "hach dich", "vui ve", "tan tinh", "lanh lung"));
         CHU_DE.put("CHUYEN_MON", List.of("chuyen mon", "chan doan", "tu van", "kham ky", "gioi", "tay nghe", "ke don",
@@ -44,9 +45,16 @@ public final class PhanTichCamXuc {
             "khong nhiet tinh", "lanh lung", "hach dich", "phien", "khong ro", "vo trach nhiem", "bat cong");
     private static final List<String> NANG = List.of("sai benh", "chan doan sai", "nham thuoc", "ke nham", "nham ket qua",
             "tho lo", "xuc pham", "quat thao", "vo trach nhiem", "tai bien", "nguy hiem", "nhap vien", "cap cuu",
-            "doi tien", "lua dao", "boi thuong", "khoi kien", "to cao", "bao chi", "so y te");
+            "doi tien", "lua dao", "boi thuong", "khoi kien", "to cao", "bao chi", "so y te", "bo y te", "ke sai",
+            "sai thuoc", "di ung thuoc", "noi man khap", "phan anh len", "khieu nai len", "kien ra toa", "dang len mang");
 
     private PhanTichCamXuc() {
+    }
+
+    /** Có từ khóa sai sót chuyên môn, nguy hại sức khỏe, đòi khiếu nại lên cơ quan... (không xét khen hay chê). */
+    public static boolean coDauHieuNang(String vanBan) {
+        String t = boDau(vanBan);
+        return NANG.stream().anyMatch(k -> t.contains(" " + k + " "));
     }
 
     /** Bỏ dấu tiếng Việt, chữ thường, gom khoảng trắng. */

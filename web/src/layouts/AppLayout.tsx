@@ -11,6 +11,7 @@ import BongBongTroLy from '@/components/BongBongTroLy'
 import ChuongThongBao from '@/components/ChuongThongBao'
 import { useManHinhNho } from '@/hooks/manHinh'
 import { api, type ThongTinLienHe } from '@/lib/api'
+import { docHotline } from '@/lib/lienHe'
 import { usePhien } from '@/lib/auth'
 import { SU_KIEN_SO_CHO, SU_KIEN_SO_CLS, SU_KIEN_SO_DANG_KY_CA, SU_KIEN_SO_HOA_DON, SU_KIEN_SO_HOAN, SU_KIEN_SO_GOP_Y, SU_KIEN_SO_TIN_NHAN, tenVaiTroKhoa } from '@/lib/hangSo'
 import ChanTrang from './ChanTrang'
@@ -201,7 +202,7 @@ export default function AppLayout() {
       ]) }, { ten: 'QUA ĐIỆN THOẠI, TIN NHẮN', icon: <MessageOutlined />, muc: loc([
         // Bệnh nhân gọi / nhắn cho phòng khám; lễ tân nhận ở Hộp thư đặt lịch hoặc Đặt lịch hộ (kênh điện thoại)
         co('LICH_HEN.DAT') && !!lienHe?.Hotline && { den: `tel:${lienHe.Hotline.replace(/[^\d+]/g, '')}`, ten: 'Gọi điện đặt lịch',
-          moTa: `Hotline ${lienHe.Hotline}, lễ tân đặt lịch giúp bạn`, icon: <PhoneOutlined /> },
+          moTa: `Hotline ${docHotline(lienHe.Hotline)}, lễ tân đặt lịch giúp bạn`, icon: <PhoneOutlined /> },
         co('LICH_HEN.DAT') && !!lienHe?.LinkZalo && { den: lienHe.LinkZalo, ten: 'Đặt lịch qua Zalo',
           moTa: 'Nhắn tên, SĐT, chuyên khoa, ngày muốn khám', icon: <MessageOutlined /> },
         co('LICH_HEN.DAT') && !!lienHe?.LinkMessenger && { den: lienHe.LinkMessenger, ten: 'Đặt lịch qua Messenger',

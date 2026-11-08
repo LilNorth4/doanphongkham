@@ -241,8 +241,27 @@ public final class TroLyLuat {
         thay.sort(java.util.Comparator.comparingInt(nh -> MUC_DO.indexOf(nh.mucDo())));
         String mucDo = thay.stream().map(Nhom::mucDo).min((a, b) -> MUC_DO.indexOf(a) - MUC_DO.indexOf(b)).orElse("THEO_DOI");
         boolean tre = (tuoi != null && tuoi < 16) || khop(t, List.of("be nha toi", "con be", "be bi", "em be", "con toi", "con em", "tre em", "tre nho", "chau toi", "so sinh"));
-        String ck = tre ? "Nhi" : thay.get(0).chuyenKhoa();
+        String ck = tre ? "Nhi" : chuyenKhoaChinh(thay, mucDo, t);
         return new KetLuan(mucDo, ck, thay);
+    }
+
+    /**
+     * Chuyên khoa nên khám khi câu khớp nhiều nhóm: trong các nhóm khẩn nhất, chuyên khoa có nhiều nhóm khớp nhất (VD đau
+     * đầu + chóng mặt + buồn nôn: 2 nhóm Nội, 1 nhóm Tiêu hóa → Nội); bằng nhau thì triệu chứng kể trước được ưu tiên.
+     */
+    private static String chuyenKhoaChinh(List<Nhom> thay, String mucDo, String daBoDau) {
+        List<Nhom> khanNhat = thay.stream().filter(nh -> nh.mucDo().equals(mucDo)).toList();
+        java.util.Map<String, Integer> soNhom = new java.util.LinkedHashMap<>();
+        java.util.Map<String, Integer> viTri = new java.util.HashMap<>();
+        for (Nhom nh : khanNhat) {
+            soNhom.merge(nh.chuyenKhoa(), 1, Integer::sum);
+            int vt = nh.tuKhoa().stream().mapToInt(k -> daBoDau.indexOf(" " + k + " ")).filter(i -> i >= 0).min()
+                    .orElse(Integer.MAX_VALUE);
+            viTri.merge(nh.chuyenKhoa(), vt, Math::min);
+        }
+        return soNhom.keySet().stream()
+                .min(java.util.Comparator.<String>comparingInt(ck -> -soNhom.get(ck)).thenComparingInt(viTri::get))
+                .orElse(thay.get(0).chuyenKhoa());
     }
 
     /** Chỉ nhận dấu hiệu cấp cứu (dùng để kiểm tra chéo câu trả lời của Claude). */
@@ -257,7 +276,7 @@ public final class TroLyLuat {
                 "tong phan tich", "doc ket qua", "giai thich ket qua", "bmi", "duong huyet cua toi", "huyet ap cua toi"));
     }
 
-    static boolean khop(String daBoDau, List<String> tuKhoa) {
+    public static boolean khop(String daBoDau, List<String> tuKhoa) {
         return tuKhoa.stream().anyMatch(k -> daBoDau.contains(" " + k + " "));
     }
 
