@@ -12,7 +12,7 @@ import LapPhieuHoan from '@/components/LapPhieuHoan'
 import XemHoaDon, { inHoaDon } from '@/components/XemHoaDon'
 import { api, LoiApi, type DongHoaDon, type HinhThucThu, type HoaDon, type HoaDonChoXacMinh, type LenhMoMo } from '@/lib/api'
 import { usePhien } from '@/lib/auth'
-import { goiYTienDua, SU_KIEN_SO_HOA_DON, TEN_HINH_THUC, tien, tuoi } from '@/lib/hangSo'
+import { goiYTienDua, SU_KIEN_SO_HOA_DON, TEN_HINH_THUC, hinhThucTrongCau, tien, tuoi } from '@/lib/hangSo'
 
 const thongTinBn = (h: DongHoaDon) =>
   [h.GioiTinh === 'NAM' ? 'Nam' : h.GioiTinh === 'NU' ? 'Nữ' : null,
@@ -20,7 +20,7 @@ const thongTinBn = (h: DongHoaDon) =>
 
 /**
  * UC10.1-10.2: thu ngân thanh toán hóa đơn cuối lượt khám (khám + CLS + thuốc, trừ BHYT và tạm thu):
- * tiền mặt, chuyển khoản, hoặc mã QR ví MoMo cho bệnh nhân quét.
+ * tiền mặt, chuyển khoản, hoặc mã QR ví MoMo / cổng VNPay cho bệnh nhân quét.
  */
 export default function ThanhToan() {
   const { message } = App.useApp()
@@ -110,7 +110,7 @@ export default function ThanhToan() {
     { title: 'Bác sĩ', key: 'bs', responsive: ['lg'], render: (_, h) => <div>{h.BacSi}<div><Typography.Text type="secondary" style={{ fontSize: 12 }}>{h.TenCK}</Typography.Text></div></div> },
     { title: 'Tổng / BHYT / tạm thu', key: 'tong', responsive: ['md'], render: (_, h) => <Typography.Text type="secondary">{tien(h.TongTien)} / {tien(h.BHYTChiTra)} / {tien(h.DaTamThu)}</Typography.Text> },
     daThu
-      ? { title: 'Hình thức', key: 'ht', render: (_, h) => <Space size={4}>{h.HinhThuc && <Tag color={h.HinhThuc === 'MOMO' ? 'magenta' : undefined}>{TEN_HINH_THUC[h.HinhThuc]}</Tag>}{h.ThuNgan && <Typography.Text type="secondary" style={{ fontSize: 12 }}>{h.ThuNgan}</Typography.Text>}</Space> }
+      ? { title: 'Hình thức', key: 'ht', render: (_, h) => <Space size={4}>{h.HinhThuc && <Tag color={h.HinhThuc === 'MOMO' ? 'magenta' : h.HinhThuc === 'VNPAY' ? 'blue' : undefined}>{TEN_HINH_THUC[h.HinhThuc]}</Tag>}{h.ThuNgan && <Typography.Text type="secondary" style={{ fontSize: 12 }}>{h.ThuNgan}</Typography.Text>}</Space> }
       : { title: 'Còn phải thu', key: 'thu', align: 'right', render: (_, h) => <Typography.Text strong>{tien(Math.max(Number(h.ConPhaiThu), 0))}</Typography.Text> },
     {
       title: '', key: 'thao_tac', align: 'right', fixed: 'right',
@@ -217,6 +217,14 @@ export default function ThanhToan() {
 }
 
 /** Hộp thanh toán một hóa đơn; hóa đơn đã thanh toán thì chỉ xem và in. */
+type CongTrucTuyen = 'MOMO' | 'VNPAY'
+
+/** Cổng thanh toán trực tuyến ở quầy: thu ngân tạo mã QR, bệnh nhân quét bằng điện thoại. */
+const TEN_CONG: Record<CongTrucTuyen, { ten: string; mau: string; huongDan: string }> = {
+  MOMO: { ten: 'MoMo', mau: '#A50064', huongDan: 'Bệnh nhân quét mã bằng ứng dụng MoMo hoặc camera điện thoại' },
+  VNPAY: { ten: 'VNPay', mau: '#005BAA', huongDan: 'Bệnh nhân quét mã bằng camera điện thoại để mở trang VNPay, chọn ngân hàng / QR' },
+}
+
 function ThuHoaDon({ maHd, onDong }: { maHd: number; onDong: () => void }) {
   const { message, modal } = App.useApp()
   const quyen = usePhien().nguoiDung?.Quyen ?? []
@@ -225,9 +233,9 @@ function ThuHoaDon({ maHd, onDong }: { maHd: number; onDong: () => void }) {
   const lapHoan = quyen.includes('HOAN_TIEN.LAP')
   const [moHoan, setMoHoan] = useState(false)
   const [hd, setHd] = useState<HoaDon | null>(null)
-  const [hinhThuc, setHinhThuc] = useState<HinhThucThu | 'MOMO'>('TIEN_MAT')
+  const [hinhThuc, setHinhThuc] = useState<HinhThucThu | CongTrucTuyen>('TIEN_MAT')
   const [tienDua, setTienDua] = useState<number | null>(null)
-  const [lenh, setLenh] = useState<LenhMoMo | null>(null)
+  const [lenh, setLenh] = useState<(LenhMoMo & { cong: CongTrucTuyen }) | null>(null)
   const [dangGui, setDangGui] = useState(false)
 
   const taiHd = useCallback(() => api.hoaDon(maHd).then(setHd).catch((e) => {
@@ -236,20 +244,21 @@ function ThuHoaDon({ maHd, onDong }: { maHd: number; onDong: () => void }) {
   }), [maHd, message, onDong])
   useEffect(() => { taiHd() }, [taiHd])
 
-  // Đang hiện mã QR MoMo: hỏi trạng thái mỗi 3 giây đến khi bệnh nhân thanh toán xong
+  // Đang hiện mã QR MoMo / VNPay: hỏi trạng thái mỗi 3 giây đến khi bệnh nhân thanh toán xong
   useEffect(() => {
     if (!lenh) return
+    const ten = TEN_CONG[lenh.cong].ten
     const id = setInterval(async () => {
       try {
-        const gd = await api.trangThaiMoMo(lenh.ma_don)
+        const gd = lenh.cong === 'MOMO' ? await api.trangThaiMoMo(lenh.ma_don) : await api.trangThaiVNPay(lenh.ma_don)
         if (gd.TrangThai === 'THANH_CONG') {
           clearInterval(id)
-          message.success(`Đã nhận ${tien(gd.SoTien)} qua MoMo`)
+          message.success(`Đã nhận ${tien(gd.SoTien)} qua ${ten}`)
           setLenh(null)
           taiHd()
         } else if (gd.TrangThai === 'THAT_BAI') {
           clearInterval(id)
-          message.warning(`Thanh toán MoMo không thành công: ${gd.ThongDiep ?? ''}`)
+          message.warning(`Thanh toán ${ten} không thành công: ${gd.ThongDiep ?? ''}`)
           setLenh(null)
         }
       } catch { /* mạng chập chờn: lần sau hỏi lại */ }
@@ -309,12 +318,13 @@ function ThuHoaDon({ maHd, onDong }: { maHd: number; onDong: () => void }) {
     }
   }
 
-  const taoMoMo = async () => {
+  const taoMa = async (cong: CongTrucTuyen) => {
     setDangGui(true)
     try {
-      setLenh(await api.momoTaiQuay(maHd))
+      const moi = cong === 'MOMO' ? await api.momoTaiQuay(maHd) : await api.vnpayTaiQuay(maHd)
+      setLenh({ ...moi, cong })
     } catch (e) {
-      message.error(e instanceof LoiApi ? e.message : 'Không tạo được mã MoMo')
+      message.error(e instanceof LoiApi ? e.message : `Không tạo được mã ${TEN_CONG[cong].ten}`)
     } finally {
       setDangGui(false)
     }
@@ -328,7 +338,7 @@ function ThuHoaDon({ maHd, onDong }: { maHd: number; onDong: () => void }) {
 
   return (
     <Modal open width={720} onCancel={onDong} title={`Hóa đơn ${hd.MaSoHoaDon}`}
-      footer={daThu || hinhThuc === 'MOMO'
+      footer={daThu || hinhThuc === 'MOMO' || hinhThuc === 'VNPAY'
         ? [
           huyDuoc && hd.TrangThai !== 'DA_HUY' && <Button key="huy" danger onClick={huyHoaDon}>Hủy hóa đơn</Button>,
           lapHoan && hd.TrangThai === 'DA_THANH_TOAN' && conHoanDuoc >= 1000 && <Button key="hoan" onClick={() => setMoHoan(true)}>Lập phiếu hoàn</Button>,
@@ -344,13 +354,14 @@ function ThuHoaDon({ maHd, onDong }: { maHd: number; onDong: () => void }) {
       )}
       {hd.TrangThai === 'DA_HUY' || !thuTien ? null : daThu ? (
         <Alert type="success" showIcon icon={<CheckCircleFilled />} style={{ marginTop: 12 }}
-          title={`Đã thanh toán${hd.HinhThuc ? ` bằng ${TEN_HINH_THUC[hd.HinhThuc].toLowerCase()}` : ''}`} />
+          title={`Đã thanh toán${hd.HinhThuc ? ` bằng ${hinhThucTrongCau(hd.HinhThuc)}` : ''}`} />
       ) : (
         <>
           <Divider style={{ margin: '16px 0 12px' }} />
           <Radio.Group value={hinhThuc} onChange={(e) => { setHinhThuc(e.target.value); setLenh(null) }} optionType="button"
             disabled={phaiThu === 0}
-            options={[{ value: 'TIEN_MAT', label: 'Tiền mặt' }, { value: 'CHUYEN_KHOAN', label: 'Chuyển khoản' }, { value: 'MOMO', label: 'Ví MoMo' }]} />
+            options={[{ value: 'TIEN_MAT', label: 'Tiền mặt' }, { value: 'CHUYEN_KHOAN', label: 'Chuyển khoản' }, { value: 'MOMO', label: 'Ví MoMo' },
+              ...(hd.VNPayBat ? [{ value: 'VNPAY', label: 'VNPay' }] : [])]} />
           {hinhThuc === 'TIEN_MAT' && phaiThu > 0 && (
             <Flex vertical gap={8} style={{ marginTop: 12 }}>
               <Flex gap={8} wrap align="center">
@@ -369,18 +380,23 @@ function ThuHoaDon({ maHd, onDong }: { maHd: number; onDong: () => void }) {
             <Alert type="info" style={{ marginTop: 12 }} title="Chỉ xác nhận sau khi đã thấy tiền vào tài khoản phòng khám"
               description={<>Nội dung chuyển khoản: <Typography.Text strong copyable>{hd.MaSoHoaDon}</Typography.Text></>} />
           )}
-          {hinhThuc === 'MOMO' && (
+          {(hinhThuc === 'MOMO' || hinhThuc === 'VNPAY') && (
             <Flex vertical align="center" gap={8} style={{ marginTop: 16 }}>
-              {hd.MoMoThu && <Tag color="orange">Môi trường thử MoMo: không trừ tiền thật</Tag>}
+              {(hinhThuc === 'MOMO' ? hd.MoMoThu : hd.VNPayThu) && (
+                <Tag color="orange">Môi trường thử {TEN_CONG[hinhThuc].ten}: không trừ tiền thật</Tag>
+              )}
               {!lenh ? (
-                <Button type="primary" size="large" loading={dangGui} onClick={taoMoMo} style={{ background: '#A50064' }}>
-                  Tạo mã thanh toán MoMo {tien(phaiThu)}
+                <Button type="primary" size="large" loading={dangGui} onClick={() => taoMa(hinhThuc)}
+                  style={{ background: TEN_CONG[hinhThuc].mau }}>
+                  Tạo mã thanh toán {TEN_CONG[hinhThuc].ten} {tien(phaiThu)}
                 </Button>
               ) : (
                 <>
-                  <QRCode value={lenh.pay_url} size={200} color="#A50064" />
-                  <Typography.Text>Bệnh nhân quét mã bằng ứng dụng MoMo hoặc camera điện thoại</Typography.Text>
-                  <Typography.Link href={lenh.pay_url} target="_blank" rel="noreferrer"><LinkOutlined /> Mở trang thanh toán MoMo</Typography.Link>
+                  <QRCode value={lenh.pay_url} size={lenh.cong === 'VNPAY' ? 240 : 200} errorLevel="L" color={TEN_CONG[lenh.cong].mau} />
+                  <Typography.Text>{TEN_CONG[lenh.cong].huongDan}</Typography.Text>
+                  <Typography.Link href={lenh.pay_url} target="_blank" rel="noreferrer">
+                    <LinkOutlined /> Mở trang thanh toán {TEN_CONG[lenh.cong].ten}
+                  </Typography.Link>
                   <Typography.Text type="secondary"><Badge status="processing" /> Đang chờ thanh toán, tự cập nhật khi xong…</Typography.Text>
                 </>
               )}

@@ -1,27 +1,28 @@
 import { MailOutlined } from '@ant-design/icons'
-import { Alert, App, Button, Flex, Form, Input, Result, Steps, Typography } from 'antd'
+import { Alert, App, Button, Flex, Form, Input, Steps, Typography } from 'antd'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, LoiApi } from '@/lib/api'
 import AuthLayout from '@/layouts/AuthLayout'
 import { KHONG_TU_SUA, TU_DONG_FOCUS, useKieuBuoc } from '@/hooks/manHinh'
 import OtpSo from '@/components/OtpSo'
-import HopThuThu from '@/components/HopThuThu'
 import { useDemNguoc } from '@/hooks/useDemNguoc'
 import { quyTac } from '@/lib/hangSo'
+import { usePhien } from '@/lib/auth'
 import { BUOC_DANG_KY } from '@/pages/xac-thuc/DangKy'
 
-/** UC1.2: nhập mã OTP 6 số gửi tới email để kích hoạt tài khoản bệnh nhân. */
+/** UC1.2: nhập mã OTP 6 số gửi tới email để kích hoạt tài khoản bệnh nhân; đúng mã là đăng nhập luôn. */
 export default function XacThucEmail() {
   const { message } = App.useApp()
   const navigate = useNavigate()
-  const vuaGui = (useLocation().state as { vuaGui?: boolean } | null)?.vuaGui
+  const { xacThucEmail } = usePhien()
+  const trangThai = useLocation().state as { vuaGui?: boolean; tu?: string } | null
+  const vuaGui = trangThai?.vuaGui
   const [params] = useSearchParams()
   const [dinhDanh, setDinhDanh] = useState(params.get('dinh_danh') ?? '')
   const [otp, setOtp] = useState('')
   const [dangGui, setDangGui] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
-  const [xong, setXong] = useState(false)
   const kieuBuoc = useKieuBuoc()
   const { con, batDau } = useDemNguoc(vuaGui ? 60 : 0)
 
@@ -33,8 +34,10 @@ export default function XacThucEmail() {
     setDangGui(true)
     setLoi(null)
     try {
-      await api.xacThucEmail(dinhDanh, ma)
-      setXong(true)                                  // bước "Hoàn tất" trước khi sang đăng nhập
+      // Đúng mã: tài khoản kích hoạt và đăng nhập luôn, vào thẳng trang chủ (thông tin còn thiếu tự cập nhật ở Hồ sơ)
+      const nd = await xacThucEmail(dinhDanh, ma)
+      message.success('Xác thực thành công, chào mừng bạn!')
+      navigate(nd.PhaiDoiMatKhau ? '/doi-mat-khau' : trangThai?.tu || '/', { replace: true })
     } catch (e) {
       setLoi(e instanceof LoiApi ? e.message : 'Xác thực thất bại')
       setOtp('')
@@ -52,19 +55,6 @@ export default function XacThucEmail() {
     } catch (e) {
       setLoi(e instanceof LoiApi ? e.message : 'Không gửi được mã')
     }
-  }
-
-  if (xong) {
-    return (
-      <AuthLayout rong tieuDe="Đăng ký thành công">
-        <Steps current={2} status="finish" size="small" items={BUOC_DANG_KY} style={{ marginBottom: 24 }} {...kieuBuoc} />
-        <Result status="success" title="Tài khoản đã được kích hoạt"
-          subTitle={<>Email <Typography.Text strong>{dinhDanh}</Typography.Text> đã được xác thực. Mời bạn đăng nhập để đặt lịch khám.</>}
-          extra={<Button type="primary" size="large" onClick={() => navigate('/dang-nhap', { replace: true, state: { dinhDanh } })}>
-            Đăng nhập
-          </Button>} />
-      </AuthLayout>
-    )
   }
 
   // Mở trang trực tiếp (không qua bước đăng ký): hỏi email trước
@@ -93,7 +83,8 @@ export default function XacThucEmail() {
       {loi && <Alert type="error" showIcon title={loi} style={{ marginBottom: 16 }} />}
 
       <Flex vertical align="center" gap={20}>
-        <OtpSo size="large" value={otp} onChange={(v) => { setOtp(v); xacNhan(v) }} disabled={dangGui} />
+        <OtpSo size="large" value={otp} onChange={setOtp} onXong={(v) => xacNhan(v)} disabled={dangGui}
+          autoFocus={TU_DONG_FOCUS} />
         <Button type="primary" size="large" block loading={dangGui} onClick={() => xacNhan()}>
           Xác nhận
         </Button>
@@ -105,8 +96,6 @@ export default function XacThucEmail() {
         </Typography.Text>
         <Link to="/dang-nhap">Quay lại đăng nhập</Link>
       </Flex>
-
-      <HopThuThu dinhDanh={dinhDanh} />
     </AuthLayout>
   )
 }

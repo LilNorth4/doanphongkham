@@ -1,5 +1,5 @@
 import {
-  ArrowRightOutlined, BellOutlined, CalendarOutlined, CheckCircleFilled, ClockCircleOutlined, CloudOutlined, DownOutlined, EnvironmentOutlined,
+  ArrowRightOutlined, BellOutlined, CalendarOutlined, ClockCircleOutlined, CloudOutlined, DownOutlined, EnvironmentOutlined,
   ExperimentOutlined, FileProtectOutlined, HeartOutlined, LoginOutlined, MailOutlined, MedicineBoxOutlined, MenuOutlined, PhoneOutlined,
   ScanOutlined, SearchOutlined, StarOutlined, TeamOutlined, WalletOutlined,
 } from '@ant-design/icons'
@@ -307,11 +307,6 @@ export default function GioiThieu() {
             <li><PhoneOutlined /> Hotline: <a href={`tel:${hotline}`}>{docSo(hotline)}</a></li>
             {tt?.Email && <li><MailOutlined /> <a href={`mailto:${tt.Email}`}>{tt.Email}</a></li>}
             {tt?.GioLamViec && <li><ClockCircleOutlined /> {tt.GioLamViec}</li>}
-          </ul>
-          <ul>
-            <li><CheckCircleFilled /> <Link to={nguoiDung ? '/dat-lich' : '/dang-nhap'} state={nguoiDung ? undefined : { tu: '/dat-lich' }}>Đặt lịch khám</Link></li>
-            <li><CheckCircleFilled /> <Link to={nguoiDung ? '/' : '/dang-nhap'}>{nguoiDung ? 'Vào hệ thống' : 'Đăng nhập'}</Link></li>
-            {!nguoiDung && <li><CheckCircleFilled /> <Link to="/dang-ky">Tạo tài khoản bệnh nhân</Link></li>}
           </ul>
         </div>
         <div className="chan-trang-duoi">

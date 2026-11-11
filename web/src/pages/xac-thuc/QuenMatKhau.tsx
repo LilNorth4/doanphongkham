@@ -6,7 +6,6 @@ import { api, LoiApi } from '@/lib/api'
 import AuthLayout from '@/layouts/AuthLayout'
 import { KHONG_TU_SUA, TU_DONG_FOCUS, useKieuBuoc } from '@/hooks/manHinh'
 import OtpSo from '@/components/OtpSo'
-import HopThuThu from '@/components/HopThuThu'
 import { useDemNguoc } from '@/hooks/useDemNguoc'
 import { quyTac } from '@/lib/hangSo'
 
@@ -105,7 +104,6 @@ export default function QuenMatKhau() {
       <Flex justify="center" style={{ marginTop: 20 }}>
         <Link to="/dang-nhap">Quay lại đăng nhập</Link>
       </Flex>
-      {buoc === 1 && <HopThuThu dinhDanh={dinhDanh} />}
     </AuthLayout>
   )
 }

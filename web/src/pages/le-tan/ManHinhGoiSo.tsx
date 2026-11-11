@@ -1,8 +1,9 @@
 import { ExpandOutlined, SoundOutlined, WarningOutlined } from '@ant-design/icons'
-import { Alert, Button, Flex, QRCode, Select, Space, Switch, Typography } from 'antd'
+import { Alert, Button, Flex, Select, Space, Switch, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, type ManHinhGoiSo as DuLieu, type PhongGoiSo } from '@/lib/api'
+import { api, LoiApi, type ManHinhGoiSo as DuLieu, type PhongGoiSo } from '@/lib/api'
+import { usePhien } from '@/lib/auth'
 import { TEN_PHONG_KHAM } from '@/lib/hangSo'
 
 /** Màn hình hỏi lại mỗi 3 giây (thay cho kết nối thời gian thực); số vừa gọi nổi bật trong 15 giây. */
@@ -59,11 +60,14 @@ function OPhong({ p, noiBat }: { p: PhongGoiSo; noiBat: boolean }) {
 }
 
 /**
- * UC7.9: lễ tân mở trên TV ở sảnh. Mỗi phòng của tầng: số đang gọi, các số kế tiếp (BR38); có lượt gọi mới thì làm nổi
- * bật, phát chuông và đọc lần lượt theo thời điểm gọi; tầng có sảnh tiếp đón thì hiện mã QR check-in (BR37, làm mới mỗi
- * 60 giây). Mất kết nối: hiện cảnh báo, ẩn mã QR và tự thử lại.
+ * UC7.9: lễ tân mở trên TV ở sảnh, chọn tầng để xem mọi phòng; bác sĩ chỉ xem phòng mình đang làm hôm nay. Mỗi phòng:
+ * số đang gọi, các số kế tiếp (BR38); có lượt gọi mới thì làm nổi bật, phát chuông và đọc lần lượt theo thời điểm gọi.
+ * Mất kết nối: hiện cảnh báo và tự thử lại. Bệnh nhân check-in tại quầy tiếp đón.
  */
 export default function ManHinhGoiSo() {
+  const { nguoiDung } = usePhien()
+  const laLeTan = !!nguoiDung?.Quyen.includes('LICH_HEN.DUYET')
+  const [loiPhong, setLoiPhong] = useState<string | null>(null)
   const [dsTang, setDsTang] = useState<DuLieu['Tang'][]>([])
   const [tang, setTang] = useState<number>()
   const [dl, setDl] = useState<DuLieu | null>(null)
@@ -78,8 +82,9 @@ export default function ManHinhGoiSo() {
 
   useEffect(() => { coTiengRef.current = coTieng }, [coTieng])
   useEffect(() => {
+    if (!laLeTan) return
     api.dsTangGoiSo().then((d) => { setDsTang(d); setTang((t) => t ?? d[0]?.MaTang) }).catch(() => setMatKetNoi(true))
-  }, [])
+  }, [laLeTan])
   useEffect(() => {
     const id = setInterval(() => setBayGio(dayjs()), 1000)
     return () => clearInterval(id)
@@ -102,13 +107,14 @@ export default function ManHinhGoiSo() {
   }, [])
 
   useEffect(() => {
-    if (!tang) return
+    if (laLeTan && !tang) return
     sauMaGoi.current = null
     hangDoc.current = []
     let huy = false
     const tai = async () => {
       try {
-        const d = await api.manHinhGoiSo(tang, sauMaGoi.current ?? undefined)
+        const sau = sauMaGoi.current ?? undefined
+        const d = laLeTan ? await api.manHinhGoiSo(tang!, sau) : await api.manHinhGoiSoPhongCuaToi(sau)
         if (huy) return
         // Lần tải đầu chỉ ghi nhận mốc, không đọc lại các lượt gọi cũ
         if (sauMaGoi.current != null && d.LuotGoi.length > 0) {
@@ -119,17 +125,20 @@ export default function ManHinhGoiSo() {
         sauMaGoi.current = Math.max(sauMaGoi.current ?? 0, cuoi ?? 0)
         setDl(d)
         setMatKetNoi(false)
-      } catch {
-        if (!huy) setMatKetNoi(true)
+        setLoiPhong(null)
+      } catch (e) {
+        if (huy) return
+        // Lỗi nghiệp vụ (chưa có ca, chưa được phân công phòng) khác với mất kết nối
+        if (e instanceof LoiApi && e.status < 500) setLoiPhong(e.message)
+        else setMatKetNoi(true)
       }
     }
     tai()
     const id = setInterval(tai, CHU_KY_MS)
     return () => { huy = true; clearInterval(id) }
-  }, [tang, docTiep])
+  }, [laLeTan, tang, docTiep])
 
   const daNoiBat = (ma: string) => (noiBat[ma] ?? 0) > bayGio.valueOf() - NOI_BAT_MS
-  const urlQr = dl?.MaQr ? `${window.location.origin}/check-in?ma=${dl.MaQr}` : null
 
   return (
     <div className="goi-so">
@@ -139,25 +148,18 @@ export default function ManHinhGoiSo() {
           <span>{dl?.Tang.TenTang ?? ''} · {bayGio.format('HH:mm:ss DD/MM/YYYY')}</span>
         </div>
         <Space wrap className="goi-so-dieu-khien">
-          <Select value={tang} onChange={setTang} style={{ width: 140 }} aria-label="Chọn tầng"
-            options={dsTang.map((t) => ({ value: t.MaTang, label: t.TenTang }))} />
+          {laLeTan && <Select value={tang} onChange={setTang} style={{ width: 140 }} aria-label="Chọn tầng"
+            options={dsTang.map((t) => ({ value: t.MaTang, label: t.TenTang }))} />}
           <Space><SoundOutlined /><Switch checked={coTieng} onChange={setCoTieng} aria-label="Bật giọng đọc" /></Space>
           <Button icon={<ExpandOutlined />} onClick={() => document.documentElement.requestFullscreen?.()}>Toàn màn hình</Button>
         </Space>
       </Flex>
+      {loiPhong && <Alert type="warning" showIcon banner title={loiPhong} />}
       {matKetNoi && <Alert type="error" showIcon icon={<WarningOutlined />} banner title="Mất kết nối máy chủ – đang tự kết nối lại…" />}
       <div className="goi-so-than">
         <div className="goi-so-luoi">
           {(dl?.Phong ?? []).map((p) => <OPhong key={p.MaPhong} p={p} noiBat={daNoiBat(p.MaSoPhong)} />)}
         </div>
-        {urlQr && !matKetNoi && (
-          <aside className="goi-so-qr">
-            <div className="goi-so-qr-tieu-de">Check-in nhanh</div>
-            <QRCode value={urlQr} size={220} bgColor="#fff" />
-            <p>Bệnh nhân tái khám, không dùng thẻ BHYT: quét mã bằng điện thoại trong khoảng 60 phút trước đến 30 phút sau giờ hẹn.</p>
-            <small>Mã đổi sau {dl?.GiayLamMoiQr ?? 60} giây</small>
-          </aside>
-        )}
       </div>
     </div>
   )

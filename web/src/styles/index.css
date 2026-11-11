@@ -622,26 +622,6 @@ h4.ant-typography {
 }
 
 /* Các điểm nổi bật có dấu tích dưới đoạn giới thiệu */
-.auth-diem {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 15px;
-}
-
-.auth-diem li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.auth-diem .anticon {
-  color: #7fe3ef;
-}
-
 .auth-ve-gioi-thieu {
   display: inline-flex;
   align-items: center;
@@ -1558,7 +1538,7 @@ button.mega-dau:hover {
 
 .gt-chan-luoi {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr);
   gap: 40px;
   padding-top: 48px;
   padding-bottom: 40px;
@@ -1961,30 +1941,10 @@ button.mega-dau:hover {
 .goi-so-noi-bat .goi-so-ke {
   color: #fff;
 }
-.goi-so-qr {
-  width: 280px;
-  flex: none;
-  background: #fff;
-  color: var(--chu);
-  border-radius: 12px;
-  padding: 16px;
-  text-align: center;
-}
-.goi-so-qr .ant-qrcode {
-  margin: 8px auto;
-}
-.goi-so-qr-tieu-de {
-  font-weight: 700;
-  font-size: 18px;
-  color: var(--chinh);
-}
 @media (max-width: 768px) {
   .goi-so-than {
     flex-direction: column;
     padding: 16px;
-  }
-  .goi-so-qr {
-    width: 100%;
   }
 }
 
@@ -1993,3 +1953,104 @@ button.mega-dau:hover {
 .bang-nhiet th { font-weight: 500; color: #52615d; white-space: nowrap; padding: 2px 6px; text-align: center; }
 .bang-nhiet tbody th { text-align: left; }
 .bang-nhiet td { height: 30px; min-width: 34px; text-align: center; border-radius: 4px; background: #f4f6f5; font-variant-numeric: tabular-nums; }
+
+/* Ô tìm tài khoản có gợi ý (OTimTaiKhoan) */
+.o-tim-tk {
+  position: relative;
+}
+
+.o-tim-tk-ds {
+  position: absolute;
+  z-index: 1050;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--vien);
+  border-radius: 10px;
+  box-shadow: 0 8px 28px rgba(15, 27, 45, 0.14);
+}
+
+.o-tim-tk-dong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.o-tim-tk-dong.dang-chon {
+  background: var(--chinh-nhat);
+}
+
+.o-tim-tk-icon {
+  color: var(--chu-phu);
+  flex-shrink: 0;
+}
+
+.o-tim-tk-noi-dung {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.o-tim-tk-trong {
+  padding: 12px;
+  text-align: center;
+  color: var(--chu-phu);
+}
+
+/* Ô OTP (OtpSo): một ô nhập thật trong suốt phủ lên 6 ô hiển thị */
+.otp-so-o-that {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 16px; /* >= 16px: iOS không tự phóng to trang khi chạm vào */
+  letter-spacing: 0;
+  cursor: text;
+}
+
+.otp-so-o-that::selection {
+  background: transparent;
+}
+
+.otp-so-con-tro {
+  width: 2px;
+  height: 45%;
+  background: currentColor;
+  animation: otp-nhay 1s steps(1) infinite;
+}
+
+@keyframes otp-nhay {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .otp-so-con-tro {
+    animation: none;
+  }
+}
+
+/* Trang có thanh nút dính đáy (điện thoại, VD đặt lịch): nâng bong bóng trợ lý lên trên thanh để không che nút Tiếp tục */
+body:has(.thanh-duoi-mobile) .bong-bong-nut {
+  bottom: calc(84px + env(safe-area-inset-bottom));
+}
+
+/* Dòng bảng bấm được để xem chi tiết (VD tháng trong báo cáo đánh giá) */
+.dong-bam-duoc {
+  cursor: pointer;
+}

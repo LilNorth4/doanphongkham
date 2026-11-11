@@ -21,6 +21,7 @@ import vn.vietbac.phongkham.chung.DongHo;
 import vn.vietbac.phongkham.chung.Google;
 import vn.vietbac.phongkham.chung.KhongTimThay;
 import vn.vietbac.phongkham.chung.TruyVan;
+import vn.vietbac.phongkham.chung.VNPay;
 import vn.vietbac.phongkham.dichvu.XacThucService;
 import vn.vietbac.phongkham.xacthuc.CanQuyen;
 import vn.vietbac.phongkham.xacthuc.NguoiDung;
@@ -34,12 +35,14 @@ public class XacThucController {
     private final TruyVan tv;
     private final DongHo dongHo;
     private final Google google;
+    private final VNPay vnPay;
 
-    public XacThucController(XacThucService xacThuc, TruyVan tv, DongHo dongHo, Google google) {
+    public XacThucController(XacThucService xacThuc, TruyVan tv, DongHo dongHo, Google google, VNPay vnPay) {
         this.xacThuc = xacThuc;
         this.tv = tv;
         this.dongHo = dongHo;
         this.google = google;
+        this.vnPay = vnPay;
     }
 
     @Value("${phongkham.che-do-thu}")
@@ -91,11 +94,11 @@ public class XacThucController {
     @GetMapping("/cau-hinh")
     public Map<String, Object> cauHinh() {
         if (!batCheDoThu()) {
-            return Map.of("che_do_thu", false, "google_client_id", google.clientId());
+            return Map.of("che_do_thu", false, "google_client_id", google.clientId(), "vnpay", vnPay.daCauHinh());
         }
         String csdl = tv.giaTri("SELECT DATABASE()");
         return Map.of("che_do_thu", true, "csdl", csdl == null ? "" : csdl, "bay_gio", dongHo.bayGio().toString(),
-                "google_client_id", google.clientId());
+                "google_client_id", google.clientId(), "vnpay", vnPay.daCauHinh());
     }
 
     public record DatGio(LocalDateTime den) {
@@ -130,10 +133,11 @@ public class XacThucController {
                 b.matKhau(), b.cccd(), b.diaChi()));
     }
 
+    /** Nhập đúng OTP: kích hoạt tài khoản và trả phiên đăng nhập (kèm Token) để vào hệ thống ngay. */
     @PostMapping("/auth/xac-thuc-email")
-    public Map<String, Object> xacThucEmail(@RequestBody XacThucOtp b) {
-        xacThuc.xacThucEmail(b.dinhDanh(), b.maOtp());
-        return OK;
+    public Map<String, Object> xacThucEmail(@RequestBody XacThucOtp b,
+                                            @RequestHeader(value = "User-Agent", required = false) String thietBi) {
+        return xacThuc.xacThucEmailVaDangNhap(b.dinhDanh(), b.maOtp(), thietBi);
     }
 
     @PostMapping("/auth/gui-lai-ma")
@@ -148,7 +152,7 @@ public class XacThucController {
         return xacThuc.dangNhap(b.dinhDanh(), b.matKhau(), thietBi);
     }
 
-    /** Đăng nhập bằng ID token Google; chưa có tài khoản thì trả can_dang_ky = true kèm email, họ tên Google. */
+    /** Đăng nhập bằng ID token Google; tài khoản mới / chưa xác thực thì trả can_xac_thuc = true kèm email (đã gửi OTP). */
     @PostMapping("/auth/google")
     public Map<String, Object> dangNhapGoogle(@RequestBody DangNhapGoogle b,
                                               @RequestHeader(value = "User-Agent", required = false) String thietBi) {

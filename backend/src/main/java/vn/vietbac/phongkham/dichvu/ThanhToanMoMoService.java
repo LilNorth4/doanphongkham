@@ -137,21 +137,12 @@ public class ThanhToanMoMoService {
                 UPDATE GiaoDichMoMo SET TrangThai = 'THANH_CONG', MaGiaoDichMoMo = ?, MaKetQua = 0, ThongDiep = ?,
                        ThoiDiemCapNhat = ? WHERE MaGD = ?""",
                 transId == null ? null : Long.parseLong(String.valueOf(transId)), thongDiep, bayGio, gd.get("MaGD"));
-        Map<String, Object> hd = tv.mot("""
-                SELECT hd.MaHD, hd.MaSoHoaDon, hd.TrangThai, hd.ConPhaiThu, lk.MaBN, lk.MaLichHen FROM HoaDon hd
-                JOIN LuotKham lk ON lk.MaLK = hd.MaLK WHERE hd.MaHD = ? FOR UPDATE""", gd.get("MaHD"));
-        if (!"CHUA_THANH_TOAN".equals(hd.get("TrangThai"))) {
+        boolean daGhi = hoaDon.ghiNhanTrucTuyen((Integer) gd.get("MaHD"), "MOMO", (BigDecimal) gd.get("SoTien"),
+                gd.get("MaDonMoMo") + ", mã MoMo " + transId, "qua MoMo");
+        if (!daGhi) {
             // Đã thu bằng cách khác trong lúc chờ MoMo: ghi lại để hoàn tiền
             tv.capNhat("UPDATE GiaoDichMoMo SET ThongDiep = ? WHERE MaGD = ?",
                     "Hóa đơn đã thanh toán trước đó, cần hoàn tiền MoMo", gd.get("MaGD"));
-            nhatKy.ghi(null, "MOMO_CAN_HOAN_TIEN", "HoaDon", hd.get("MaHD"), hd.get("MaSoHoaDon") + ": " + gd.get("MaDonMoMo"));
-            return;
         }
-        tv.capNhat("""
-                UPDATE HoaDon SET TrangThai = 'DA_THANH_TOAN', HinhThuc = 'MOMO', NgayThanhToan = ?, MaThuNgan = NULL,
-                       TienKhachDua = NULL WHERE MaHD = ?""", bayGio, hd.get("MaHD"));
-        nhatKy.ghi(null, "THANH_TOAN_MOMO", "HoaDon", hd.get("MaHD"), hd.get("MaSoHoaDon") + ": " + gd.get("MaDonMoMo")
-                + ", mã MoMo " + transId + ", " + tien((BigDecimal) gd.get("SoTien")));
-        hoaDon.baoDaThanhToan(hd, (BigDecimal) gd.get("SoTien"), "qua MoMo");
     }
 }

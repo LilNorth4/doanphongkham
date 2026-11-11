@@ -7,14 +7,18 @@ import XemHoaDon, { inHoaDon, TRANG_THAI_HOA_DON } from '@/components/XemHoaDon'
 import { useManHinhNho } from '@/hooks/manHinh'
 import { api, LoiApi, type DongHoaDon, type HoaDon } from '@/lib/api'
 import { usePhien } from '@/lib/auth'
-import { TEN_HINH_THUC, tien } from '@/lib/hangSo'
+import { hinhThucTrongCau, tien } from '@/lib/hangSo'
 
 /** Logo chữ của MoMo cho nút thanh toán (màu nhận diện #A50064). */
 const NUT_MOMO = { background: '#A50064', borderColor: '#A50064' }
+/** Màu nhận diện VNPay. */
+const NUT_VNPAY = { background: '#005BAA', borderColor: '#005BAA' }
+const MOMO_TOI_THIEU = 1000
+const VNPAY_TOI_THIEU = 5000
 
 /**
- * UC10.2: bệnh nhân xem hóa đơn các lượt khám và tự thanh toán phần còn lại qua ví MoMo:
- * bấm thanh toán thì chuyển sang trang MoMo, xong MoMo đưa về trang kết quả của phòng khám.
+ * UC10.2: bệnh nhân xem hóa đơn các lượt khám và tự thanh toán phần còn lại qua ví MoMo hoặc cổng VNPay (thẻ ATM,
+ * QR ngân hàng): bấm thanh toán thì chuyển sang trang của cổng, xong cổng đưa về trang kết quả của phòng khám.
  */
 export default function HoaDonCuaToi() {
   const { message } = App.useApp()
@@ -25,7 +29,9 @@ export default function HoaDonCuaToi() {
   const navigate = useNavigate()
   const [ds, setDs] = useState<DongHoaDon[] | null>(null)
   const [xem, setXem] = useState<HoaDon | null>(null)
-  const [dangTra, setDangTra] = useState<number | null>(null)
+  const [dangTra, setDangTra] = useState<string | null>(null)
+  const [coVNPay, setCoVNPay] = useState(false)
+  useEffect(() => { api.cauHinh().then((c) => setCoVNPay(!!c.vnpay)).catch(() => setCoVNPay(false)) }, [])
 
   const tai = useCallback(() => {
     api.hoaDonCuaToi().then(setDs).catch((e) => message.error(e instanceof LoiApi ? e.message : 'Không tải được hóa đơn'))
@@ -46,16 +52,34 @@ export default function HoaDonCuaToi() {
     if (ma) moXem(ma)
   }, [params, moXem])
 
-  const traMoMo = async (maHd: number) => {
-    setDangTra(maHd)
+  /** Tạo lệnh ở cổng đã chọn rồi chuyển trình duyệt sang trang thanh toán của cổng. */
+  const tra = async (maHd: number, cong: 'MOMO' | 'VNPAY') => {
+    setDangTra(`${cong}${maHd}`)
     try {
-      const lenh = await api.momoCuaToi(maHd)
+      const lenh = cong === 'MOMO' ? await api.momoCuaToi(maHd) : await api.vnpayCuaToi(maHd)
       window.location.href = lenh.pay_url
     } catch (e) {
-      message.error(e instanceof LoiApi ? e.message : 'Không tạo được lệnh thanh toán MoMo')
+      message.error(e instanceof LoiApi ? e.message : `Không tạo được lệnh thanh toán ${cong === 'MOMO' ? 'MoMo' : 'VNPay'}`)
       setDangTra(null)
     }
   }
+
+  const nutThanhToan = (maHd: number, conLai: number, lon = false) => (
+    <>
+      {coVNPay && conLai >= VNPAY_TOI_THIEU && (
+        <Button type="primary" size={lon ? 'large' : undefined} block={lon} style={{ ...NUT_VNPAY, ...(nho && !lon ? { flex: 2 } : {}) }}
+          loading={dangTra === `VNPAY${maHd}`} onClick={() => tra(maHd, 'VNPAY')}>
+          {lon ? `Thanh toán ${tien(conLai)} qua VNPay` : 'Thanh toán VNPay'}
+        </Button>
+      )}
+      {conLai >= MOMO_TOI_THIEU && (
+        <Button type="primary" size={lon ? 'large' : undefined} block={lon} style={{ ...NUT_MOMO, ...(nho && !lon ? { flex: 2 } : {}) }}
+          loading={dangTra === `MOMO${maHd}`} onClick={() => tra(maHd, 'MOMO')}>
+          {lon ? `Thanh toán ${tien(conLai)} bằng MoMo` : 'Thanh toán bằng MoMo'}
+        </Button>
+      )}
+    </>
+  )
 
   return (
     <Card>
@@ -82,7 +106,7 @@ export default function HoaDonCuaToi() {
                   <div style={{ marginTop: 4 }}>
                     {chuaTra
                       ? <>Còn phải thanh toán <Typography.Text strong style={{ fontSize: 16 }}>{tien(conLai)}</Typography.Text></>
-                      : <Typography.Text type="secondary">Đã thanh toán {h.HinhThuc && TEN_HINH_THUC[h.HinhThuc].toLowerCase()} · {dayjs(h.NgayThanhToan).format('DD/MM/YYYY')}</Typography.Text>}
+                      : <Typography.Text type="secondary">Đã thanh toán {h.HinhThuc && hinhThucTrongCau(h.HinhThuc)} · {dayjs(h.NgayThanhToan).format('DD/MM/YYYY')}</Typography.Text>}
                   </div>
                 </div>
                 <Flex gap={8} wrap style={nho ? { width: '100%' } : undefined}>
@@ -90,12 +114,7 @@ export default function HoaDonCuaToi() {
                   {!chuaTra && h.NgayThanhToan && dayjs().diff(dayjs(h.NgayThanhToan), 'day', true) < 7 && (
                     <Button onClick={() => navigate(`/danh-gia?luot=${h.MaLK}`)} style={nho ? { flex: 1 } : undefined}>Đánh giá</Button>
                   )}
-                  {chuaTra && conLai >= 1000 && (
-                    <Button type="primary" style={{ ...NUT_MOMO, ...(nho ? { flex: 2 } : {}) }} loading={dangTra === h.MaHD}
-                      onClick={() => traMoMo(h.MaHD)}>
-                      Thanh toán bằng MoMo
-                    </Button>
-                  )}
+                  {chuaTra && nutThanhToan(h.MaHD, conLai)}
                 </Flex>
               </Flex>
             </List.Item>
@@ -103,7 +122,8 @@ export default function HoaDonCuaToi() {
         }} />
       )}
       <Typography.Paragraph type="secondary" style={{ marginTop: 16, marginBottom: 0, fontSize: 12 }}>
-        Có thể thanh toán tại quầy thu ngân (tiền mặt, chuyển khoản, quét mã MoMo) hoặc tự thanh toán bằng ví MoMo tại đây.
+        Có thể thanh toán tại quầy thu ngân (tiền mặt, chuyển khoản, quét mã MoMo) hoặc tự thanh toán bằng ví MoMo
+        {coVNPay && ', thẻ ATM / QR ngân hàng qua VNPay'} tại đây.
       </Typography.Paragraph>
 
       <Drawer open={!!xem} onClose={() => setXem(null)} size={nho ? '100%' : 640} title={xem ? `Hóa đơn ${xem.MaSoHoaDon}` : ''}
@@ -111,14 +131,11 @@ export default function HoaDonCuaToi() {
         {xem && (
           <Flex vertical gap={16}>
             <XemHoaDon hd={xem} />
-            {xem.TrangThai === 'CHUA_THANH_TOAN' && Number(xem.ConPhaiThu) >= 1000 && (
-              <Button type="primary" size="large" block style={NUT_MOMO} loading={dangTra === xem.MaHD} onClick={() => traMoMo(xem.MaHD)}>
-                Thanh toán {tien(xem.ConPhaiThu)} bằng MoMo
-              </Button>
-            )}
-            {xem.MoMoThu && xem.TrangThai === 'CHUA_THANH_TOAN' && (
+            {xem.TrangThai === 'CHUA_THANH_TOAN' && nutThanhToan(xem.MaHD, Math.max(Number(xem.ConPhaiThu), 0), true)}
+            {(xem.MoMoThu || (xem.VNPayBat && xem.VNPayThu)) && xem.TrangThai === 'CHUA_THANH_TOAN' && (
               <Typography.Text type="secondary" style={{ fontSize: 12, textAlign: 'center' }}>
-                Đang dùng môi trường thử của MoMo, không trừ tiền thật.
+                Đang dùng môi trường thử của {[xem.MoMoThu && 'MoMo', xem.VNPayBat && xem.VNPayThu && 'VNPay'].filter(Boolean).join(' và ')},
+                không trừ tiền thật.
               </Typography.Text>
             )}
           </Flex>

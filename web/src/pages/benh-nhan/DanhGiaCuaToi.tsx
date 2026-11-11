@@ -109,7 +109,8 @@ export default function DanhGiaCuaToi() {
 }
 
 /** Một đánh giá đã gửi: sao bác sĩ, các tiêu chí đã chấm, nhận xét và ảnh. */
-export function XemDanhGia({ d, hienBenhNhan }: { d: DanhGia; hienBenhNhan?: boolean }) {
+/** onXemTk: có thì tên người đánh giá bấm được, mở chi tiết tài khoản (trang quản trị) */
+export function XemDanhGia({ d, hienBenhNhan, onXemTk }: { d: DanhGia; hienBenhNhan?: boolean; onXemTk?: (maTk: number) => void }) {
   const tieuChi = TIEU_CHI_DANH_GIA.filter((t) => d[t.cot] != null)
   return (
     <Flex vertical gap={6}>
@@ -118,7 +119,9 @@ export function XemDanhGia({ d, hienBenhNhan }: { d: DanhGia; hienBenhNhan?: boo
           <Typography.Text strong>{d.LoaiDanhGia === 'TU_DO' ? 'Đánh giá phòng khám' : d.BacSi}</Typography.Text>
           <Typography.Text type="secondary" style={{ fontSize: 13 }}>
             {d.NgayKham && ` · khám ${dayjs(d.NgayKham).format('DD/MM/YYYY')}`}{d.TenCK && ` · ${d.TenCK}`}
-            {hienBenhNhan && d.BenhNhan && ` · ${d.BenhNhan}`}
+            {hienBenhNhan && d.BenhNhan && <> · {onXemTk && d.MaTKBenhNhan
+              ? <Typography.Link onClick={() => onXemTk(d.MaTKBenhNhan!)} title="Xem tài khoản người đánh giá">{d.BenhNhan}</Typography.Link>
+              : d.BenhNhan}</>}
           </Typography.Text>
         </div>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>Gửi {dayjs(d.ThoiGian).format('HH:mm DD/MM/YYYY')}</Typography.Text>

@@ -1,4 +1,4 @@
-import { CameraOutlined, DeleteOutlined, EditOutlined, IdcardOutlined, KeyOutlined, LockOutlined } from '@ant-design/icons'
+import { CameraOutlined, DeleteOutlined, EditOutlined, KeyOutlined, LockOutlined } from '@ant-design/icons'
 import {
   Alert, App, Button, Card, Col, Descriptions, Flex, Form, Input, Popconfirm, Radio, Rate, Row, Skeleton,
   Tag, Typography, Upload,
@@ -8,7 +8,7 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AnhDaiDien from '@/components/AnhDaiDien'
-import { XemThe } from '@/components/TheBhyt'
+import { LichSuKham, TheBhytCuaToi, TheDiUng } from '@/pages/HoSoBenhNhan'
 import { api, type CapNhatHoSo, type HoSo as HoSoKieu } from '@/lib/api'
 import { ganLoiVaoForm } from '@/lib/loiForm'
 import { usePhien } from '@/lib/auth'
@@ -23,7 +23,7 @@ const ngay = (s?: string | null) => (s ? dayjs(s).format('DD/MM/YYYY') : '—')
 const ngayGio = (s?: string | null) => (s ? dayjs(s).format('HH:mm DD/MM/YYYY') : '—')
 const coGiaTri = (s?: string | number | null) => (s === null || s === undefined || s === '' ? '—' : s)
 
-/** Hồ sơ cá nhân cho mọi vai trò: ảnh đại diện, thông tin chi tiết và tự sửa thông tin cơ bản. */
+/** Hồ sơ cá nhân cho mọi vai trò: ảnh đại diện, thông tin chi tiết và tự sửa; bệnh nhân xem thêm lịch sử khám, tự sửa dị ứng, thẻ BHYT. */
 export default function HoSo() {
   const { message } = App.useApp()
   const navigate = useNavigate()
@@ -56,6 +56,7 @@ export default function HoSo() {
       nguoi_lien_he: hs.NguoiLienHe,
       sdt_nguoi_lien_he: hs.SDTNguoiLienHe,
       gioi_thieu: hs.GioiThieu,
+      ...(laBenhNhan ? { sdt: hs.SDT } : {}),
   })
 
   const luu = async (v: GiaTriForm) => {
@@ -106,7 +107,10 @@ export default function HoSo() {
     { key: 'ten', label: 'Họ và tên', children: hs.HoTen },
     { key: 'ns', label: 'Ngày sinh', children: ngay(hs.NgaySinh) },
     { key: 'gt', label: 'Giới tính', children: hs.GioiTinh ? TEN_GIOI_TINH[hs.GioiTinh] : '—' },
-    ...(laBenhNhan ? [{ key: 'cccd', label: 'Số CCCD', children: coGiaTri(hs.CCCD) }] : []),
+    ...(laBenhNhan ? [
+      { key: 'sdt', label: 'Số điện thoại', children: coGiaTri(hs.SDT) },
+      { key: 'cccd', label: 'Số CCCD', children: coGiaTri(hs.CCCD) },
+    ] : []),
     { key: 'dc', label: 'Địa chỉ', children: coGiaTri(hs.DiaChi), span: 'filled' as const },
     ...(laBenhNhan ? [
       { key: 'nlh', label: 'Người liên hệ', children: coGiaTri(hs.NguoiLienHe) },
@@ -154,14 +158,21 @@ export default function HoSo() {
             { key: 'cuoi', label: 'Đăng nhập gần nhất', children: ngayGio(hs.LanDangNhapCuoi) },
           ]} />
           <Typography.Paragraph type="secondary" style={{ fontSize: 12, margin: '8px 0 12px' }}>
-            <LockOutlined /> Email và số điện thoại dùng để đăng nhập. Muốn đổi, vui lòng liên hệ
-            {laBenhNhan ? ' lễ tân' : ' quản trị viên'}.
+            <LockOutlined /> {laBenhNhan
+              ? 'Email dùng để đăng nhập (gắn với tài khoản Google) nên không đổi được; số điện thoại sửa ở mục Thông tin cá nhân.'
+              : 'Email và số điện thoại dùng để đăng nhập. Muốn đổi, vui lòng liên hệ quản trị viên.'}
           </Typography.Paragraph>
           <Button block icon={<KeyOutlined />} onClick={() => navigate('/doi-mat-khau')}>Đổi mật khẩu</Button>
         </Card>
       </Col>
 
       <Col xs={24} lg={16}>
+        {laBenhNhan && (!hs.NgaySinh || !hs.GioiTinh || !hs.SDT) && !dangSua && (
+          <Alert type="warning" showIcon style={{ marginBottom: 16 }}
+            title="Hồ sơ còn thiếu thông tin"
+            description="Bổ sung ngày sinh, giới tính và số điện thoại để đặt lịch, nhận nhắc lịch và đối chiếu thẻ BHYT."
+            action={<Button size="small" type="primary" onClick={() => setDangSua(true)}>Cập nhật</Button>} />
+        )}
         <Card title="Thông tin cá nhân"
           extra={!dangSua && <Button type="primary" ghost icon={<EditOutlined />} onClick={() => setDangSua(true)}>Chỉnh sửa</Button>}>
           {!dangSua ? (
@@ -188,12 +199,19 @@ export default function HoSo() {
                   </Form.Item>
                 </Col>
                 {laBenhNhan && (
-                  <Col xs={24} sm={12}>
-                    <Form.Item name="cccd" label="Số CCCD" rules={[quyTac.cccd]}
-                      extra={hs.CCCD ? 'Đã có CCCD, muốn sửa vui lòng liên hệ lễ tân' : undefined}>
-                      <Input maxLength={12} inputMode="numeric" disabled={!!hs.CCCD} />
-                    </Form.Item>
-                  </Col>
+                  <>
+                    <Col xs={24} sm={12}>
+                      <Form.Item name="sdt" label="Số điện thoại" rules={[quyTac.batBuoc('số điện thoại'), quyTac.sdt]}
+                        extra="Dùng để đăng nhập và nhận nhắc lịch">
+                        <Input maxLength={15} inputMode="tel" autoComplete="tel" />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} sm={12}>
+                      <Form.Item name="cccd" label="Số CCCD" rules={[quyTac.cccd]}>
+                        <Input maxLength={12} inputMode="numeric" />
+                      </Form.Item>
+                    </Col>
+                  </>
                 )}
                 <Col span={24}>
                   <Form.Item name="dia_chi" label="Địa chỉ">
@@ -256,29 +274,11 @@ export default function HoSo() {
         )}
 
         {laBenhNhan && (
-          <Card title="Thông tin y tế" style={{ marginTop: 24 }}>
-            <Descriptions column={1} size="middle" items={[
-              { key: 'du', label: 'Dị ứng đã ghi nhận', children: coGiaTri(hs.DiUng) },
-            ]} />
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              Do bác sĩ ghi nhận khi khám. Nếu thông tin chưa đúng, hãy báo bác sĩ ở lần khám tới.
-            </Typography.Text>
-          </Card>
-        )}
-
-        {laBenhNhan && (
-          <Card title={<><IdcardOutlined /> Thẻ bảo hiểm y tế</>} style={{ marginTop: 24 }}>
-            {hs.TheBHYT?.length ? (
-              <Flex vertical gap={16}>{hs.TheBHYT.map((t) => <XemThe key={t.MaThe} the={t} />)}</Flex>
-            ) : (
-              <Typography.Text type="secondary">Chưa có thẻ BHYT trong hồ sơ.</Typography.Text>
-            )}
-            <div style={{ marginTop: 12 }}>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                Thẻ do lễ tân nhập khi bạn đăng ký khám. Có thẻ mới hoặc gia hạn thẻ, hãy mang thẻ (hoặc mở VssID) đến quầy lễ tân để cập nhật.
-              </Typography.Text>
-            </div>
-          </Card>
+          <>
+            <TheDiUng hs={hs} onLuu={setHs} />
+            <TheBhytCuaToi hs={hs} onLuu={setHs} />
+            <LichSuKham />
+          </>
         )}
       </Col>
     </Row>

@@ -203,7 +203,7 @@ export interface KetQuaTaoCa {
   bo_qua: { ngay: string; ca_lam: CaLam; ly_do: string }[]
 }
 
-// ---------- Theo dõi lượt khám hôm nay (UC6.8), màn hình gọi số (UC7.9), tự check-in QR (UC6.7) ----------
+// ---------- Theo dõi lượt khám hôm nay (UC6.8), màn hình gọi số (UC7.9) ----------
 export interface PhieuLoTrinh {
   MaPCD: number; TenDV: string; MaSoPhong: string; TenPhong: string
   TrangThai: 'CHO_THANH_TOAN' | 'CHO_THUC_HIEN' | 'DANG_THUC_HIEN' | 'CO_KET_QUA'
@@ -230,12 +230,5 @@ export interface ManHinhGoiSo {
   Tang: { MaTang: number; SoTang: number; TenTang: string }
   Phong: PhongGoiSo[]
   LuotGoi: (SoGoi & { MaGoi: number; ThoiDiem: string; MaSoPhong: string; TenPhong: string })[]
-  MaQr: string | null
-  GiayLamMoiQr: number
 }
 
-export interface LuotTuCheckIn {
-  MaLK: number; MaLichHen: string; MaBN: number; HoTen: string; BacSi: string; TenCK: string | null; GioBatDau: string
-  TrangThai: string; TrieuChungSoBo: string | null; MaSoPhong: string; NgaySinh: string | null; GioiTinh: 'NAM' | 'NU' | null
-  SDT: string | null; DiaChi: string | null; DiUng: string | null; DuocCheckIn: boolean; LyDo: string | null
-}

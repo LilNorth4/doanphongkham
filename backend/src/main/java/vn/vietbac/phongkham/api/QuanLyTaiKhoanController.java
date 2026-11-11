@@ -23,6 +23,7 @@ import vn.vietbac.phongkham.chung.TruyVan;
 import vn.vietbac.phongkham.dichvu.PhanQuyenService;
 import vn.vietbac.phongkham.dichvu.QuanLyTaiKhoanService;
 import vn.vietbac.phongkham.dichvu.TraCuuNhatKyService;
+import vn.vietbac.phongkham.dichvu.XoaDuLieuBenhNhanService;
 import vn.vietbac.phongkham.xacthuc.CanQuyen;
 import vn.vietbac.phongkham.xacthuc.NguoiDung;
 
@@ -38,13 +39,16 @@ public class QuanLyTaiKhoanController {
     private final PhanQuyenService phanQuyen;
     private final TraCuuNhatKyService traCuuNhatKy;
     private final TruyVan tv;
+    private final XoaDuLieuBenhNhanService xoaDuLieuBenhNhan;
 
     public QuanLyTaiKhoanController(QuanLyTaiKhoanService qlTaiKhoan, PhanQuyenService phanQuyen,
-                                    TraCuuNhatKyService traCuuNhatKy, TruyVan tv) {
+                                    TraCuuNhatKyService traCuuNhatKy, TruyVan tv,
+                                    XoaDuLieuBenhNhanService xoaDuLieuBenhNhan) {
         this.qlTaiKhoan = qlTaiKhoan;
         this.phanQuyen = phanQuyen;
         this.traCuuNhatKy = traCuuNhatKy;
         this.tv = tv;
+        this.xoaDuLieuBenhNhan = xoaDuLieuBenhNhan;
     }
 
     public record NhanVienMoi(@JsonProperty("ho_ten") String hoTen, String email, String sdt,
@@ -101,9 +105,21 @@ public class QuanLyTaiKhoanController {
 
     @DeleteMapping("/tai-khoan/{maTK}")
     @CanQuyen(QUAN_TRI)
-    public Map<String, Object> xoa(@PathVariable Integer maTK, NguoiDung nd) {
+    public Map<String, Object> xoa(@PathVariable Integer maTK, NguoiDung nd,
+                                   @RequestParam(name = "kem_du_lieu", defaultValue = "false") boolean kemDuLieu) {
+        if (kemDuLieu) {
+            // Tài khoản bệnh nhân đã có lượt khám, hóa đơn...: xóa luôn toàn bộ dữ liệu, thống kê tính lại theo
+            return Map.of("ok", true, "da_xoa", xoaDuLieuBenhNhan.xoa(maTK, nd.maTK()));
+        }
         qlTaiKhoan.xoa(maTK, nd.maTK());
         return OK;
+    }
+
+    /** Xem trước số dữ liệu sẽ mất khi xóa tài khoản bệnh nhân kèm dữ liệu. */
+    @GetMapping("/tai-khoan/{maTK}/du-lieu-benh-nhan")
+    @CanQuyen(QUAN_TRI)
+    public Map<String, Object> duLieuBenhNhan(@PathVariable Integer maTK) {
+        return xoaDuLieuBenhNhan.xemTruoc(maTK);
     }
 
     @PostMapping("/tai-khoan/{maTK}/cap-lai-mat-khau")

@@ -203,7 +203,13 @@ export const SU_KIEN_SO_DANG_KY_CA = 'phongkham:so-dang-ky-ca'
 export const SU_KIEN_SO_TAM_THU = 'phongkham:so-tam-thu'
 export const SU_KIEN_SO_CLS = 'phongkham:so-cls'
 
-export const TEN_HINH_THUC: Record<HinhThucHoaDon, string> = { TIEN_MAT: 'Tiền mặt', CHUYEN_KHOAN: 'Chuyển khoản', MOMO: 'Ví MoMo' }
+export const TEN_HINH_THUC: Record<HinhThucHoaDon, string> = { TIEN_MAT: 'Tiền mặt', CHUYEN_KHOAN: 'Chuyển khoản', MOMO: 'Ví MoMo', VNPAY: 'VNPay' }
+
+/** Tên hình thức thanh toán giữa câu ("đã thanh toán tiền mặt", "bằng ví MoMo"): chỉ viết thường chữ đầu, giữ tên thương hiệu. */
+export function hinhThucTrongCau(h: HinhThucHoaDon) {
+  const ten = TEN_HINH_THUC[h]
+  return h === 'VNPAY' ? ten : ten.charAt(0).toLowerCase() + ten.slice(1)
+}
 export const SU_KIEN_SO_HOA_DON = 'phongkham:so-hoa-don'
 export const TEN_LOAI_MUC: Record<'KHAM' | 'CLS' | 'THUOC', string> = { KHAM: 'Khám bệnh', CLS: 'Cận lâm sàng', THUOC: 'Thuốc' }
 
@@ -224,6 +230,7 @@ export const TEN_HANH_DONG: Record<string, { ten: string; mau: string }> = {
   CAP_LAI_MAT_KHAU: { ten: 'Cấp lại mật khẩu', mau: 'gold' },
   THU_HOI_PHIEN: { ten: 'Thu hồi phiên', mau: 'purple' },
   XOA_TAI_KHOAN: { ten: 'Xóa tài khoản', mau: 'magenta' },
+  XOA_TAI_KHOAN_KEM_DU_LIEU: { ten: 'Xóa bệnh nhân kèm dữ liệu', mau: 'magenta' },
   CAP_NHAT_QUYEN: { ten: 'Cập nhật phân quyền', mau: 'geekblue' },
   HUY_HOA_DON: { ten: 'Hủy hóa đơn', mau: 'volcano' },
   TAO_CA_LAM_VIEC: { ten: 'Tạo ca làm việc', mau: 'green' },
@@ -359,5 +366,4 @@ export const CHU_DE_GOP_Y = ['Thời gian chờ', 'Thái độ phục vụ', 'Ch
 /** BR25: hạn phản hồi góp ý (giờ). */
 export const HAN_PHAN_HOI_GOP_Y = 48
 export const SU_KIEN_SO_GOP_Y = 'phongkham:so-gop-y'
-export const SU_KIEN_SO_TIN_NHAN = 'phongkham:so-tin-nhan'
 export const SU_KIEN_SO_DANH_GIA = 'phongkham:so-danh-gia'

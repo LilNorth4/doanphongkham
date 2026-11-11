@@ -2,7 +2,7 @@
 import { goi, query } from './goi'
 import type { BaoCaoDanhGia, BieuMauDanhGia, BieuMauTuDo, CamXuc, CotTieuChi, DanhGia, DongGopY, LoaiGopY, LuotChoDanhGia, MucDoNghiemTrong, PhieuGopY, TrangThaiGopY } from './kieu-danh-gia'
 import type { LichHen } from './kieu-dat-lich'
-import type { DongHoaDon, DongPhieuHoan, GiaoDichMoMo, HinhThucThu, HoaDon, HoaDonChoXacMinh, KetQuaThongKe, LenhMoMo, LoaiThongKe, LyDoHoan, PhieuHoan, TongQuan } from './kieu-thanh-toan'
+import type { DongHoaDon, DongPhieuHoan, GiaoDichMoMo, GiaoDichVNPay, HinhThucThu, HoaDon, HoaDonChoXacMinh, KetQuaThongKe, LenhMoMo, LoaiThongKe, LyDoHoan, PhieuHoan, TongQuan } from './kieu-thanh-toan'
 
 export const apiThanhToan = {
   // Hóa đơn, thanh toán MoMo
@@ -18,6 +18,10 @@ export const apiThanhToan = {
   momoCuaToi: (maHd: number) => goi<LenhMoMo>(`/thanh-toan/cua-toi/${maHd}/momo`, 'POST'),
   trangThaiMoMo: (maDon: string) => goi<GiaoDichMoMo>(`/thanh-toan/momo/${encodeURIComponent(maDon)}`),
   ketQuaMoMo: (thamSo: Record<string, string>) => goi<GiaoDichMoMo>('/thanh-toan/momo/ket-qua', 'POST', thamSo),
+  vnpayTaiQuay: (maHd: number) => goi<LenhMoMo>(`/thanh-toan/hoa-don/${maHd}/vnpay`, 'POST'),
+  vnpayCuaToi: (maHd: number) => goi<LenhMoMo>(`/thanh-toan/cua-toi/${maHd}/vnpay`, 'POST'),
+  trangThaiVNPay: (ma: string) => goi<GiaoDichVNPay>(`/thanh-toan/vnpay/${encodeURIComponent(ma)}`),
+  ketQuaVNPay: (thamSo: Record<string, string>) => goi<GiaoDichVNPay>('/thanh-toan/vnpay/ket-qua', 'POST', thamSo),
   huyHoaDon: (maHd: number, ly_do: string) => goi<HoaDon>(`/thanh-toan/hoa-don/${maHd}/huy`, 'POST', { ly_do }),
   dsChoXacMinhBhyt: () => goi<HoaDonChoXacMinh[]>('/thanh-toan/hoa-don/cho-xac-minh-bhyt'),
   xacMinhBhyt: (maHd: number) => goi<{ TrangThaiBHYT: LichHen['TrangThaiBHYT']; ly_do: string | null; so_tien_hoan: string | number }>(

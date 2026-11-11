@@ -1,20 +1,10 @@
 package vn.vietbac.phongkham.dichvu;
 
-import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,37 +17,24 @@ import vn.vietbac.phongkham.xacthuc.NguoiDung;
 
 /**
  * Hàng chờ nhìn từ phía bệnh nhân và màn hình sảnh:
- * UC6.8 theo dõi lượt khám hôm nay, UC7.9 màn hình gọi số (BR38), UC6.7 tự check-in bằng mã QR ở sảnh (BR37).
+ * UC6.8 theo dõi lượt khám hôm nay, UC7.9 màn hình gọi số (BR38). Mọi bệnh nhân check-in tại quầy tiếp đón.
  * Giao diện tự tải lại theo chu kỳ ngắn thay cho kết nối thời gian thực.
  */
 @Service
 public class HangChoService {
 
-    /** BR37: mã QR làm mới mỗi 60 giây; nhận cả mã của phút trước để người quét đúng lúc đổi mã không bị từ chối. */
-    static final long GIAY_MOI_MA = 60;
-    static final int PHUT_TRUOC_GIO_HEN = 60;
-    static final int PHUT_SAU_GIO_HEN = 30;
     /** Số kế tiếp hiện trên màn hình gọi số cho mỗi phòng. */
     static final int SO_KE_TIEP = 3;
     private static final List<String> DANG_CHO = List.of("DA_CHECK_IN", "DA_CO_KET_QUA");
 
-    // Khóa ký mã QR sinh lại mỗi lần khởi động: mã chỉ sống 2 phút nên không cần lưu
-    private final byte[] khoaQr = new byte[32];
-
     private final TruyVan tv;
     private final DongHo dongHo;
     private final NguoiThanService nguoiThan;
-    private final TiepDonService tiepDon;
-    private final NhatKyService nhatKy;
 
-    public HangChoService(TruyVan tv, DongHo dongHo, NguoiThanService nguoiThan, TiepDonService tiepDon,
-                          NhatKyService nhatKy) {
+    public HangChoService(TruyVan tv, DongHo dongHo, NguoiThanService nguoiThan) {
         this.tv = tv;
         this.dongHo = dongHo;
         this.nguoiThan = nguoiThan;
-        this.tiepDon = tiepDon;
-        this.nhatKy = nhatKy;
-        new SecureRandom().nextBytes(khoaQr);
     }
 
     // ================= UC6.8: theo dõi lượt khám hôm nay =================
@@ -111,8 +88,8 @@ public class HangChoService {
     }
 
     /**
-     * Màn hình một tầng: mỗi phòng có số đang gọi và các số kế tiếp (chỉ số thứ tự và tên viết tắt – BR38), các lượt gọi
-     * mới sau sauMaGoi để đọc lần lượt, và mã QR check-in nếu tầng có sảnh hoặc quầy tiếp đón (BR37).
+     * Màn hình một tầng cho lễ tân: mỗi phòng có số đang gọi và các số kế tiếp (chỉ số thứ tự và tên viết tắt – BR38),
+     * các lượt gọi mới sau sauMaGoi để đọc lần lượt.
      */
     @Transactional(readOnly = true)
     public Map<String, Object> manHinh(Integer maTang, Long sauMaGoi) {
@@ -125,21 +102,54 @@ public class HangChoService {
         for (Map<String, Object> p : tv.ds("""
                 SELECT MaPhong, MaSoPhong, TenPhong, LoaiPhong FROM Phong
                 WHERE MaTang = ? AND TrangThai = 'HOAT_DONG' ORDER BY MaSoPhong""", maTang)) {
-            dsPhong.add("KHAM_BENH".equals(p.get("LoaiPhong")) ? phongKham(p, bayGio) : phongCls(p, bayGio));
+            dsPhong.add(oPhong(p, bayGio));
         }
+        return ketQua(tang, dsPhong, tv.ds(LUOT_GOI + " WHERE p.MaTang = ? AND g.MaGoi > ? AND g.ThoiDiem >= ? ORDER BY g.MaGoi",
+                maTang, sauMaGoi == null ? 0 : sauMaGoi, bayGio.minusMinutes(10)));
+    }
+
+    /**
+     * Màn hình gọi số của riêng phòng bác sĩ đang làm: bác sĩ khám lấy phòng theo ca hôm nay (ca đang làm trước),
+     * bác sĩ cận lâm sàng lấy phòng được phân công (BR11).
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> manHinhPhongCuaToi(NguoiDung nd, Long sauMaGoi) {
+        LocalDateTime bayGio = dongHo.bayGio();
+        Object maPhong = null;
+        if (nd.maNV() != null && nd.co("KHAM.THUC_HIEN")) {
+            maPhong = tv.giaTri("""
+                    SELECT MaPhong FROM CaLamViec WHERE MaBS = ? AND NgayLam = ? ORDER BY CaLam = ? DESC""",
+                    nd.maNV(), bayGio.toLocalDate(), bayGio.getHour() < 12 ? "SANG" : "CHIEU");
+        }
+        if (maPhong == null && nd.maNV() != null && nd.co("CLS.THUC_HIEN")) {
+            maPhong = tv.giaTri("SELECT MaPhongPhuTrach FROM NhanVien WHERE MaNV = ?", nd.maNV());
+        }
+        if (maPhong == null) {
+            throw new LoiNghiepVu("Hôm nay bạn chưa có ca làm việc hoặc chưa được phân công phòng");
+        }
+        Map<String, Object> p = tv.mot("SELECT MaPhong, MaSoPhong, TenPhong, LoaiPhong, MaTang FROM Phong WHERE MaPhong = ?",
+                maPhong);
+        Map<String, Object> tang = tv.mot("SELECT MaTang, SoTang, TenTang FROM Tang WHERE MaTang = ?", p.remove("MaTang"));
+        return ketQua(tang, List.of(oPhong(p, bayGio)),
+                tv.ds(LUOT_GOI + " WHERE g.MaPhong = ? AND g.MaGoi > ? AND g.ThoiDiem >= ? ORDER BY g.MaGoi",
+                        maPhong, sauMaGoi == null ? 0 : sauMaGoi, bayGio.minusMinutes(10)));
+    }
+
+    private static final String LUOT_GOI = """
+            SELECT g.MaGoi, g.SoThuTu, g.TenVietTat, g.ThoiDiem, p.MaSoPhong, p.TenPhong
+            FROM LuotGoiSo g JOIN Phong p ON p.MaPhong = g.MaPhong""";
+
+    private static Map<String, Object> ketQua(Map<String, Object> tang, List<Map<String, Object>> dsPhong,
+                                              List<Map<String, Object>> luotGoi) {
         Map<String, Object> kq = new LinkedHashMap<>();
         kq.put("Tang", tang);
         kq.put("Phong", dsPhong);
-        kq.put("LuotGoi", tv.ds("""
-                SELECT g.MaGoi, g.SoThuTu, g.TenVietTat, g.ThoiDiem, p.MaSoPhong, p.TenPhong
-                FROM LuotGoiSo g JOIN Phong p ON p.MaPhong = g.MaPhong
-                WHERE p.MaTang = ? AND g.MaGoi > ? AND g.ThoiDiem >= ? ORDER BY g.MaGoi""",
-                maTang, sauMaGoi == null ? 0 : sauMaGoi, bayGio.minusMinutes(10)));
-        boolean coSanh = tv.dem("""
-                SELECT COUNT(*) FROM DiemNut WHERE MaTang = ? AND LoaiDiem IN ('SANH', 'QUAY_TIEP_DON')""", maTang) > 0;
-        kq.put("MaQr", coSanh ? maQr(bayGio, 0) : null);
-        kq.put("GiayLamMoiQr", GIAY_MOI_MA - (giayEpoch(bayGio) % GIAY_MOI_MA));
+        kq.put("LuotGoi", luotGoi);
         return kq;
+    }
+
+    private Map<String, Object> oPhong(Map<String, Object> p, LocalDateTime bayGio) {
+        return "KHAM_BENH".equals(p.get("LoaiPhong")) ? phongKham(p, bayGio) : phongCls(p, bayGio);
     }
 
     private Map<String, Object> phongKham(Map<String, Object> p, LocalDateTime bayGio) {
@@ -200,110 +210,5 @@ public class HangChoService {
             sb.append(sb.isEmpty() ? "" : ".").append(Character.toUpperCase(t.charAt(0)));
         }
         return sb.toString();
-    }
-
-    // ================= UC6.7: tự check-in bằng mã QR (BR37) =================
-
-    /** Lượt khám hôm nay chờ check-in của bản thân và người thân, kèm được tự check-in hay lý do phải ra quầy. */
-    @Transactional(readOnly = true)
-    public List<Map<String, Object>> dsTuCheckIn(NguoiDung nd, String ma) {
-        kiemTraMa(ma);
-        List<Map<String, Object>> ds = tv.ds("""
-                SELECT lk.MaLK, lk.MaLichHen, lk.MaBN, bn.HoTen, bs.HoTen AS BacSi, ck.TenCK, kg.GioBatDau, lk.TrangThai,
-                       lk.TrieuChungSoBo, p.MaSoPhong, bn.NgaySinh, bn.GioiTinh, bn.SDT, bn.DiaChi, bn.DiUng
-                FROM LuotKham lk JOIN BenhNhan bn ON bn.MaBN = lk.MaBN JOIN NhanVien bs ON bs.MaNV = lk.MaBS
-                LEFT JOIN ChuyenKhoa ck ON ck.MaCK = bs.MaCK JOIN KhungGio kg ON kg.MaKG = lk.MaKG
-                JOIN CaLamViec ca ON ca.MaCa = kg.MaCa JOIN Phong p ON p.MaPhong = ca.MaPhong
-                WHERE lk.MaBN IN (?) AND lk.NgayKham = ? AND lk.TrangThai IN ('DA_XAC_NHAN', 'VANG_MAT')
-                ORDER BY kg.GioBatDau""", nguoiThan.quanLy(nd), dongHo.homNay());
-        for (Map<String, Object> lk : ds) {
-            String lyDo = lyDoKhongTuCheckIn(lk);
-            lk.put("DuocCheckIn", lyDo == null);
-            lk.put("LyDo", lyDo);
-        }
-        return ds;
-    }
-
-    /**
-     * Bệnh nhân quét mã QR ở sảnh, xác nhận thông tin, cập nhật triệu chứng rồi check-in (không dùng thẻ BHYT). Cấp số,
-     * xếp hàng chờ như check-in tại quầy (BR28); trả về số thứ tự và lượt khám để chuyển sang màn hình theo dõi.
-     */
-    @Transactional
-    public Map<String, Object> tuCheckIn(NguoiDung nd, Integer maLK, String ma, String trieuChung) {
-        kiemTraMa(ma);
-        Map<String, Object> lk = tv.mot("""
-                SELECT lk.MaLK, lk.MaBN, lk.TrangThai, kg.GioBatDau FROM LuotKham lk JOIN KhungGio kg ON kg.MaKG = lk.MaKG
-                WHERE lk.MaLK = ? AND lk.NgayKham = ?""", maLK, dongHo.homNay());
-        if (lk == null || !nguoiThan.quanLy(nd).contains((Integer) lk.get("MaBN"))) {
-            throw new KhongTimThay("Không tìm thấy lịch hẹn hôm nay");
-        }
-        String lyDo = lyDoKhongTuCheckIn(lk);
-        if (lyDo != null) {
-            throw new LoiNghiepVu(lyDo);
-        }
-        String tc = trieuChung == null || trieuChung.isBlank() ? null : trieuChung.strip();
-        if (tc != null && tc.length() > 500) {
-            throw new LoiNghiepVu("Triệu chứng tối đa 500 ký tự");
-        }
-        if (tc != null) {
-            tv.capNhat("UPDATE LuotKham SET TrieuChungSoBo = ? WHERE MaLK = ?", tc, maLK);
-        }
-        Map<String, Object> kq = tiepDon.checkIn(maLK, null, null, nd.maTK());
-        tv.capNhat("UPDATE LuotKham SET TuCheckIn = TRUE WHERE MaLK = ?", maLK);
-        nhatKy.ghi(nd.maTK(), "TU_CHECK_IN", "LuotKham", maLK, "Bệnh nhân tự check-in bằng mã QR");
-        kq.put("MaLK", maLK);
-        return kq;
-    }
-
-    /** BR37 và UC6.7 3b, 3c; null là được tự check-in. */
-    private String lyDoKhongTuCheckIn(Map<String, Object> lk) {
-        if ("VANG_MAT".equals(lk.get("TrangThai"))) {
-            return "Lượt khám đã chuyển Vắng mặt. Vui lòng đến quầy tiếp đón để lễ tân đặt lịch hộ";
-        }
-        if (!"DA_XAC_NHAN".equals(lk.get("TrangThai"))) {
-            return "Lịch hẹn đã check-in hoặc không còn hiệu lực";
-        }
-        Object gio = lk.get("GioBatDau");          // TruyVan trả cột TIME dạng chuỗi "HH:mm:ss"
-        LocalDateTime gioHen = dongHo.homNay().atTime(gio instanceof LocalTime t ? t : LocalTime.parse(gio.toString()));
-        LocalDateTime bayGio = dongHo.bayGio();
-        if (bayGio.isBefore(gioHen.minusMinutes(PHUT_TRUOC_GIO_HEN))) {
-            return "Chưa đến giờ check-in: mở từ " + gioHen.minusMinutes(PHUT_TRUOC_GIO_HEN).toLocalTime()
-                    + " (60 phút trước giờ hẹn)";
-        }
-        if (bayGio.isAfter(gioHen.plusMinutes(PHUT_SAU_GIO_HEN))) {
-            return "Đã quá 30 phút sau giờ hẹn, vui lòng check-in tại quầy tiếp đón";
-        }
-        if (tv.dem("SELECT COUNT(*) FROM LuotKham WHERE MaBN = ? AND TrangThai = 'HOAN_THANH'", lk.get("MaBN")) == 0) {
-            return "Lần khám đầu tiên tại phòng khám cần check-in tại quầy để lễ tân đối chiếu giấy tờ";
-        }
-        return null;
-    }
-
-    private void kiemTraMa(String ma) {
-        LocalDateTime bayGio = dongHo.bayGio();
-        if (ma == null || !(bang(ma, maQr(bayGio, 0)) || bang(ma, maQr(bayGio, -1)))) {
-            throw new LoiNghiepVu("Mã QR đã hết hiệu lực, vui lòng quét lại mã mới trên màn hình tại sảnh");
-        }
-    }
-
-    /** Mã của khoảng 60 giây chứa bayGio (lech = -1: khoảng trước); HMAC nên không đoán được mã kế tiếp. */
-    String maQr(LocalDateTime bayGio, int lech) {
-        long khoang = giayEpoch(bayGio) / GIAY_MOI_MA + lech;
-        try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(khoaQr, "HmacSHA256"));
-            byte[] h = mac.doFinal(("check-in:" + khoang).getBytes(StandardCharsets.UTF_8));
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(h).substring(0, 16);
-        } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("Không tạo được mã QR check-in", e);
-        }
-    }
-
-    private static long giayEpoch(LocalDateTime t) {
-        return t.atZone(ZoneId.systemDefault()).toEpochSecond();
-    }
-
-    private static boolean bang(String a, String b) {
-        return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
     }
 }

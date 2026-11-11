@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import vn.vietbac.phongkham.chung.LoiNghiepVu;
+import vn.vietbac.phongkham.chung.LoiQuyen;
+import vn.vietbac.phongkham.dichvu.TiepDonService;
 import vn.vietbac.phongkham.dichvu.HoSoService;
 import vn.vietbac.phongkham.xacthuc.NguoiDung;
 
@@ -24,9 +26,37 @@ import vn.vietbac.phongkham.xacthuc.NguoiDung;
 public class HoSoController {
 
     private final HoSoService hoSo;
+    private final TiepDonService tiepDon;
 
-    public HoSoController(HoSoService hoSo) {
+    public HoSoController(HoSoService hoSo, TiepDonService tiepDon) {
         this.hoSo = hoSo;
+        this.tiepDon = tiepDon;
+    }
+
+    /**
+     * Bệnh nhân tra số thẻ trước khi lưu: giải mã 4 ô của thẻ. Chỉ trả thông tin trên cổng khi thẻ đã thuộc chính
+     * hồ sơ của mình (không để lộ họ tên người khác).
+     */
+    @GetMapping("/bhyt/tra-cuu")
+    public Map<String, Object> traCuuThe(@RequestParam("so_the") String soThe, NguoiDung nd) {
+        if (nd.maBN() == null) {
+            throw new LoiQuyen("Chỉ bệnh nhân mới tra cứu thẻ BHYT của mình");
+        }
+        Map<String, Object> kq = new java.util.LinkedHashMap<>(tiepDon.traCuuThe(soThe));
+        if (kq.get("TrenCong") instanceof Map<?, ?> tc && !nd.maBN().equals(tc.get("MaBN"))) {
+            kq.put("TrenCong", null);
+        }
+        return kq;
+    }
+
+    /** Bệnh nhân tự nhập thẻ BHYT mới hoặc gia hạn / sửa thẻ của mình (cùng kiểm tra như lễ tân nhập). */
+    @PostMapping("/the-bhyt")
+    public Map<String, Object> luuTheBhyt(@RequestBody LeTanController.TheBhyt b, NguoiDung nd) {
+        if (nd.maBN() == null) {
+            throw new LoiQuyen("Chỉ bệnh nhân mới nhập thẻ BHYT cho mình");
+        }
+        tiepDon.luuThe(nd.maBN(), b.sangDichVu(), nd.maTK());
+        return hoSo.xem(nd);
     }
 
     @GetMapping
@@ -36,7 +66,8 @@ public class HoSoController {
 
     /**
      * Sửa một phần: trường không gửi lên giữ nguyên giá trị hiện tại; gửi null hoặc chuỗi rỗng là xóa trường đó.
-     * Tên trường: ho_ten, ngay_sinh (yyyy-MM-dd), gioi_tinh, dia_chi, cccd, nguoi_lien_he, sdt_nguoi_lien_he, gioi_thieu.
+     * Tên trường: ho_ten, ngay_sinh (yyyy-MM-dd), gioi_tinh, dia_chi, cccd, nguoi_lien_he, sdt_nguoi_lien_he, gioi_thieu,
+     * sdt, di_ung (sdt và di_ung chỉ áp dụng cho bệnh nhân).
      */
     @PutMapping
     public Map<String, Object> capNhat(@RequestBody Map<String, Object> b, NguoiDung nd) {
@@ -44,7 +75,7 @@ public class HoSoController {
         return hoSo.capNhat(nd, new HoSoService.CapNhat(chuoi(b, ht, "ho_ten", "HoTen"), ngaySinh(b, ht),
                 chuoi(b, ht, "gioi_tinh", "GioiTinh"), chuoi(b, ht, "dia_chi", "DiaChi"), chuoi(b, ht, "cccd", "CCCD"),
                 chuoi(b, ht, "nguoi_lien_he", "NguoiLienHe"), chuoi(b, ht, "sdt_nguoi_lien_he", "SDTNguoiLienHe"),
-                chuoi(b, ht, "gioi_thieu", "GioiThieu")));
+                chuoi(b, ht, "gioi_thieu", "GioiThieu"), chuoi(b, ht, "sdt", "SDT"), chuoi(b, ht, "di_ung", "DiUng")));
     }
 
     private static String chuoi(Map<String, Object> b, Map<String, Object> ht, String khoa, String cot) {

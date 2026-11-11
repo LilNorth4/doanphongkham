@@ -15,13 +15,16 @@ import vn.vietbac.phongkham.chung.LuuAnh;
 import vn.vietbac.phongkham.chung.TruyVan;
 import vn.vietbac.phongkham.kho.BenhNhanRepository;
 import vn.vietbac.phongkham.kho.NhanVienRepository;
+import vn.vietbac.phongkham.kho.TaiKhoanRepository;
+import vn.vietbac.phongkham.thucthe.TaiKhoan;
 import vn.vietbac.phongkham.thucthe.BenhNhan;
 import vn.vietbac.phongkham.thucthe.NhanVien;
 import vn.vietbac.phongkham.xacthuc.NguoiDung;
 
 /**
  * Hồ sơ cá nhân của người đang đăng nhập (mọi vai trò): xem chi tiết, tự sửa thông tin cơ bản, đổi ảnh đại diện.
- * Email và SĐT là định danh đăng nhập nên không sửa ở đây.
+ * Bệnh nhân tự sửa được cả SĐT (kiểm tra trùng tài khoản khác), CCCD, dị ứng và thẻ BHYT; email là định danh
+ * đăng nhập (gắn tài khoản Google) nên không sửa ở đây.
  */
 @Service
 public class HoSoService {
@@ -35,8 +38,10 @@ public class HoSoService {
     private final NhanVienRepository nhanVienRepo;
     private final NhatKyService nhatKy;
     private final TiepDonService tiepDon;
+    private final TaiKhoanRepository taiKhoanRepo;
 
-    public HoSoService(TruyVan tv, DongHo dongHo, LuuAnh luuAnh, BenhNhanRepository benhNhanRepo, NhanVienRepository nhanVienRepo, NhatKyService nhatKy, TiepDonService tiepDon) {
+    public HoSoService(TruyVan tv, DongHo dongHo, LuuAnh luuAnh, BenhNhanRepository benhNhanRepo, NhanVienRepository nhanVienRepo, NhatKyService nhatKy, TiepDonService tiepDon, TaiKhoanRepository taiKhoanRepo) {
+        this.taiKhoanRepo = taiKhoanRepo;
         this.tv = tv;
         this.dongHo = dongHo;
         this.luuAnh = luuAnh;
@@ -48,7 +53,7 @@ public class HoSoService {
 
     /** Thông tin sửa được; trường không thuộc vai trò (VD GioiThieu với bệnh nhân) bị bỏ qua. */
     public record CapNhat(String hoTen, LocalDate ngaySinh, String gioiTinh, String diaChi, String cccd,
-                          String nguoiLienHe, String sdtNguoiLienHe, String gioiThieu) {
+                          String nguoiLienHe, String sdtNguoiLienHe, String gioiThieu, String sdt, String diUng) {
     }
 
     @Transactional(readOnly = true)
@@ -60,7 +65,7 @@ public class HoSoService {
                            tk.Email, tk.SDT, tk.LanDangNhapCuoi, vt.TenVaiTro
                     FROM BenhNhan bn JOIN TaiKhoan tk ON tk.MaTK = bn.MaTK JOIN VaiTro vt ON vt.MaVaiTro = tk.MaVaiTro
                     WHERE bn.MaBN = ?""", nd.maBN());
-            // Thẻ BHYT do lễ tân nhập lúc đăng ký; bệnh nhân chỉ xem
+            // Thẻ BHYT: lễ tân nhập lúc đăng ký hoặc bệnh nhân tự nhập ở trang hồ sơ
             bn.put("TheBHYT", tiepDon.theBhyt(nd.maBN()));
             return bn;
         }
@@ -93,18 +98,17 @@ public class HoSoService {
 
         if (nd.maBN() != null) {
             BenhNhan bn = benhNhanRepo.findById(nd.maBN()).orElseThrow();
-            if (b.ngaySinh() == null || b.gioiTinh() == null) {
-                throw new LoiNghiepVu("Vui lòng nhập ngày sinh và giới tính");
-            }
+            // Tài khoản tạo nhanh bằng Google chưa có ngày sinh, giới tính: cho lưu từng phần, bệnh nhân bổ sung dần
             String cccd = ChuanHoa.rongLaNull(b.cccd());
-            // CCCD dùng để gắn hồ sơ (BR23): bệnh nhân chỉ tự nhập khi còn trống, đã có thì nhờ lễ tân sửa
-            if (bn.getCccd() == null && cccd != null) {
+            if (cccd != null && !cccd.equals(bn.getCccd())) {
                 ChuanHoa.cccd(cccd);
-                if (benhNhanRepo.existsByCccd(cccd)) {
+                benhNhanRepo.findFirstByCccd(cccd).filter(khac -> !khac.getMaBN().equals(bn.getMaBN())).ifPresent(khac -> {
                     throw new LoiNghiepVu("cccd", "Số CCCD đã thuộc hồ sơ khác, vui lòng liên hệ lễ tân");
-                }
-                bn.setCccd(cccd);
+                });
             }
+            bn.setCccd(cccd);
+            capNhatSdt(nd.maTK(), bn, ChuanHoa.rongLaNull(b.sdt()));
+            bn.setDiUng(gioiHan(b.diUng(), 2000, "Dị ứng"));
             String sdtLienHe = ChuanHoa.rongLaNull(b.sdtNguoiLienHe());
             bn.setHoTen(hoTen);
             bn.setNgaySinh(b.ngaySinh());
@@ -126,6 +130,20 @@ public class HoSoService {
         }
         nhatKy.taiKhoan(nd.maTK(), "CAP_NHAT_HO_SO", nd.maTK(), "Tự cập nhật thông tin cá nhân");
         return xem(nd);
+    }
+
+    /** SĐT là định danh đăng nhập: đổi ở cả tài khoản và hồ sơ, không trùng tài khoản khác; tài khoản phải còn email. */
+    private void capNhatSdt(Integer maTK, BenhNhan bn, String sdtNhap) {
+        TaiKhoan tk = taiKhoanRepo.findById(maTK).orElseThrow();
+        String sdt = sdtNhap == null ? null : ChuanHoa.sdt(sdtNhap);
+        if (sdt == null && tk.getEmail() == null) {
+            throw new LoiNghiepVu("sdt", "Tài khoản không có email, không được bỏ trống số điện thoại");
+        }
+        if (sdt != null && taiKhoanRepo.findBySdtAndMaTKNot(sdt, maTK).isPresent()) {
+            throw new LoiNghiepVu("sdt", "Số điện thoại đã được dùng cho tài khoản khác");
+        }
+        tk.setSdt(sdt);
+        bn.setSdt(sdt);
     }
 
     /** Thay ảnh đại diện; ảnh cũ bị xóa khỏi đĩa sau khi lưu ảnh mới. */

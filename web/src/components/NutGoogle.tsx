@@ -72,6 +72,7 @@ export default function NutGoogle({ kieu, onCredential, onSanSang }: Props) {
         ux_mode: 'popup',
         callback: (r) => goiLai.current(r.credential),
       })
+      el.replaceChildren() // hiệu ứng chạy lại (đổi trang nhanh) không vẽ chồng thêm một nút nữa
       window.google.accounts.id.renderButton(el, {
         type: 'standard', theme: 'outline', size: 'large', shape: 'pill', text: kieu,
         logo_alignment: 'center', locale: 'vi', width: Math.min(el.clientWidth || RONG_TOI_DA, RONG_TOI_DA),

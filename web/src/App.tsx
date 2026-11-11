@@ -24,12 +24,10 @@ const GopYCuaToi = lazy(() => import('@/pages/benh-nhan/GopYCuaToi'))
 const TroLySucKhoe = lazy(() => import('@/pages/benh-nhan/TroLySucKhoe'))
 const KhoKienThuc = lazy(() => import('@/pages/quan-tri/KhoKienThuc'))
 const KetQuaMoMo = lazy(() => import('@/pages/benh-nhan/KetQuaMoMo'))
-const CheckInQr = lazy(() => import('@/pages/benh-nhan/CheckInQr'))
+const KetQuaVNPay = lazy(() => import('@/pages/benh-nhan/KetQuaVNPay'))
 const ManHinhGoiSo = lazy(() => import('@/pages/le-tan/ManHinhGoiSo'))
 // Lễ tân
 const DatLichHo = lazy(() => import('@/pages/le-tan/DatLichHo'))
-const HopThuDatLich = lazy(() => import('@/pages/le-tan/HopThuDatLich'))
-const NhanTinThu = lazy(() => import('@/pages/NhanTinThu'))
 const QuanLyLichHen = lazy(() => import('@/pages/le-tan/QuanLyLichHen'))
 const ThuTamThu = lazy(() => import('@/pages/le-tan/ThuTamThu'))
 const ThanhToan = lazy(() => import('@/pages/le-tan/ThanhToan'))
@@ -65,7 +63,6 @@ const publicRoutes: RouteItem[] = [
   // Ai cũng xem được, kể cả đã đăng nhập
   { path: '/gioi-thieu', element: <GioiThieu /> },
   // Chế độ thử: đóng vai khách nhắn tin đặt lịch qua Zalo / Messenger
-  { path: '/nhan-tin-thu', element: <NhanTinThu /> },
   { path: '/dang-nhap', element: <ChiKhach><DangNhap /></ChiKhach> },
   { path: '/dang-ky', element: <ChiKhach><DangKy /></ChiKhach> },
   { path: '/xac-thuc-email', element: <ChiKhach><XacThucEmail /></ChiKhach> },
@@ -84,14 +81,13 @@ const privateRoutes: RouteItem[] = [
   { path: '/danh-gia', element: <CanDangNhap quyen="DANH_GIA.GUI"><DanhGiaCuaToi /></CanDangNhap> },
   { path: '/gop-y', element: <CanDangNhap quyen="DANH_GIA.GUI"><GopYCuaToi /></CanDangNhap> },
   { path: '/tro-ly', element: <CanDangNhap quyen="AI.TU_VAN"><TroLySucKhoe /></CanDangNhap> },
-  // Quét mã QR trên màn hình sảnh (UC6.7)
-  { path: '/check-in', element: <CanDangNhap quyen="LICH_HEN.DAT"><CheckInQr /></CanDangNhap> },
   // MoMo đưa người dùng về đây sau khi thanh toán (phongkham.dia-chi-web + /thanh-toan/momo)
   { path: '/thanh-toan/momo', element: <KetQuaMoMo /> },
+  // VNPay đưa người dùng về đây (vnp_ReturnUrl = phongkham.dia-chi-web + /thanh-toan/vnpay)
+  { path: '/thanh-toan/vnpay', element: <KetQuaVNPay /> },
   { path: '/le-tan/lich-hen', element: <CanDangNhap quyen="LICH_HEN.DUYET"><QuanLyLichHen /></CanDangNhap> },
   { path: '/le-tan/dat-lich', element: <CanDangNhap quyen={['LICH_HEN.DUYET', 'LICH_HEN.DAT_HO']}><DatLichHo /></CanDangNhap> },
-  { path: '/man-hinh-goi-so', element: <CanDangNhap quyen="LICH_HEN.DUYET"><ManHinhGoiSo /></CanDangNhap> },
-  { path: '/le-tan/hop-thu', element: <CanDangNhap quyen="LICH_HEN.DUYET"><HopThuDatLich /></CanDangNhap> },
+  { path: '/man-hinh-goi-so', element: <CanDangNhap quyen={['LICH_HEN.DUYET', 'KHAM.THUC_HIEN', 'CLS.THUC_HIEN']}><ManHinhGoiSo /></CanDangNhap> },
   { path: '/le-tan/tam-thu', element: <CanDangNhap quyen="THANH_TOAN.THU"><ThuTamThu /></CanDangNhap> },
   { path: '/le-tan/thanh-toan', element: <CanDangNhap quyen={['THANH_TOAN.THU', 'HOA_DON.HUY']}><ThanhToan /></CanDangNhap> },
   { path: '/hoan-tien', element: <CanDangNhap quyen={['HOAN_TIEN.LAP', 'HOAN_TIEN.DUYET']}><HoanTien /></CanDangNhap> },

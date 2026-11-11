@@ -4,6 +4,7 @@ import dayjs from 'dayjs'
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, LoiApi, type GoiYTroLy, type HoiThoaiTroLy, type MucDoKhan, type TinNhanTroLy } from '@/lib/api'
+import { dangGhepChu } from '@/lib/boGo'
 
 const CAU_MAU = [
   'Con tôi sốt 38,5 độ từ tối qua, ho nhiều',
@@ -192,7 +193,7 @@ export default function KhungChatTroLy({ gon, onDong, luotGiaiThich }: Props) {
         <Flex gap={8} align="flex-end">
           <Input.TextArea value={cau} onChange={(e) => setCau(e.target.value)} autoSize={{ minRows: 1, maxRows: 5 }}
             maxLength={2000} placeholder="Mô tả triệu chứng hoặc hỏi về kết quả xét nghiệm…" aria-label="Câu hỏi"
-            onPressEnter={(e) => { if (!e.shiftKey) { e.preventDefault(); gui(cau) } }} />
+            onPressEnter={(e) => { if (!e.shiftKey && !dangGhepChu(e)) { e.preventDefault(); gui(cau) } }} />
           <Button type="primary" icon={<SendOutlined />} loading={dangGui} disabled={!cau.trim()} onClick={() => gui(cau)}
             aria-label="Gửi" />
         </Flex>

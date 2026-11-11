@@ -1195,6 +1195,10 @@ tc('TL04', N, 'Câu hỏi trống bị chặn', lambda: loi(*TL('   '), 400, 'nh
 tc('TL05', N, 'Hồ sơ không thuộc tài khoản bị chặn', lambda: loi(*TL('Đọc kết quả', 999999), 404))
 tc('TL06', N, 'Lễ tân không dùng được trợ lý', lambda: loi(*goi(T['letan'], '/tro-ly'), 403))
 tc('TL07', N, 'Lịch sử hội thoại được lưu', t_tl_lich_su)
+tc('TL08', N, 'Hỏi giờ, thứ, ngày: trả lời theo đồng hồ máy chủ', lambda: (lambda r: (r[0] == 200 and 'Bây giờ là' in r[1]['TinNhan']['NoiDung']
+    and NGAY.strftime('%d/%m/%Y') in r[1]['TinNhan']['NoiDung'], r[1]['TinNhan']['NoiDung'][:60]))(TL('Hôm nay thứ mấy?')))
+tc('TL09', N, 'Hỏi giờ mở cửa vẫn trả lời giờ làm việc, không phải giờ hiện tại', lambda: (lambda r: (r[0] == 200
+    and 'Bây giờ là' not in r[1]['TinNhan']['NoiDung'], r[1]['TinNhan']['NoiDung'][:60]))(TL('Phòng khám mấy giờ mở cửa?')))
 
 # ===================== 18. Kho kien thuc tro ly (UC12.6) =====================
 N = '18. Kho kiến thức trợ lý'
@@ -1284,13 +1288,8 @@ tc('PB08', N, 'Danh sách đặt lịch chỉ có bác sĩ khoa Khám bệnh', t
 tc('PB09', N, 'Không còn vai trò bác sĩ CLS riêng', lambda: (lambda r: (r[0] == 200 and not {'BS_XET_NGHIEM', 'BS_CDHA', 'BS_NOI_SOI'} & {v['MaCode'] for v in r[1]['vai_tro']},
     f"{[v['MaCode'] for v in r[1]['vai_tro']]}"))(goi(T['admin'], '/phan-quyen')))
 
-# ===================== 20. Hang cho, goi so, check-in QR, tu van sau kham =====================
-N = '20. Hàng chờ, gọi số, check-in QR, tư vấn sau khám'
-
-
-def ma_qr():
-    s, d = goi(T['letan'], '/man-hinh-goi-so?tang=1')
-    return d.get('MaQr') if s == 200 else None
+# ===================== 20. Hang cho, goi so, tu van sau kham =====================
+N = '20. Hàng chờ, gọi số, tư vấn sau khám'
 
 
 def t_man_hinh():
@@ -1303,47 +1302,38 @@ def t_man_hinh():
     return s == 200 and phong > 0 and goi_so and not lo_ten, f"{len(tang)} tầng, {phong} phòng, {len(goi_so)} lượt gọi gần đây, lộ họ tên: {lo_ten}"
 
 
+def t_man_hinh_bac_si():
+    """Bác sĩ có ca hôm nay chỉ thấy phòng mình, lượt gọi cũng chỉ của phòng đó."""
+    s, d = goi(T.get('bsk', T['bs']), '/man-hinh-goi-so/phong-cua-toi?sau=0')
+    phong = {p['MaSoPhong'] for p in (d or {}).get('Phong', [])}
+    goi_khac = [g for g in (d or {}).get('LuotGoi', []) if g['MaSoPhong'] not in phong]
+    return s == 200 and len(phong) == 1 and not goi_khac, f"{s} phòng {phong}, lượt gọi phòng khác: {len(goi_khac)}"
+
+
 def t_dat_hen_hom_nay():
-    """Lễ tân đặt cho bệnh nhân đã từng khám một khung giờ sắp tới hôm nay (đã xác nhận) để tự check-in."""
+    """Lễ tân đặt cho bệnh nhân đã từng khám một khung giờ còn trống hôm nay (đã xác nhận)."""
     s, kg = goi(T['letan'], f'/dat-lich/khung-gio?ngay={NGAY}&ma_ck=1&vang_lai=true')
     if not kg:
-        return True, 'hôm nay không còn khung giờ trống (bỏ qua phần tự check-in)'
-    # BR37 chỉ cho check-in từ 60 phút trước giờ hẹn: đưa đồng hồ thử tới 10 phút trước khung giờ được chọn
-    gio = datetime.datetime.combine(NGAY, datetime.time.fromisoformat(kg[0]['GioBatDau']))
-    if gio - (datetime.datetime.now() + LECH) > datetime.timedelta(minutes=60):
-        s0, _ = goi(T['admin'], '/dev/dong-ho', 'POST', {'den': (gio - datetime.timedelta(minutes=10)).isoformat(timespec='seconds')})
-        if s0 != 200:
-            return True, 'không đổi được đồng hồ thử (bỏ qua phần tự check-in)'
-        atexit.register(ve_gio_that)
+        return True, 'hôm nay không còn khung giờ trống (bỏ qua phần check-in)'
     s2, hs = goi(T['bn2'], '/ho-so')
     s3, d = goi(T['letan'], '/le-tan/lich-hen', 'POST', {'ma_bn': hs['MaBN'], 'ma_kg': kg[0]['MaKG'], 'kenh': 'DIEN_THOAI',
-                                                         'ly_do': 'Tái khám (kiểm thử check-in QR)'})
-    S['lk_qr'] = (d or {}).get('ma_lk')
-    return s3 == 200, f"{s3} lượt {S['lk_qr']} lúc {kg[0]['GioBatDau']}"
+                                                         'ly_do': 'Tái khám (kiểm thử check-in tại quầy)'})
+    S['lk_hom_nay'] = (d or {}).get('ma_lk')
+    return s3 == 200, f"{s3} lượt {S['lk_hom_nay']} lúc {kg[0]['GioBatDau']}"
 
 
-def t_ds_tu_check_in():
-    if not S.get('lk_qr'):
+def t_check_in_quay():
+    if not S.get('lk_hom_nay'):
         return True, 'bỏ qua (không có lượt)'
-    s, ds = goi(T['bn2'], f'/check-in?ma={ma_qr()}')
-    lk = next((x for x in ds if x['MaLK'] == S['lk_qr']), {})
-    return s == 200 and lk.get('DuocCheckIn'), f"{s} được check-in: {lk.get('DuocCheckIn')} {lk.get('LyDo') or ''}"
-
-
-def t_tu_check_in():
-    if not S.get('lk_qr'):
-        return True, 'bỏ qua (không có lượt)'
-    ma = ma_qr()
-    a = loi(*goi(T['bn2'], f"/check-in/{S['lk_qr']}", 'POST', {'ma': ma}), 400, 'quầy')
-    s, d = goi(T['bn2'], f"/check-in/{S['lk_qr']}", 'POST', {'ma': ma, 'trieu_chung': 'Hơi mệt', 'khong_dung_bhyt': True})
-    return a[0] and s == 200 and d.get('so_thu_tu'), f"dùng BHYT bị chặn: {a[0]}; check-in {s} số {(d or {}).get('so_thu_tu')}"
+    s, d = goi(T['letan'], f"/le-tan/lich-hen/{S['lk_hom_nay']}/check-in", 'POST', {})
+    return s == 200 and (d or {}).get('so_thu_tu'), f"{s} số {(d or {}).get('so_thu_tu')}"
 
 
 def t_theo_doi():
-    if not S.get('lk_qr'):
+    if not S.get('lk_hom_nay'):
         return True, 'bỏ qua (không có lượt)'
     s, ds = goi(T['bn2'], '/lich-hen/hom-nay')
-    lk = next((x for x in ds if x['MaLK'] == S['lk_qr']), {})
+    lk = next((x for x in ds if x['MaLK'] == S['lk_hom_nay']), {})
     return s == 200 and lk.get('SoThuTu') and lk.get('SoNguoiTruoc') is not None and lk.get('GioDuKienVaoKham'), \
         f"số {lk.get('SoThuTu')}, đang khám {lk.get('SoDangKham')}, trước {lk.get('SoNguoiTruoc')} người, dự kiến {lk.get('GioDuKienVaoKham')}"
 
@@ -1358,13 +1348,14 @@ def t_giai_thich():
 
 
 tc('HC01', N, 'Màn hình gọi số theo tầng: phòng, lượt gọi, chỉ tên viết tắt (BR38)', t_man_hinh)
-tc('HC02', N, 'Tầng có sảnh hiện mã QR check-in', lambda: (lambda m: (bool(m) and len(m) == 16, f'mã {m}'))(ma_qr()))
-tc('HC03', N, 'Mã QR sai hoặc hết hạn bị từ chối', lambda: loi(*goi(T['bn2'], '/check-in?ma=khong-hop-le'), 400, 'hết hiệu lực'))
-tc('HC04', N, 'Lễ tân đặt lịch tái khám trong 60 phút tới', t_dat_hen_hom_nay)
-tc('HC05', N, 'Bệnh nhân quét mã thấy lịch được tự check-in (BR37)', t_ds_tu_check_in)
-tc('HC06', N, 'Dùng thẻ BHYT bị chặn; không dùng thì tự check-in, cấp số', t_tu_check_in)
+tc('HC02', N, 'Bác sĩ xem màn hình gọi số của riêng phòng mình', t_man_hinh_bac_si)
+tc('HC03', N, 'Bác sĩ không xem được màn hình cả tầng', lambda: loi(*goi(T['bs'], '/man-hinh-goi-so?tang=1'), 403))
+tc('HC04', N, 'Lễ tân đặt lịch tái khám hôm nay', t_dat_hen_hom_nay)
+tc('HC05', N, 'Bệnh nhân check-in tại quầy: lễ tân cấp số', t_check_in_quay)
+tc('HC06', N, 'Không còn tự check-in bằng mã QR', lambda: (lambda r: (r[0] in (404, 405), f'{r[0]}'))(goi(T['bn2'], '/check-in?ma=bat-ky')))
 tc('HC07', N, 'Theo dõi lượt khám hôm nay: số của mình, người trước, giờ dự kiến', t_theo_doi)
 tc('HC08', N, 'Bệnh nhân không mở được màn hình gọi số', lambda: loi(*goi(T['bn2'], '/man-hinh-goi-so?tang=1'), 403))
+tc('HC08b', N, 'Bệnh nhân không mở được màn hình gọi số của phòng', lambda: loi(*goi(T['bn2'], '/man-hinh-goi-so/phong-cua-toi'), 403))
 tc('HC09', N, 'Hỏi AI về kết quả lần khám: tóm tắt không lộ họ tên, kèm lưu ý (UC14.2)', t_giai_thich)
 tc('HC10', N, 'Không hỏi được về lần khám của người khác', lambda: loi(*goi(T['bn'], f"/tro-ly/luot-kham/{S['lk_kham']}", 'POST'), 404))
 

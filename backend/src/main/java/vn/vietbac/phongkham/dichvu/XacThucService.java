@@ -367,7 +367,8 @@ public class XacThucService {
 
     /**
      * Đăng nhập bằng Google. Tài khoản đã gắn Google (hoặc chưa gắn nhưng trùng email đã được Google xác minh,
-     * khi đó gắn luôn) thì đăng nhập ngay. Chưa có tài khoản thì trả "can_dang_ky" để giao diện chuyển sang đăng ký.
+     * khi đó gắn luôn) thì đăng nhập ngay. Chưa có tài khoản thì tạo luôn và gửi OTP; tài khoản chưa xác thực email
+     * trả "can_xac_thuc" để giao diện chuyển sang nhập mã, nhập đúng là vào hệ thống.
      */
     @Transactional(noRollbackFor = LoiQuyen.class)
     public Map<String, Object> dangNhapGoogle(String idToken, String thietBi) {
@@ -376,7 +377,10 @@ public class XacThucService {
                 .or(() -> taiKhoanRepo.khoaTheoEmail(g.email()))
                 .orElse(null);
         if (tk == null) {
-            return Map.of("can_dang_ky", true, "email", g.email(), "ho_ten", g.hoTen());
+            tk = taoTaiKhoanGoogle(g);
+        }
+        if ("CHUA_KICH_HOAT".equals(tk.getTrangThai()) && (tk.getGoogleId() == null || tk.getGoogleId().equals(g.googleId()))) {
+            return canXacThuc(tk, g);
         }
         if (tk.getGoogleId() == null) {
             tk.setGoogleId(g.googleId());
@@ -385,6 +389,53 @@ public class XacThucService {
             throw new LoiQuyen("Email này đã liên kết với một tài khoản Google khác");
         }
         return hoanTatDangNhap(tk, thietBi);
+    }
+
+    /**
+     * Lần đầu đăng nhập bằng Google: tạo ngay tài khoản bệnh nhân Chưa kích hoạt chỉ với họ tên, email Google
+     * (không qua biểu mẫu). Ngày sinh, giới tính, SĐT... bệnh nhân tự bổ sung ở trang Hồ sơ sau khi vào hệ thống.
+     */
+    private TaiKhoan taoTaiKhoanGoogle(NguoiDungGoogle g) {
+        String hoTen = ChuanHoa.hoTen(g.hoTen());
+        if (hoTen.isEmpty()) {
+            hoTen = g.email().substring(0, g.email().indexOf('@'));
+        }
+        TaiKhoan tk = new TaiKhoan();
+        tk.setEmail(g.email());
+        tk.setMatKhauHash(MatKhau.bam(MatKhau.token()));
+        tk.setGoogleId(g.googleId());
+        tk.setVaiTro(vaiTro("BENH_NHAN"));
+        tk.setTrangThai("CHUA_KICH_HOAT");
+        tk.setNgayTao(dongHo.bayGio());
+        taiKhoanRepo.save(tk);
+
+        BenhNhan bn = new BenhNhan();
+        bn.setMaTK(tk.getMaTK());
+        bn.setHoTen(hoTen.length() > 100 ? hoTen.substring(0, 100) : hoTen);
+        bn.setEmail(g.email());
+        bn.setNgayTao(dongHo.bayGio());
+        benhNhanRepo.save(bn);
+        return tk;
+    }
+
+    /** Tài khoản Google chưa xác thực email: gửi OTP (bỏ qua nếu vừa gửi chưa đủ 60 giây) để giao diện chuyển sang nhập mã. */
+    private Map<String, Object> canXacThuc(TaiKhoan tk, NguoiDungGoogle g) {
+        if (tk.getGoogleId() == null) {
+            tk.setGoogleId(g.googleId());
+        }
+        try {
+            taoOtp(tk.getMaTK(), tk.getEmail(), "XAC_THUC_EMAIL");
+        } catch (LoiNghiepVu daGuiGanDay) {
+            // Mã gửi chưa đủ 60 giây vẫn còn hiệu lực, người dùng nhập mã đó
+        }
+        return Map.of("can_xac_thuc", true, "email", tk.getEmail());
+    }
+
+    /** UC1.2 + đăng nhập: OTP đúng thì kích hoạt và tạo phiên luôn (mã OTP đã chứng minh quyền sở hữu email). */
+    @Transactional(noRollbackFor = {LoiNghiepVu.class, LoiQuyen.class})
+    public Map<String, Object> xacThucEmailVaDangNhap(String dinhDanh, String maSo, String thietBi) {
+        Integer maTK = xacThucEmail(dinhDanh, maSo);
+        return hoanTatDangNhap(taiKhoanRepo.findById(maTK).orElseThrow(), thietBi);
     }
 
     /** Kiểm tra trạng thái tài khoản rồi tạo phiên (dùng chung cho đăng nhập mật khẩu và Google). */

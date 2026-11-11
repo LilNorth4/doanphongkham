@@ -1,13 +1,13 @@
 import { IdcardOutlined, PlusOutlined } from '@ant-design/icons'
-import { Alert, App, Button, Col, Descriptions, Empty, Flex, Form, Input, Modal, Row, Space, Tag, Typography, type InputRef } from 'antd'
+import { Alert, App, Button, Col, Descriptions, Empty, Flex, Form, Input, Modal, Row, Tag, Typography } from 'antd'
 import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useEffect, useRef, useState } from 'react'
 import { api, LoiApi, type TheBHYT, type TraCuuBhyt } from '@/lib/api'
+import { boDauGo, suKienGoAnToan } from '@/lib/boGo'
 
 /** Độ dài 4 ô của số thẻ: mã đối tượng, mức hưởng, mã tỉnh, mã số BHXH. */
 const O = [2, 1, 2, 10]
-const MAU_O = [/[^A-Za-z]/g, /[^1-5]/g, /[^0-9]/g, /[^0-9]/g]
 export const DINH_DANG_THE = /^[A-Z]{2}[1-5]\d{2}\d{10}$/
 
 /** Ý nghĩa mã mức hưởng (ô 2) theo QĐ 1351/QĐ-BHXH. */
@@ -25,41 +25,45 @@ export const tachThe = (s: string) => {
   return O.map((n) => { const p = s.slice(i, i + n); i += n; return p })
 }
 
-/** Ô nhập số thẻ BHYT chia 4 ô như in trên thẻ, tự nhảy ô; dán cả chuỗi 15 ký tự cũng được. Dùng trong Form.Item. */
+/** Chuẩn hóa chữ gõ vào ô số thẻ: bỏ dấu bộ gõ thêm (Telex "dd" -> đ), khoảng trắng, dấu chấm, gạch; viết hoa; tối đa 15 ký tự. */
+const chuanSoThe = (s: string) => boDauGo(s).replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 15)
+
+/**
+ * Ô nhập số thẻ BHYT: một ô duy nhất (gõ liền hoặc có cách, dán cả số thẻ đều được), bên dưới tách sẵn 4 phần như in trên
+ * thẻ để dễ đối chiếu. Không chia nhiều ô tự nhảy và không sửa chữ khi bộ gõ đang ghép chữ, nên gõ bằng Unikey,
+ * Vietnamese Telex/VNI của Windows hay bộ gõ khác đều không bị lặp / mất ký tự. Dùng trong Form.Item.
+ */
 export function ONhapSoThe({ value, onChange }: { value?: string; onChange?: (v: string) => void }) {
-  // Giữ riêng từng ô: ô trước chưa đủ ký tự thì không thể tách lại từ chuỗi ghép
-  const [o, setO] = useState(() => tachThe((value ?? '').toUpperCase()))
+  const [chu, setChu] = useState(() => chuanSoThe(value ?? ''))
+  const dangGhep = useRef(false)
   useEffect(() => {
-    if ((value ?? '') !== o.join('')) setO(tachThe((value ?? '').toUpperCase()))
+    if (!dangGhep.current && (value ?? '') !== chuanSoThe(chu)) setChu(chuanSoThe(value ?? ''))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value])
-  const refs = useRef<(InputRef | null)[]>([])
-  const doi = (i: number, raw: string) => {
-    const sach = raw.replace(/[\s.-]/g, '').toUpperCase()
-    // Dán nguyên số thẻ vào ô đầu
-    if (i === 0 && sach.length > O[0]) {
-      const moi = tachThe(sach.slice(0, 15))
-      setO(moi)
-      onChange?.(moi.join(''))
-      return
-    }
-    const moi = [...o]
-    moi[i] = sach.replace(MAU_O[i], '').slice(0, O[i])
-    setO(moi)
-    onChange?.(moi.join(''))
-    if (moi[i].length === O[i] && i < 3) refs.current[i + 1]?.focus()
+  const chot = (raw: string) => {
+    const v = chuanSoThe(raw)
+    setChu(v)
+    if (v !== (value ?? '')) onChange?.(v)
   }
-  const cls = { textAlign: 'center' as const, fontFamily: 'monospace', letterSpacing: 1 }
+  const sach = chuanSoThe(chu)
+  const phan = tachThe(sach)
   return (
-    <Space.Compact style={{ width: '100%' }}>
-      {O.map((n, i) => (
-        <Input key={i} ref={(r) => { refs.current[i] = r }} value={o[i]} onChange={(e) => doi(i, e.target.value)}
-          placeholder={['DN', '4', '19', '0123456789'][i]} maxLength={i === 0 ? 15 : n}
-          inputMode={i === 0 ? 'text' : 'numeric'} aria-label={['Mã đối tượng', 'Mức hưởng', 'Mã tỉnh', 'Mã số BHXH'][i]}
-          onKeyDown={(e) => { if (e.key === 'Backspace' && !o[i] && i > 0) refs.current[i - 1]?.focus() }}
-          style={{ ...cls, width: i === 3 ? '46%' : i === 1 ? '14%' : '20%' }} />
-      ))}
-    </Space.Compact>
+    <>
+      <Input value={chu} placeholder="VD: DN4190123456789" aria-label="Số thẻ BHYT 15 ký tự"
+        style={{ fontFamily: 'monospace', letterSpacing: 1, textTransform: 'uppercase' }}
+        autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false}
+        suffix={<Typography.Text type="secondary" style={{ fontSize: 12 }}>{sach.length}/15</Typography.Text>}
+        {...suKienGoAnToan(dangGhep, setChu, chot)} />
+      {sach && (
+        <Flex gap={6} wrap style={{ marginTop: 6 }} aria-hidden>
+          {O.map((n, i) => (
+            <Tag key={i} style={{ fontFamily: 'monospace', marginInlineEnd: 0, opacity: phan[i] ? 1 : 0.45 }}>
+              {phan[i] || '·'.repeat(n)}
+            </Tag>
+          ))}
+        </Flex>
+      )}
+    </>
   )
 }
 
@@ -82,7 +86,11 @@ export function theGuiApi(v?: GiaTriThe) {
  * Các trường thẻ BHYT trong một Form (đặt dưới tiền tố `ten`, VD ['the_bhyt']). Nhập đủ 15 ký tự thì tra cổng giám định
  * giả lập để giải mã 4 ô; thẻ đã có trên cổng thì điền sẵn hạn thẻ, nơi đăng ký. batBuoc = false: bỏ trống nếu không có thẻ.
  */
-export function CacTruongThe({ ten = [], batBuoc = true }: { ten?: string[]; batBuoc?: boolean }) {
+export function CacTruongThe({ ten = [], batBuoc = true, traCuu = api.traCuuBhyt }: {
+  ten?: string[]; batBuoc?: boolean
+  /** Bệnh nhân tự nhập thẻ dùng API tra cứu riêng (không cần quyền lễ tân) */
+  traCuu?: (soThe: string) => Promise<TraCuuBhyt>
+}) {
   const form = Form.useFormInstance()
   const soThe: string | undefined = Form.useWatch([...ten, 'so_the'], form)
   const [tc, setTc] = useState<TraCuuBhyt | null>(null)
@@ -92,7 +100,7 @@ export function CacTruongThe({ ten = [], batBuoc = true }: { ten?: string[]; bat
     setLoi(null)
     if (!soThe || soThe.length !== 15) return
     let huy = false
-    api.traCuuBhyt(soThe).then((d) => {
+    traCuu(soThe).then((d) => {
       if (huy) return
       setTc(d)
       if (d.TrenCong) {

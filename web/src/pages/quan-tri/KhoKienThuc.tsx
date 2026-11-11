@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react'
 import BangThichUng from '@/components/BangThichUng'
 import { useManHinhNho } from '@/hooks/manHinh'
 import { api, LoiApi, type ChuDeKienThuc, type MucKienThuc, type MucKienThucNhap } from '@/lib/api'
+import { dangGhepChu } from '@/lib/boGo'
 
 const CHU_DE: Record<ChuDeKienThuc, { ten: string; mau: string }> = {
   SO_CUU: { ten: 'Sơ cứu', mau: 'red' },
@@ -134,7 +135,7 @@ export default function KhoKienThuc() {
 
       <Card title="Thử tìm như trợ lý">
         <Flex gap={8}>
-          <Input value={cauThu} onChange={(e) => setCauThu(e.target.value)} onPressEnter={thuTim}
+          <Input value={cauThu} onChange={(e) => setCauThu(e.target.value)} onPressEnter={(e) => { if (!dangGhepChu(e)) thuTim() }}
             placeholder="VD: con tôi bị sốt và nổi bóng nước ở tay" />
           <Button icon={<SearchOutlined />} onClick={thuTim}>Tìm</Button>
         </Flex>

@@ -1,4 +1,4 @@
-import { ArrowLeftOutlined, CheckCircleFilled, CloudOutlined } from '@ant-design/icons'
+import { ArrowLeftOutlined, CloudOutlined } from '@ant-design/icons'
 import { ConfigProvider } from 'antd'
 import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -29,11 +29,6 @@ export default function AuthLayout({ tieuDe, moTa, rong, children }: Props) {
             Một tài khoản, giao diện theo vai trò: lễ tân, bác sĩ, bác sĩ cận lâm sàng và quản trị viên dùng trang
             quản trị; bệnh nhân đặt lịch, theo dõi lượt khám và nhận thông báo ngay trên web.
           </p>
-          <ul className="auth-diem">
-            <li><CheckCircleFilled /> Chọn chuyên khoa, bác sĩ, giờ khám chỉ trong vài bước</li>
-            <li><CheckCircleFilled /> Xem kết quả xét nghiệm, đơn thuốc ngay trên web</li>
-            <li><CheckCircleFilled /> Thanh toán MoMo, nhận thông báo khi đến lượt</li>
-          </ul>
         </div>
         <small>Hotline {docHotline(hotline)} · Thứ 2 – Thứ 7: 7h00–11h30, 13h30–17h00</small>
       </aside>

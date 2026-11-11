@@ -13,7 +13,7 @@ import { useManHinhNho } from '@/hooks/manHinh'
 import { api, type ThongTinLienHe } from '@/lib/api'
 import { docHotline } from '@/lib/lienHe'
 import { usePhien } from '@/lib/auth'
-import { SU_KIEN_SO_CHO, SU_KIEN_SO_CLS, SU_KIEN_SO_DANG_KY_CA, SU_KIEN_SO_HOA_DON, SU_KIEN_SO_HOAN, SU_KIEN_SO_GOP_Y, SU_KIEN_SO_TIN_NHAN, tenVaiTroKhoa } from '@/lib/hangSo'
+import { SU_KIEN_SO_CHO, SU_KIEN_SO_CLS, SU_KIEN_SO_DANG_KY_CA, SU_KIEN_SO_HOA_DON, SU_KIEN_SO_HOAN, SU_KIEN_SO_GOP_Y, tenVaiTroKhoa } from '@/lib/hangSo'
 import ChanTrang from './ChanTrang'
 import Logo from './Logo'
 
@@ -157,7 +157,6 @@ export default function AppLayout() {
   const datHo = laLeTan || co('LICH_HEN.DAT_HO')
   const duyetCa = co('LICH_LV.QUAN_LY')
   const soCho = useSoDem(laLeTan, api.soChoXacNhan, SU_KIEN_SO_CHO, 30_000)
-  const soTinNhan = useSoDem(laLeTan, api.soYeuCauDatLich, SU_KIEN_SO_TIN_NHAN, 30_000)
   const soDangKyCa = useSoDem(duyetCa, api.soDangKyChoDuyet, SU_KIEN_SO_DANG_KY_CA, 60_000)
   const thuTien = co('THANH_TOAN.THU')
   const lamCls = co('CLS.THUC_HIEN')
@@ -200,7 +199,7 @@ export default function AppLayout() {
         co('LICH_HEN.DAT') && { den: '/dat-lich?ho=1', ten: 'Đặt lịch hộ người thân', moTa: 'Đặt cho con, bố mẹ trong danh sách người thân', icon: <TeamOutlined /> },
         datHo && { den: '/le-tan/dat-lich', ten: 'Đặt lịch hộ bệnh nhân', moTa: 'Qua điện thoại, tin nhắn hoặc vãng lai tại quầy', icon: <PhoneOutlined /> },
       ]) }, { ten: 'QUA ĐIỆN THOẠI, TIN NHẮN', icon: <MessageOutlined />, muc: loc([
-        // Bệnh nhân gọi / nhắn cho phòng khám; lễ tân nhận ở Hộp thư đặt lịch hoặc Đặt lịch hộ (kênh điện thoại)
+        // Bệnh nhân gọi / nhắn cho phòng khám; lễ tân trả lời trên Zalo/Messenger và đặt bằng Đặt lịch hộ
         co('LICH_HEN.DAT') && !!lienHe?.Hotline && { den: `tel:${lienHe.Hotline.replace(/[^\d+]/g, '')}`, ten: 'Gọi điện đặt lịch',
           moTa: `Hotline ${docHotline(lienHe.Hotline)}, lễ tân đặt lịch giúp bạn`, icon: <PhoneOutlined /> },
         co('LICH_HEN.DAT') && !!lienHe?.LinkZalo && { den: lienHe.LinkZalo, ten: 'Đặt lịch qua Zalo',
@@ -225,13 +224,13 @@ export default function AppLayout() {
       // Nhân viên
       { khoa: 'tiep-don', ten: 'Tiếp đón', moTa: 'Lịch hẹn, check-in, đặt lịch cho bệnh nhân', icon: <SolutionOutlined />, cot: [{ muc: loc([
         laLeTan && { den: '/le-tan/lich-hen', ten: 'Quản lý lịch hẹn', moTa: 'Duyệt lịch, check-in bệnh nhân', icon: <SolutionOutlined />, so: soCho },
-        laLeTan && { den: '/le-tan/hop-thu', ten: 'Hộp thư đặt lịch', moTa: 'Yêu cầu đặt lịch qua Zalo, Messenger', icon: <MessageOutlined />, so: soTinNhan },
-        laLeTan && { den: '/man-hinh-goi-so', ten: 'Màn hình gọi số', moTa: 'Mở trên TV sảnh: gọi số, mã QR check-in', icon: <DesktopOutlined /> },
+        laLeTan && { den: '/man-hinh-goi-so', ten: 'Màn hình gọi số', moTa: 'Mở trên TV sảnh: gọi số các phòng', icon: <DesktopOutlined /> },
       ]) }] },
       { khoa: 'kham', ten: 'Khám bệnh', moTa: 'Khám lâm sàng và cận lâm sàng', icon: <MedicineBoxOutlined />, cot: [{ muc: loc([
         co('KHAM.THUC_HIEN') && { den: '/bac-si/lich-kham', ten: 'Lịch khám', moTa: 'Gọi bệnh nhân, khám, kê đơn, chỉ định CLS', icon: <FormOutlined /> },
         co('KHAM.THUC_HIEN') && { den: '/bac-si/lich-su-kham', ten: 'Lịch sử khám', moTa: 'Bệnh nhân đã khám, đơn thuốc, cận lâm sàng', icon: <HistoryOutlined /> },
         lamCls && { den: '/can-lam-sang', ten: 'Hàng chờ cận lâm sàng', moTa: 'Tiếp nhận, trả kết quả xét nghiệm, hình ảnh', icon: <ExperimentOutlined />, so: soCls },
+        !laLeTan && (co('KHAM.THUC_HIEN') || lamCls) && { den: '/man-hinh-goi-so', ten: 'Màn hình gọi số', moTa: 'Số đang gọi và kế tiếp của phòng bạn', icon: <DesktopOutlined /> },
       ]) }] },
       { khoa: 'thu-ngan', ten: 'Thu ngân', moTa: 'Thu tiền, hóa đơn, hoàn tiền', icon: <WalletOutlined />, cot: [{ muc: loc([
         // Tiền CLS thu một lần trên hóa đơn cuối buổi, không còn bước tạm thu trước
@@ -266,7 +265,7 @@ export default function AppLayout() {
       ] },
     ]
     return ds.map((n) => ({ ...n, cot: n.cot.filter((c) => c.muc.length) })).filter((n) => n.cot.length)
-  }, [co, danhGia, datHo, lienHe, duyetCa, laLeTan, lamCls, soCho, soCls, soDangKyCa, soGopY, soHoaDon, soHoaDonBn, soHoan, soTinNhan, thuTien, xuLyGopY])
+  }, [co, danhGia, datHo, lienHe, duyetCa, laLeTan, lamCls, soCho, soCls, soDangKyCa, soGopY, soHoaDon, soHoaDonBn, soHoan, thuTien, xuLyGopY])
 
   // Ngăn menu điện thoại: cùng các nhóm, hiện dạng danh sách dọc
   const menuDoc = useMemo<MucMenu[]>(() => [

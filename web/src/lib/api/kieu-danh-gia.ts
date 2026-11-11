@@ -23,7 +23,7 @@ export type DanhGia = Partial<Record<CotTieuChi, number | null>> & {
   MaDG: number; MaLK: number | null; MaBS: number | null; DiemBacSi: number | null; NhanXetBacSi: string | null; NhanXetDichVu: string | null
   ThoiGian: string; TrangThaiPhanTich: 'CHUA_PHAN_TICH' | 'DA_PHAN_TICH'; CamXuc: CamXuc | null; ChuDe: string[] | null
   MucDoNghiemTrong: MucDoNghiemTrong | null; Anh: TepDinhKem[]
-  MaLichHen?: string; NgayKham?: string; BacSi?: string; TenCK?: string | null; BenhNhan?: string
+  MaLichHen?: string; NgayKham?: string; BacSi?: string; TenCK?: string | null; BenhNhan?: string; MaTKBenhNhan?: number | null
 }
 export interface BieuMauDanhGia {
   MaLK: number; MaLichHen: string; NgayKham: string; TrangThai: string; BacSi: string; HocHamHocVi: string | null
@@ -48,6 +48,8 @@ export interface DongGopY {
   MaPhieu: number; MaSoPhieu: string; Loai: LoaiGopY; ChuDe: string; TrangThai: TrangThaiGopY; ThoiDiemGui: string
   HanPhanHoi: string; ThoiDiemPhanHoi: string | null; ThoiDiemDong?: string | null; MaLichHen: string | null
   CamXuc?: CamXuc | null; MucDoNghiemTrong?: MucDoNghiemTrong | null; HoTen?: string; SDT?: string; TomTat?: string; QuaHan?: number
+  /** Tài khoản của bệnh nhân gửi phiếu (null: hồ sơ do lễ tân tạo, chưa có tài khoản) */
+  MaTKBenhNhan?: number | null
 }
 export interface TraoDoiGopY {
   MaTD: number; Loai: 'PHAN_HOI' | 'BO_SUNG' | 'GHI_CHU_NOI_BO'; NoiDung: string; ThoiGian: string; CuaBenhNhan: number; NguoiGui: string

@@ -1,22 +1,11 @@
 // Hàm gọi API: tin nhắn đặt lịch, tra cứu lịch, bệnh nhân, lễ tân, bác sĩ, người thân, tạm thu, cls.
 import { goi, query } from './goi'
-import type { BacSi, BenhNhan, DangKyCho, KhungGio, LichHen, LuotHomNay, LuotTuCheckIn, ManHinhGoiSo, NgayTrong, NhapTheBhyt, TheBHYT, TraCuuBhyt, TrangThaiLichHen } from './kieu-dat-lich'
+import type { BacSi, BenhNhan, DangKyCho, KhungGio, LichHen, LuotHomNay, ManHinhGoiSo, NgayTrong, NhapTheBhyt, TheBHYT, TraCuuBhyt, TrangThaiLichHen } from './kieu-dat-lich'
 import type { CanhBaoThuoc, ChiTietPhieuCls, DayChiSo, DichVuCls, DongHoSoSucKhoe, HangChoCls, KetQuaThemNguoiThan, LanKham, LienKetChoLeTan, LuotChoKham, LuotDaKham, LuotKhamChiTiet, LuuHoSoBenhAn, NguoiThan, NhapKetQuaCls, TepKetQua, ThuocDanhMuc } from './kieu-kham'
 import type { ThongTinPhongKham } from './kieu-quan-tri'
-import type { BienLai, DongBienLai, HinhThucThu, KenhNhanTin, LuotChoTamThu, TinNhan, TrangThaiYeuCau, YeuCauDatLich } from './kieu-thanh-toan'
+import type { BienLai, DongBienLai, HinhThucThu, LuotChoTamThu } from './kieu-thanh-toan'
 
 export const apiDatLich = {
-  // Đặt lịch qua tin nhắn (UC13.11, UC7.14)
-  dsYeuCauDatLich: (trang_thai: TrangThaiYeuCau) => goi<YeuCauDatLich[]>(`/le-tan/yeu-cau-dat-lich${query({ trang_thai })}`),
-  soYeuCauDatLich: () => goi<{ so_luong: number }>('/le-tan/yeu-cau-dat-lich/so-cho'),
-  yeuCauDatLich: (maYc: number) => goi<YeuCauDatLich & { TinNhan: TinNhan[] }>(`/le-tan/yeu-cau-dat-lich/${maYc}`),
-  traLoiYeuCau: (maYc: number, noi_dung: string) =>
-    goi<YeuCauDatLich & { TinNhan: TinNhan[] }>(`/le-tan/yeu-cau-dat-lich/${maYc}/tra-loi`, 'POST', { noi_dung }),
-  dongYeuCau: (maYc: number, ly_do: string) =>
-    goi<YeuCauDatLich & { TinNhan: TinNhan[] }>(`/le-tan/yeu-cau-dat-lich/${maYc}/dong`, 'POST', { ly_do }),
-  nhanTinThu: (b: { kenh: KenhNhanTin; ma_nguoi_dung: string; ten_hien_thi?: string; noi_dung: string }) =>
-    goi<{ ma_yc: number | null; tra_loi: string }>('/dev/nhan-tin', 'POST', b),
-  hoiThoaiThu: (kenh: KenhNhanTin, ma_nguoi_dung: string) => goi<TinNhan[]>(`/dev/nhan-tin${query({ kenh, ma_nguoi_dung })}`),
   // Đặt lịch: tra cứu chung
   dsBacSi: (ma_ck?: number) => goi<BacSi[]>(`/dat-lich/bac-si${query({ ma_ck })}`),
   ngayTrong: (loc: { ma_ck?: number; ma_bs?: number }) => goi<NgayTrong[]>(`/dat-lich/ngay-trong${query(loc)}`),
@@ -30,9 +19,7 @@ export const apiDatLich = {
   luotHomNay: () => goi<LuotHomNay[]>('/lich-hen/hom-nay'),
   dsTangGoiSo: () => goi<ManHinhGoiSo['Tang'][]>('/man-hinh-goi-so/tang'),
   manHinhGoiSo: (tang: number, sau?: number) => goi<ManHinhGoiSo>(`/man-hinh-goi-so${query({ tang, sau })}`),
-  dsTuCheckIn: (ma: string) => goi<LuotTuCheckIn[]>(`/check-in${query({ ma })}`),
-  tuCheckIn: (maLk: number, b: { ma: string; trieu_chung?: string; khong_dung_bhyt: boolean }) =>
-    goi<{ so_thu_tu: number; MaLK: number }>(`/check-in/${maLk}`, 'POST', b),
+  manHinhGoiSoPhongCuaToi: (sau?: number) => goi<ManHinhGoiSo>(`/man-hinh-goi-so/phong-cua-toi${query({ sau })}`),
   huyLich: (maLk: number, ly_do: string) => goi(`/lich-hen/${maLk}/huy`, 'POST', { ly_do }),
   doiLich: (maLk: number, ma_kg: number) => goi(`/lich-hen/${maLk}/doi`, 'POST', { ma_kg }),
   dsDangKyCho: () => goi<DangKyCho[]>('/danh-sach-cho'),
@@ -45,7 +32,7 @@ export const apiDatLich = {
   dsLichHen: (loc: { ngay?: string; trang_thai?: TrangThaiLichHen[]; ma_bs?: number; tu_khoa?: string }) =>
     goi<LichHen[]>(`/le-tan/lich-hen${query(loc)}`),
   soChoXacNhan: () => goi<{ so_luong: number }>('/le-tan/cho-xac-nhan'),
-  datLichHo: (b: { ma_bn: number; ma_kg: number; kenh: 'DIEN_THOAI' | 'TIN_NHAN' | 'TAI_QUAY'; ly_do?: string; trieu_chung?: string; ma_yc?: number }) =>
+  datLichHo: (b: { ma_bn: number; ma_kg: number; kenh: 'DIEN_THOAI' | 'TIN_NHAN' | 'TAI_QUAY'; ly_do?: string; trieu_chung?: string }) =>
     goi<{ ma_lk: number }>('/le-tan/lich-hen', 'POST', b),
   duyetLich: (maLk: number) => goi(`/le-tan/lich-hen/${maLk}/duyet`, 'POST'),
   huyLichThay: (maLk: number, ly_do: string) => goi(`/le-tan/lich-hen/${maLk}/huy`, 'POST', { ly_do }),

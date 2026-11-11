@@ -6,9 +6,9 @@ import {
 import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useKieuBuoc } from '@/hooks/manHinh'
-import { api, LoiApi, type BacSi, type BenhNhan, type ChuyenKhoa, type KhungGio, type YeuCauDatLich } from '@/lib/api'
+import { api, LoiApi, type BacSi, type BenhNhan, type ChuyenKhoa, type KhungGio } from '@/lib/api'
 import ChonKhungGio from '@/components/ChonKhungGio'
 import { CacTruongThe, NutTheBhyt, theGuiApi, type GiaTriThe } from '@/components/TheBhyt'
 import { chuanHoaSdt, quyTac, thuNgay, tuoi } from '@/lib/hangSo'
@@ -59,26 +59,7 @@ export default function DatLichHo() {
   const [formTim] = Form.useForm<{ gia_tri: string }>()
   const [formMoi] = Form.useForm<HoSoMoi>()
   const [formLyDo] = Form.useForm<{ ly_do?: string; trieu_chung?: string }>()
-  // Mở từ hộp thư đặt lịch (UC7.14): ?yc=<mã yêu cầu> -> kênh Tin nhắn, tìm sẵn theo SĐT, chọn sẵn chuyên khoa
-  const [params] = useSearchParams()
-  const maYc = Number(params.get('yc')) || undefined
-  const [yeuCau, setYeuCau] = useState<YeuCauDatLich | null>(null)
-
   useEffect(() => { api.dsChuyenKhoa().then(setDsCk).catch(() => {}) }, [])
-  useEffect(() => {
-    if (!maYc) return
-    api.yeuCauDatLich(maYc).then((y) => {
-      setYeuCau(y)
-      setKenh('TIN_NHAN')
-      if (y.MaCK) setMaCk(y.MaCK)
-      formLyDo.setFieldsValue({ ly_do: 'Đặt lịch qua tin nhắn', trieu_chung: y.TrieuChung ?? undefined })
-      if (y.SDT) {
-        formTim.setFieldValue('gia_tri', y.SDT)
-        tim({ gia_tri: y.SDT })
-      }
-      if (y.HoTen) formMoi.setFieldValue('ho_ten', y.HoTen)
-    }).catch((e) => setLoi(e instanceof LoiApi ? e.message : 'Không tải được yêu cầu đặt lịch'))
-  }, [maYc]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setMaBs(undefined)
     setKg(null)
@@ -158,8 +139,7 @@ export default function DatLichHo() {
     setDangGui(true)
     setLoi(null)
     try {
-      setXong(await api.datLichHo({ ma_bn: bn.MaBN, ma_kg: kg.MaKG, kenh, ly_do: v.ly_do?.trim(), trieu_chung: v.trieu_chung?.trim(),
-        ma_yc: yeuCau && kenh === 'TIN_NHAN' ? yeuCau.MaYC : undefined }))
+      setXong(await api.datLichHo({ ma_bn: bn.MaBN, ma_kg: kg.MaKG, kenh, ly_do: v.ly_do?.trim(), trieu_chung: v.trieu_chung?.trim() }))
     } catch (e) {
       setLoi(e instanceof LoiApi ? e.message : 'Đặt lịch thất bại')
       if (e instanceof LoiApi && e.message.includes('không còn trống')) {
@@ -185,10 +165,7 @@ export default function DatLichHo() {
             kenh === 'TAI_QUAY' && (
               <Button type="primary" key="ci" onClick={() => navigate('/le-tan/lich-hen?tab=ngay')}>Đến danh sách để check-in</Button>
             ),
-            yeuCau && (
-              <Button type="primary" key="ht" onClick={() => navigate(`/le-tan/hop-thu?yc=${yeuCau.MaYC}`)}>Về hộp thư (đã nhắn mã lịch hẹn cho khách)</Button>
-            ),
-            <Button key="moi" type={kenh === 'TAI_QUAY' || yeuCau ? 'default' : 'primary'} onClick={() => { setYeuCau(null); navigate('/le-tan/dat-lich'); lamLai() }}>Đặt lịch khác</Button>,
+            <Button key="moi" type={kenh === 'TAI_QUAY' ? 'default' : 'primary'} onClick={lamLai}>Đặt lịch khác</Button>,
           ]} />
       </Card>
     )
@@ -200,13 +177,6 @@ export default function DatLichHo() {
       <Steps current={buoc} size="small" style={{ margin: '8px 0 24px' }} {...kieuBuoc}
         items={[{ title: 'Bệnh nhân' }, { title: 'Kênh & khung giờ' }, { title: 'Xác nhận' }]} />
       {loi && <Alert type="error" showIcon title={loi} style={{ marginBottom: 16 }} closable={{ onClose: () => setLoi(null) }} />}
-      {yeuCau && (
-        <Alert type="info" showIcon style={{ marginBottom: 16 }}
-          title={`Đặt lịch cho yêu cầu tin nhắn #${yeuCau.MaYC}${yeuCau.HoTen ? ` của ${yeuCau.HoTen}` : ''}`}
-          description={[yeuCau.SDT && `SĐT ${yeuCau.SDT}`, yeuCau.TenCK && `khám ${yeuCau.TenCK}`,
-            yeuCau.NgayMongMuon && `muốn khám ${thuNgay(yeuCau.NgayMongMuon)}`, yeuCau.TrieuChung && `nhắn: "${yeuCau.TrieuChung}"`]
-            .filter(Boolean).join(' · ')} />
-      )}
 
       {buoc === 0 && (
         <Row gutter={[24, 16]}>
@@ -374,8 +344,7 @@ export default function DatLichHo() {
               { key: 'p', label: 'Phòng', children: `${kg.MaSoPhong} – ${kg.TenPhong}` },
             ]} />
             <Alert type="success" showIcon style={{ marginTop: 16 }}
-              title="Lịch do lễ tân tạo được xác nhận ngay"
-              description={kenh === 'TIN_NHAN' && yeuCau ? 'Khách nhận mã lịch hẹn trong cuộc trò chuyện tin nhắn.' : undefined} />
+              title="Lịch do lễ tân tạo được xác nhận ngay" />
           </Col>
           <Col xs={24} lg={13}>
             <Form form={formLyDo} layout="vertical" onFinish={datLich}>

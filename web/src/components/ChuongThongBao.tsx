@@ -32,7 +32,6 @@ export default function ChuongThongBao() {
     const laBenhNhan = nguoiDung?.VaiTro === 'BENH_NHAN'
     if (tb.LoaiDoiTuong === 'DANG_KY_CHO') return '/lich-hen-cua-toi?tab=cho'
     if (tb.LoaiDoiTuong === 'PHIEU_HOAN_TIEN') return '/hoan-tien'
-    if (tb.LoaiDoiTuong === 'YEU_CAU_DAT_LICH') return tb.MaDoiTuong ? `/le-tan/hop-thu?yc=${tb.MaDoiTuong}` : '/le-tan/hop-thu'
     if (tb.LoaiDoiTuong === 'DANH_GIA') return tb.MaDoiTuong ? `/danh-gia?luot=${tb.MaDoiTuong}` : '/danh-gia'
     if (tb.LoaiDoiTuong === 'DANH_GIA_BAO_CAO') return '/quan-ly/danh-gia'
     if (tb.LoaiDoiTuong === 'PHIEU_GOP_Y') {

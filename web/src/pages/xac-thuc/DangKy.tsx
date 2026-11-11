@@ -3,7 +3,7 @@ import { Alert, Button, Checkbox, Col, Divider, Form, Input, Radio, Row, Steps, 
 import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api, LoiApi } from '@/lib/api'
 import { ganLoiVaoForm } from '@/lib/loiForm'
 import AuthLayout from '@/layouts/AuthLayout'
@@ -25,38 +25,28 @@ interface GiaTri {
   dong_y: boolean
 }
 
-/** Tài khoản Google đã chọn (từ trang đăng nhập chuyển sang, hoặc bấm nút Google ở trang này) */
-interface ThongTinGoogle {
-  credential: string
-  email: string
-  ho_ten: string
-}
-
 export const BUOC_DANG_KY = [{ title: 'Thông tin' }, { title: 'Xác thực email' }, { title: 'Hoàn tất' }]
 
 export default function DangKy() {
   const navigate = useNavigate()
   const { dangNhapGoogle } = usePhien()
-  const tuDangNhap = (useLocation().state as { google?: ThongTinGoogle } | null)?.google ?? null
   const [form] = Form.useForm<GiaTri>()
   const [dangGui, setDangGui] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
-  const [google, setGoogle] = useState<ThongTinGoogle | null>(tuDangNhap)
   const [coGoogle, setCoGoogle] = useState(false)
   const kieuBuoc = useKieuBuoc()
 
-  // Tài khoản Google đã đăng ký thì đăng nhập luôn; chưa có thì điền sẵn họ tên, email để đăng ký tiếp
+  // Google: tạo tài khoản ngay (không điền biểu mẫu) rồi nhập OTP; thông tin còn lại bổ sung ở trang Hồ sơ
   const chonGoogle = async (credential: string) => {
     setDangGui(true)
     setLoi(null)
     try {
       const kq = await dangNhapGoogle(credential)
-      if (!('can_dang_ky' in kq)) {
-        navigate(kq.PhaiDoiMatKhau ? '/doi-mat-khau' : '/', { replace: true })
+      if ('can_xac_thuc' in kq) {
+        navigate(`/xac-thuc-email?dinh_danh=${encodeURIComponent(kq.email)}`, { state: { vuaGui: true } })
         return
       }
-      setGoogle({ credential, email: kq.email, ho_ten: kq.ho_ten })
-      form.setFieldsValue({ email: kq.email, ...(form.getFieldValue('ho_ten') ? {} : { ho_ten: kq.ho_ten }) })
+      navigate(kq.PhaiDoiMatKhau ? '/doi-mat-khau' : '/', { replace: true })
     } catch (e) {
       setLoi(e instanceof LoiApi ? e.message : 'Đăng ký bằng Google thất bại')
     } finally {
@@ -64,32 +54,10 @@ export default function DangKy() {
     }
   }
 
-  const boGoogle = () => {
-    setGoogle(null)
-    form.setFieldValue('email', '')
-  }
-
-  const guiGoogle = async (g: ThongTinGoogle, v: GiaTri) => {
-    await api.dangKyGoogle({
-      credential: g.credential,
-      ho_ten: v.ho_ten.trim(),
-      ngay_sinh: v.ngay_sinh.format('YYYY-MM-DD'),
-      gioi_tinh: v.gioi_tinh,
-      sdt: chuanHoaSdt(v.sdt),
-      cccd: v.cccd?.trim() || undefined,
-      dia_chi: v.dia_chi?.trim() || undefined,
-    })
-    navigate(`/xac-thuc-email?dinh_danh=${encodeURIComponent(g.email)}`, { state: { vuaGui: true } })
-  }
-
   const gui = async (v: GiaTri) => {
     setDangGui(true)
     setLoi(null)
     try {
-      if (google) {
-        await guiGoogle(google, v)
-        return
-      }
       const email = v.email.trim().toLowerCase()
       await api.dangKy({
         ho_ten: v.ho_ten.trim(),
@@ -124,26 +92,15 @@ export default function DangKy() {
           )} />
       )}
 
-      {google ? (
-        <Alert type="info" showIcon style={{ marginBottom: 16 }}
-          title={<>Đăng ký bằng Google: <Typography.Text strong>{google.email}</Typography.Text></>}
-          description={<>
-            Bổ sung thông tin bên dưới. Mã OTP sẽ được gửi tới email này để xác thực; sau đó chỉ cần bấm nút
-            Google để đăng nhập. <Typography.Link onClick={boGoogle}>Dùng email khác</Typography.Link>
-          </>} />
-      ) : (
-        <>
-          <NutGoogle kieu="signup_with" onCredential={chonGoogle} onSanSang={() => setCoGoogle(true)} />
-          {coGoogle && (
-            <Divider plain style={{ margin: '16px 0' }}>
-              <Typography.Text type="secondary">hoặc điền thông tin</Typography.Text>
-            </Divider>
-          )}
-        </>
+      <NutGoogle kieu="signup_with" onCredential={chonGoogle} onSanSang={() => setCoGoogle(true)} />
+      {coGoogle && (
+        <Divider plain style={{ margin: '16px 0' }}>
+          <Typography.Text type="secondary">hoặc điền thông tin</Typography.Text>
+        </Divider>
       )}
 
       <Form<GiaTri> form={form} layout="vertical" requiredMark="optional" onFinish={gui} scrollToFirstError
-        initialValues={{ gioi_tinh: 'NAM', email: tuDangNhap?.email, ho_ten: tuDangNhap?.ho_ten }}>
+        initialValues={{ gioi_tinh: 'NAM' }}>
         <Form.Item name="ho_ten" label="Họ và tên" rules={[quyTac.batBuoc('họ và tên'), { max: 100 }]}>
           <Input prefix={<UserOutlined />} placeholder="Nguyễn Văn A" autoComplete="name" autoCapitalize="words" />
         </Form.Item>
@@ -169,7 +126,7 @@ export default function DangKy() {
             <Form.Item name="email" label="Email" extra="Mã xác thực sẽ được gửi tới email này"
               rules={[quyTac.batBuoc('email'), quyTac.email]}>
               <Input prefix={<MailOutlined />} placeholder="ban@gmail.com" autoComplete="email" inputMode="email"
-                disabled={!!google} {...KHONG_TU_SUA} />
+                {...KHONG_TU_SUA} />
             </Form.Item>
           </Col>
           <Col xs={24} sm={12}>
@@ -187,9 +144,7 @@ export default function DangKy() {
               <Input placeholder="Số nhà, đường, quận" autoComplete="street-address" />
             </Form.Item>
           </Col>
-          {/* Đăng ký bằng Google không đặt mật khẩu; muốn đăng nhập bằng mật khẩu thì dùng "Quên mật khẩu" */}
-          {!google && (
-            <>
+          <>
               <Col xs={24} sm={12}>
                 <Form.Item name="mat_khau" label="Mật khẩu" hasFeedback
                   rules={[{ required: true, message: 'Vui lòng nhập mật khẩu' }, quyTac.matKhau]}>
@@ -203,15 +158,14 @@ export default function DangKy() {
                   <Input.Password prefix={<LockOutlined />} placeholder="Nhập lại mật khẩu" autoComplete="new-password" />
                 </Form.Item>
               </Col>
-            </>
-          )}
+          </>
         </Row>
         <Form.Item name="dong_y" valuePropName="checked"
           rules={[{ validator: (_, v) => v ? Promise.resolve() : Promise.reject(new Error('Bạn cần đồng ý để tiếp tục')) }]}>
           <Checkbox>Tôi đồng ý để phòng khám lưu trữ và sử dụng thông tin cá nhân phục vụ khám chữa bệnh</Checkbox>
         </Form.Item>
         <Button type="primary" htmlType="submit" block size="large" loading={dangGui}>
-          {google ? 'Đăng ký và gửi mã OTP' : 'Đăng ký'}
+          Đăng ký
         </Button>
       </Form>
     </AuthLayout>

@@ -171,7 +171,7 @@ public class BaoCaoDanhGiaService {
             ts.add(camXuc);
         }
         List<Map<String, Object>> ds = tv.ds("""
-                SELECT dg.*, lk.MaLichHen, lk.NgayKham, bs.HoTen AS BacSi, ck.TenCK, bn.HoTen AS BenhNhan
+                SELECT dg.*, lk.MaLichHen, lk.NgayKham, bs.HoTen AS BacSi, ck.TenCK, bn.HoTen AS BenhNhan, bn.MaTK AS MaTKBenhNhan
                 FROM DanhGia dg LEFT JOIN LuotKham lk ON lk.MaLK = dg.MaLK LEFT JOIN NhanVien bs ON bs.MaNV = dg.MaBS
                 LEFT JOIN ChuyenKhoa ck ON ck.MaCK = bs.MaCK JOIN BenhNhan bn ON bn.MaBN = dg.MaBN
                 WHERE\s""" + dk + " ORDER BY dg.ThoiGian DESC LIMIT 500", ts.toArray());

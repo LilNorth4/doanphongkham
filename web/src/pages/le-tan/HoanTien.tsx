@@ -7,7 +7,7 @@ import dayjs from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
 import BangThichUng from '@/components/BangThichUng'
 import { api, LoiApi, type DongPhieuHoan, type HinhThucThu, type PhieuHoan, type TrangThaiHoan } from '@/lib/api'
-import { SU_KIEN_SO_HOAN, TEN_HINH_THUC, TEN_LY_DO_HOAN, tien, TRANG_THAI_HOAN } from '@/lib/hangSo'
+import { SU_KIEN_SO_HOAN, TEN_HINH_THUC, hinhThucTrongCau, TEN_LY_DO_HOAN, tien, TRANG_THAI_HOAN } from '@/lib/hangSo'
 import { inTrang, thoat } from '@/lib/in'
 
 // Không còn bước duyệt: phiếu mới (tự sinh hoặc lập tay) vào "Cần xử lý", lễ tân hoàn tiền hoặc từ chối ngay
@@ -173,7 +173,7 @@ function XuLyPhieu({ maPht, onDong }: { maPht: number; onDong: () => void }) {
         <Descriptions.Item label="Trạng thái"><Tag color={TRANG_THAI_HOAN[p.TrangThai].mau}>{TRANG_THAI_HOAN[p.TrangThai].ten}</Tag></Descriptions.Item>
         <Descriptions.Item label="Người nhận">{p.ChungTu.HoTen}{p.ChungTu.SDT && ` · ${p.ChungTu.SDT}`} · {p.ChungTu.MaLichHen}</Descriptions.Item>
         <Descriptions.Item label="Chứng từ gốc">
-          {p.ChungTu.MaSo} · đã thu {tien(p.ChungTu.DaThu)}{p.ChungTu.HinhThuc && ` (${TEN_HINH_THUC[p.ChungTu.HinhThuc].toLowerCase()})`}
+          {p.ChungTu.MaSo} · đã thu {tien(p.ChungTu.DaThu)}{p.ChungTu.HinhThuc && ` (${hinhThucTrongCau(p.ChungTu.HinhThuc)})`}
           <div><Typography.Text type="secondary">Đã hoàn trước đó {tien(p.ChungTu.DaHoan)} · còn hoàn được {tien(Math.max(conLai, 0))}</Typography.Text></div>
         </Descriptions.Item>
         <Descriptions.Item label="Lý do">{TEN_LY_DO_HOAN[p.LyDo]}{p.TenDV && ` · ${p.TenDV}`}{p.GhiChu && <div>{p.GhiChu}</div>}</Descriptions.Item>

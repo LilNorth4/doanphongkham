@@ -18,15 +18,17 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import vn.vietbac.phongkham.chung.LoiQuyen;
 import vn.vietbac.phongkham.dichvu.HoaDonService;
 import vn.vietbac.phongkham.dichvu.NguoiThanService;
 import vn.vietbac.phongkham.dichvu.ThanhToanMoMoService;
+import vn.vietbac.phongkham.dichvu.ThanhToanVNPayService;
 import vn.vietbac.phongkham.xacthuc.CanQuyen;
 import vn.vietbac.phongkham.xacthuc.NguoiDung;
 
-/** Gói 10: thanh toán hóa đơn cuối lượt khám tại quầy hoặc qua ví MoMo (UC10.1-10.3). */
+/** Gói 10: thanh toán hóa đơn cuối lượt khám tại quầy, qua ví MoMo hoặc cổng VNPay (UC10.1-10.3). */
 @Slf4j
 @RestController
 @RequestMapping("/api/thanh-toan")
@@ -35,11 +37,14 @@ public class ThanhToanController {
     private final HoaDonService hoaDon;
     private final NguoiThanService nguoiThan;
     private final ThanhToanMoMoService moMo;
+    private final ThanhToanVNPayService vnPay;
 
-    public ThanhToanController(HoaDonService hoaDon, NguoiThanService nguoiThan, ThanhToanMoMoService moMo) {
+    public ThanhToanController(HoaDonService hoaDon, NguoiThanService nguoiThan, ThanhToanMoMoService moMo,
+                               ThanhToanVNPayService vnPay) {
         this.hoaDon = hoaDon;
         this.nguoiThan = nguoiThan;
         this.moMo = moMo;
+        this.vnPay = vnPay;
     }
 
     public record ThuTien(@JsonProperty("hinh_thuc") String hinhThuc,
@@ -108,6 +113,12 @@ public class ThanhToanController {
         return moMo.taoThanhToanMoMo(maHD, null, nd.maTK());
     }
 
+    @PostMapping("/hoa-don/{maHD}/vnpay")
+    @CanQuyen("THANH_TOAN.THU")
+    public Map<String, Object> vnpayTaiQuay(@PathVariable Integer maHD, NguoiDung nd, HttpServletRequest req) {
+        return vnPay.taoThanhToan(maHD, null, nd.maTK(), ipKhach(req));
+    }
+
     // ---------- Bệnh nhân ----------
 
     @GetMapping("/cua-toi")
@@ -126,6 +137,12 @@ public class ThanhToanController {
     @CanQuyen("HO_SO.XEM_CUA_MINH")
     public Map<String, Object> momoCuaToi(@PathVariable Integer maHD, NguoiDung nd) {
         return moMo.taoThanhToanMoMo(maHD, chuHoaDon(maHD, nd), nd.maTK());
+    }
+
+    @PostMapping("/cua-toi/{maHD}/vnpay")
+    @CanQuyen("HO_SO.XEM_CUA_MINH")
+    public Map<String, Object> vnpayCuaToi(@PathVariable Integer maHD, NguoiDung nd, HttpServletRequest req) {
+        return vnPay.taoThanhToan(maHD, chuHoaDon(maHD, nd), nd.maTK(), ipKhach(req));
     }
 
     // ---------- Kết quả MoMo ----------
@@ -153,6 +170,54 @@ public class ThanhToanController {
         return ResponseEntity.noContent().build();
     }
 
+    // ---------- Kết quả VNPay ----------
+
+    /** Trạng thái giao dịch VNPay (trang kết quả, màn hình thu ngân hỏi định kỳ). */
+    @GetMapping("/vnpay/{maThamChieu}")
+    public Map<String, Object> trangThaiVNPay(@PathVariable String maThamChieu, NguoiDung nd, HttpServletRequest req) {
+        return vnPay.capNhat(maThamChieu, nd.co("THANH_TOAN.THU") ? null : chuGiaoDichVNPay(maThamChieu, nd), ipMayChu(req));
+    }
+
+    /** Trình duyệt quay về từ VNPay: giao diện gửi lại các tham số vnp_* trên đường dẫn. */
+    @PostMapping("/vnpay/ket-qua")
+    public Map<String, Object> ketQuaVNPay(@RequestBody Map<String, Object> thamSo, NguoiDung nd, HttpServletRequest req) {
+        String maThamChieu = String.valueOf(thamSo.get("vnp_TxnRef"));
+        return vnPay.xuLyKetQua(chuoi(thamSo), nd.co("THANH_TOAN.THU") ? null : chuGiaoDichVNPay(maThamChieu, nd), ipMayChu(req));
+    }
+
+    /**
+     * IPN: VNPay gọi thẳng máy chủ (GET, tham số trên đường dẫn). Không cần đăng nhập, xác thực bằng chữ ký;
+     * luôn trả RspCode để VNPay biết đã nhận, lỗi bất ngờ trả 99 để VNPay gọi lại sau.
+     */
+    @GetMapping("/vnpay/ipn")
+    public Map<String, String> ipnVNPay(@RequestParam Map<String, String> thamSo) {
+        try {
+            return vnPay.xuLyIpn(thamSo);
+        } catch (RuntimeException e) {
+            log.warn("IPN VNPay {} không xử lý được: {}", thamSo.get("vnp_TxnRef"), e.getMessage());
+            return Map.of("RspCode", "99", "Message", "Unknown error");
+        }
+    }
+
+    /** IP người thanh toán (VNPay yêu cầu vnp_IpAddr): sau Cloudflare, Nginx thì lấy từ header chuyển tiếp. */
+    private static String ipKhach(HttpServletRequest req) {
+        for (String h : new String[] {"CF-Connecting-IP", "X-Real-IP", "X-Forwarded-For"}) {
+            String v = req.getHeader(h);
+            if (v != null && !v.isBlank()) {
+                String ip = v.split(",")[0].trim();
+                if (ip.length() <= 45 && ip.matches("[0-9A-Fa-f:.]+")) {
+                    return ip;
+                }
+            }
+        }
+        return req.getRemoteAddr();
+    }
+
+    /** IP máy chủ gọi tra cứu querydr (VNPay chỉ dùng để ghi nhận). */
+    private static String ipMayChu(HttpServletRequest req) {
+        return req.getLocalAddr();
+    }
+
     private static Map<String, String> chuoi(Map<String, Object> m) {
         Map<String, String> kq = new HashMap<>();
         m.forEach((k, v) -> kq.put(k, v == null ? "" : String.valueOf(v)));
@@ -163,6 +228,12 @@ public class ThanhToanController {
     private Integer chuHoaDon(Integer maHD, NguoiDung nd) {
         Integer maBN = hoaDon.chuHoaDon(maHD);
         nguoiThan.kiemTra(nd, maBN, "Không tìm thấy hóa đơn");
+        return maBN;
+    }
+
+    private Integer chuGiaoDichVNPay(String maThamChieu, NguoiDung nd) {
+        Integer maBN = hoaDon.chuGiaoDichVNPay(maThamChieu);
+        nguoiThan.kiemTra(nd, maBN, "Không tìm thấy giao dịch VNPay");
         return maBN;
     }
 

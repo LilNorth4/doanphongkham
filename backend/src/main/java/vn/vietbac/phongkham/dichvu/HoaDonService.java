@@ -19,6 +19,7 @@ import vn.vietbac.phongkham.chung.DongHo;
 import vn.vietbac.phongkham.chung.KhongTimThay;
 import vn.vietbac.phongkham.chung.LoiNghiepVu;
 import vn.vietbac.phongkham.chung.MoMo;
+import vn.vietbac.phongkham.chung.VNPay;
 import vn.vietbac.phongkham.chung.TruyVan;
 
 /**
@@ -35,16 +36,18 @@ public class HoaDonService {
     private final ThongBaoService thongBao;
     private final NhatKyService nhatKy;
     private final MoMo moMo;
+    private final VNPay vnPay;
     private final HoanTienService hoanTien;
     private final TiepDonService tiepDon;
     private final TruyVan tv;
     private final DongHo dongHo;
 
-    public HoaDonService(ThongBaoService thongBao, NhatKyService nhatKy, MoMo moMo, HoanTienService hoanTien,
+    public HoaDonService(ThongBaoService thongBao, NhatKyService nhatKy, MoMo moMo, VNPay vnPay, HoanTienService hoanTien,
                          TiepDonService tiepDon, TruyVan tv, DongHo dongHo) {
         this.thongBao = thongBao;
         this.nhatKy = nhatKy;
         this.moMo = moMo;
+        this.vnPay = vnPay;
         this.hoanTien = hoanTien;
         this.tiepDon = tiepDon;
         this.tv = tv;
@@ -375,6 +378,11 @@ public class HoaDonService {
                 FROM GiaoDichMoMo WHERE MaHD = ? ORDER BY MaGD DESC""", maHD));
         hd.put("PhongKham", tv.mot("SELECT TenPhongKham, DiaChi, Hotline FROM ThongTinPhongKham WHERE Id = 1"));
         hd.put("MoMoThu", moMo.laMoiTruongThu());
+        hd.put("GiaoDichVNPay", tv.ds("""
+                SELECT MaThamChieu, SoTien, TrangThai, MaGiaoDichVNPay, MaNganHang, ThongDiep, ThoiDiemTao, ThoiDiemCapNhat
+                FROM GiaoDichVNPay WHERE MaHD = ? ORDER BY MaGD DESC""", maHD));
+        hd.put("VNPayBat", vnPay.daCauHinh());
+        hd.put("VNPayThu", vnPay.laMoiTruongThu());
         // Phiếu hoàn tiền liên quan: của hóa đơn này và của các biên lai tạm thu cùng lượt khám
         hd.put("PhieuHoanTien", tv.ds("""
                 SELECT p.MaPHT, p.MaSoPhieu, p.LyDo, p.SoTien, p.TrangThai, p.ThoiDiemLap, p.ThoiDiemHoan,
@@ -409,6 +417,13 @@ public class HoaDonService {
         return tv.giaTri("""
                 SELECT lk.MaBN FROM GiaoDichMoMo gd JOIN HoaDon hd ON hd.MaHD = gd.MaHD JOIN LuotKham lk ON lk.MaLK = hd.MaLK
                 WHERE gd.MaDonMoMo = ?""", maDon);
+    }
+
+    @Transactional(readOnly = true)
+    public Integer chuGiaoDichVNPay(String maThamChieu) {
+        return tv.giaTri("""
+                SELECT lk.MaBN FROM GiaoDichVNPay gd JOIN HoaDon hd ON hd.MaHD = gd.MaHD JOIN LuotKham lk ON lk.MaLK = hd.MaLK
+                WHERE gd.MaThamChieu = ?""", maThamChieu);
     }
 
     // ================= Hủy hóa đơn (UC10.5, BR26) =================
@@ -497,6 +512,26 @@ public class HoaDonService {
             throw new LoiNghiepVu("Hóa đơn đã thanh toán hoặc đã hủy");
         }
         return hd;
+    }
+
+    /**
+     * Ghi nhận hóa đơn đã trả qua cổng trực tuyến (MOMO, VNPAY) sau khi giao dịch được xác nhận server-server.
+     * Hóa đơn đã thu bằng cách khác trong lúc chờ thì không ghi đè, ghi nhật ký cần hoàn tiền và trả về false.
+     */
+    boolean ghiNhanTrucTuyen(Integer maHD, String hinhThuc, BigDecimal soTien, String giaoDich, String cach) {
+        Map<String, Object> hd = tv.mot("""
+                SELECT hd.MaHD, hd.MaSoHoaDon, hd.TrangThai, hd.ConPhaiThu, lk.MaBN, lk.MaLichHen FROM HoaDon hd
+                JOIN LuotKham lk ON lk.MaLK = hd.MaLK WHERE hd.MaHD = ? FOR UPDATE""", maHD);
+        if (!"CHUA_THANH_TOAN".equals(hd.get("TrangThai"))) {
+            nhatKy.ghi(null, hinhThuc + "_CAN_HOAN_TIEN", "HoaDon", maHD, hd.get("MaSoHoaDon") + ": " + giaoDich);
+            return false;
+        }
+        tv.capNhat("""
+                UPDATE HoaDon SET TrangThai = 'DA_THANH_TOAN', HinhThuc = ?, NgayThanhToan = ?, MaThuNgan = NULL,
+                       TienKhachDua = NULL WHERE MaHD = ?""", hinhThuc, dongHo.bayGio(), maHD);
+        nhatKy.ghi(null, "THANH_TOAN_" + hinhThuc, "HoaDon", maHD, hd.get("MaSoHoaDon") + ": " + giaoDich + ", " + tien(soTien));
+        baoDaThanhToan(hd, soTien, cach);
+        return true;
     }
 
     void baoDaThanhToan(Map<String, Object> hd, BigDecimal soTien, String cach) {

@@ -121,7 +121,7 @@ public class GopYService {
     @Transactional(readOnly = true)
     public Map<String, Object> chiTiet(Integer maPhieu, Integer maBN, boolean noiBo) {
         Map<String, Object> g = tv.mot("""
-                SELECT g.*, bn.HoTen, bn.SDT, bn.Email AS EmailBN, lk.MaLichHen, lk.NgayKham, lk.TrangThai AS TrangThaiLuot,
+                SELECT g.*, bn.HoTen, bn.SDT, bn.Email AS EmailBN, bn.MaTK AS MaTKBenhNhan, lk.MaLichHen, lk.NgayKham, lk.TrangThai AS TrangThaiLuot,
                        bs.HoTen AS BacSi, ck.TenCK, (g.TrangThai IN ('MOI','DANG_XU_LY') AND g.HanPhanHoi < ?) AS QuaHan
                 FROM PhieuGopY g JOIN BenhNhan bn ON bn.MaBN = g.MaBN LEFT JOIN LuotKham lk ON lk.MaLK = g.MaLK
                 LEFT JOIN NhanVien bs ON bs.MaNV = lk.MaBS LEFT JOIN ChuyenKhoa ck ON ck.MaCK = bs.MaCK
@@ -214,7 +214,7 @@ public class GopYService {
         }
         return tv.ds("""
                 SELECT g.MaPhieu, g.MaSoPhieu, g.Loai, g.ChuDe, g.TrangThai, g.ThoiDiemGui, g.HanPhanHoi, g.ThoiDiemPhanHoi,
-                       g.CamXuc, g.MucDoNghiemTrong, bn.HoTen, bn.SDT, lk.MaLichHen, LEFT(g.NoiDung, 160) AS TomTat,
+                       g.CamXuc, g.MucDoNghiemTrong, bn.HoTen, bn.SDT, bn.MaTK AS MaTKBenhNhan, lk.MaLichHen, LEFT(g.NoiDung, 160) AS TomTat,
                        (g.TrangThai IN ('MOI','DANG_XU_LY') AND g.HanPhanHoi < ?) AS QuaHan
                 FROM PhieuGopY g JOIN BenhNhan bn ON bn.MaBN = g.MaBN LEFT JOIN LuotKham lk ON lk.MaLK = g.MaLK
                 WHERE\s""" + dk + " ORDER BY QuaHan DESC, FIELD(g.TrangThai, 'MOI', 'DANG_XU_LY', 'DA_PHAN_HOI', 'DA_DONG'),"

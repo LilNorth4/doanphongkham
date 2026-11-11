@@ -66,11 +66,13 @@ public class ThongKeService {
         kq.put("DoanhThuThang", doanhThu(dauThang.atStartOfDay(), hn.plusDays(1).atStartOfDay()));
         kq.put("CanXuLy", tv.mot("""
                 SELECT (SELECT COUNT(*) FROM v_GopYQuaHan) AS GopYQuaHan,
-                       (SELECT COUNT(*) FROM GiaoDichMoMo WHERE TrangThai = 'CHO_THANH_TOAN' AND ThoiDiemTao < ?) AS MoMoChuaDoiSoat,
+                       (SELECT COUNT(*) FROM GiaoDichMoMo WHERE TrangThai = 'CHO_THANH_TOAN' AND ThoiDiemTao < ?)
+                         + (SELECT COUNT(*) FROM GiaoDichVNPay WHERE TrangThai = 'CHO_THANH_TOAN' AND ThoiDiemTao < ?)
+                         AS MoMoChuaDoiSoat,
                        (SELECT COUNT(*) FROM PhieuHoanTien WHERE TrangThai = 'CHO_DUYET') AS HoanChoDuyet,
                        (SELECT COUNT(*) FROM PhieuHoanTien WHERE TrangThai = 'CHO_HOAN') AS HoanChoChi,
                        (SELECT COUNT(*) FROM HoaDon WHERE TrangThai = 'CHUA_THANH_TOAN') AS HoaDonChuaThu""",
-                dongHo.bayGio().minusMinutes(15)));
+                dongHo.bayGio().minusMinutes(15), dongHo.bayGio().minusMinutes(15)));
         List<Map<String, Object>> tuan = tv.ds("""
                 SELECT NgayKham AS Ngay, COALESCE(SUM(TrangThai IN (?)), 0) AS DaDen,
                        COALESCE(SUM(TrangThai = 'HOAN_THANH'), 0) AS HoanThanh,

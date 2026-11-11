@@ -5,8 +5,11 @@ import { useLocation } from 'react-router-dom'
 import KhungChatTroLy from '@/components/KhungChatTroLy'
 import { useManHinhNho } from '@/hooks/manHinh'
 
-/** Trang không hiện bong bóng: chính trang trợ lý, và trang đặt lịch (thanh nút cuối màn hình điện thoại). */
-const AN_O = ['/tro-ly', '/dat-lich']
+/**
+ * Trang không hiện bong bóng: chỉ chính trang trợ lý (đã là khung chat). Trang có thanh nút dính đáy màn hình điện thoại
+ * (VD đặt lịch) vẫn hiện, bong bóng tự nâng lên trên thanh đó (CSS .thanh-duoi-mobile).
+ */
+const AN_O = ['/tro-ly']
 
 /**
  * Bong bóng chat trợ lý sức khỏe ở góc phải dưới mọi trang của bệnh nhân. Bấm mở khung chat gọn (máy tính) hoặc toàn màn

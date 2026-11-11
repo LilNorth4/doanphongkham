@@ -9,9 +9,11 @@ import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
 import BangThichUng from '@/components/BangThichUng'
+import OTimTaiKhoan from '@/components/OTimTaiKhoan'
 import { api, LoiApi, type ChuyenKhoa, type KhoaBacSi, type Phong, type TaiKhoan, type VaiTroNhanVien } from '@/lib/api'
 import { usePhien } from '@/lib/auth'
 import ChiTietTaiKhoan from '@/pages/quan-tri/ChiTietTaiKhoan'
+import { useXoaBenhNhan } from '@/pages/quan-tri/useXoaBenhNhan'
 import {
   chuanHoaSdt, MAU_KHOA, MAU_VAI_TRO, PHONG_CUA_KHOA, quyTac, TEN_KHOA, TEN_VAI_TRO, TRANG_THAI, tenVaiTroKhoa,
   VAI_TRO_NHAN_VIEN,
@@ -68,6 +70,7 @@ interface NhanVienForm {
 /** Gói 2: danh sách tài khoản, tạo tài khoản nhân viên, khóa/mở khóa, cấp lại mật khẩu, đổi vai trò. */
 export default function QuanLyTaiKhoan() {
   const { modal, message } = App.useApp()
+  const xoaBenhNhan = useXoaBenhNhan()
   const { nguoiDung } = usePhien()
   const [loc, setLoc] = useState<{ vai_tro?: string; trang_thai?: string; tu_khoa?: string }>({})
   const [ds, setDs] = useState<TaiKhoan[]>([])
@@ -169,6 +172,9 @@ export default function QuanLyTaiKhoan() {
           hienMatKhauTam('Đã cấp lại mật khẩu', mat_khau_tam, tk.Email)
         }),
       })
+    } else if (key === 'xoa' && tk.MaBN) {
+      // Bệnh nhân: xóa kèm lượt khám, hóa đơn... (bắt gõ lại họ tên), thống kê tính lại theo
+      xoaBenhNhan(tk.MaTK, taiDs)
     } else if (key === 'xoa') {
       modal.confirm({
         title: `Xóa tài khoản ${tk.HoTen ?? tk.Email}?`,
@@ -288,16 +294,17 @@ export default function QuanLyTaiKhoan() {
 
       <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
         <Col xs={24} md={10}>
-          <Input.Search allowClear placeholder="Tìm theo tên, email, số điện thoại"
-            onSearch={(tu_khoa) => setLoc((l) => ({ ...l, tu_khoa: tu_khoa.trim() || undefined }))} />
+          {/* Bấm gợi ý: chỉ lọc theo tài khoản đó, bỏ lọc vai trò / trạng thái để chắc chắn thấy nó */}
+          <OTimTaiKhoan onTim={(tu_khoa) => setLoc((l) => ({ ...l, tu_khoa }))}
+            onChon={(tu_khoa) => setLoc({ tu_khoa })} />
         </Col>
         <Col xs={12} md={7}>
-          <Select allowClear placeholder="Vai trò" style={{ width: '100%' }}
+          <Select allowClear placeholder="Vai trò" style={{ width: '100%' }} value={loc.vai_tro}
             options={Object.entries(TEN_VAI_TRO).map(([value, label]) => ({ value, label }))}
             onChange={(vai_tro) => setLoc((l) => ({ ...l, vai_tro }))} />
         </Col>
         <Col xs={12} md={7}>
-          <Select allowClear placeholder="Trạng thái" style={{ width: '100%' }}
+          <Select allowClear placeholder="Trạng thái" style={{ width: '100%' }} value={loc.trang_thai}
             options={Object.entries(TRANG_THAI).map(([value, t]) => ({ value, label: t.ten }))}
             onChange={(trang_thai) => setLoc((l) => ({ ...l, trang_thai }))} />
         </Col>

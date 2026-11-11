@@ -95,7 +95,7 @@ function TongQuanNgay() {
     { ten: 'Hóa đơn chưa thanh toán', so: d.CanXuLy.HoaDonChuaThu, den: '/le-tan/thanh-toan' },
     { ten: 'Phiếu hoàn tiền chờ duyệt', so: d.CanXuLy.HoanChoDuyet, den: '/hoan-tien' },
     { ten: 'Phiếu hoàn tiền chờ chi', so: d.CanXuLy.HoanChoChi, den: '/hoan-tien' },
-    { ten: 'Giao dịch MoMo chưa đối soát (quá 15 phút)', so: d.CanXuLy.MoMoChuaDoiSoat },
+    { ten: 'Giao dịch MoMo / VNPay chưa đối soát (quá 15 phút)', so: d.CanXuLy.MoMoChuaDoiSoat },
     { ten: 'Góp ý quá hạn phản hồi', so: d.CanXuLy.GopYQuaHan },
   ]
   return (

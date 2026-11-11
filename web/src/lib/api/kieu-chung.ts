@@ -52,14 +52,10 @@ export interface DangKyBenhNhan {
 }
 
 /** Đăng ký bằng Google: email lấy từ tài khoản Google, không đặt mật khẩu */
-export interface DangKyGoogle extends Omit<DangKyBenhNhan, 'email' | 'mat_khau'> {
-  credential: string
-}
-
-export interface KetQuaGoogleChuaDangKy {
-  can_dang_ky: true
+/** Tài khoản Google mới hoặc chưa xác thực email: máy chủ đã gửi OTP tới email này */
+export interface KetQuaGoogleCanXacThuc {
+  can_xac_thuc: true
   email: string
-  ho_ten: string
 }
 
 export interface NhanVienMoi {
@@ -96,7 +92,7 @@ export interface HoSo {
   NguoiLienHe?: string | null
   SDTNguoiLienHe?: string | null
   DiUng?: string | null
-  /** Thẻ BHYT do lễ tân nhập, bệnh nhân chỉ xem */
+  /** Thẻ BHYT do lễ tân hoặc bệnh nhân tự nhập */
   TheBHYT?: TheBHYT[]
   // Nhân viên
   LoaiNhanVien?: VaiTroNhanVien
@@ -120,6 +116,9 @@ export interface CapNhatHoSo {
   nguoi_lien_he?: string | null
   sdt_nguoi_lien_he?: string | null
   gioi_thieu?: string | null
+  // Chỉ bệnh nhân
+  sdt?: string | null
+  di_ung?: string | null
 }
 
 export interface ChuyenKhoa { MaCK: number; TenCK: string; MoTa: string | null; AnhDaiDien?: string | null; PhiKhamCoBan: string }

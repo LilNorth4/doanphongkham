@@ -4,7 +4,7 @@ import type { PhieuChiDinh, TrangThaiPhieuCls } from './kieu-kham'
 
 // ---------- Thu tạm thu (gói 10) ----------
 export type HinhThucThu = 'TIEN_MAT' | 'CHUYEN_KHOAN'
-export type HinhThucHoaDon = HinhThucThu | 'MOMO'
+export type HinhThucHoaDon = HinhThucThu | 'MOMO' | 'VNPAY'
 
 // ---------- Hóa đơn cuối lượt khám, MoMo (gói 10) ----------
 export interface DongHoaDon {
@@ -36,6 +36,13 @@ export interface GiaoDichMoMo {
   MaDonMoMo: string; MaHD?: number; SoTien: string; TrangThai: 'CHO_THANH_TOAN' | 'THANH_CONG' | 'THAT_BAI'
   MaGiaoDichMoMo: number | null; ThongDiep: string | null; ThoiDiemTao?: string; ThoiDiemCapNhat?: string | null
   MaSoHoaDon?: string; TrangThaiHoaDon?: DongHoaDon['TrangThai']
+}
+
+/** Giao dịch cổng VNPay (thẻ ATM, QR ngân hàng, thẻ quốc tế) */
+export interface GiaoDichVNPay {
+  MaThamChieu: string; MaHD?: number; SoTien: string; TrangThai: 'CHO_THANH_TOAN' | 'THANH_CONG' | 'THAT_BAI'
+  MaGiaoDichVNPay: string | null; MaNganHang: string | null; ThongDiep: string | null; ThoiDiemTao?: string
+  ThoiDiemCapNhat?: string | null; MaSoHoaDon?: string; TrangThaiHoaDon?: DongHoaDon['TrangThai']
 }
 
 export type KenhNhanTin = 'ZALO' | 'MESSENGER'
@@ -82,6 +89,11 @@ export interface HoaDon extends DongHoaDon {
   PhongKham: { TenPhongKham: string; DiaChi: string; Hotline: string }
   /** Đang dùng môi trường thử của MoMo (không trừ tiền thật) */
   MoMoThu: boolean
+  GiaoDichVNPay: GiaoDichVNPay[]
+  /** Phòng khám đã cấu hình VNPay (có mã website, khóa bí mật) */
+  VNPayBat: boolean
+  /** Đang dùng sandbox VNPay (không trừ tiền thật) */
+  VNPayThu: boolean
 }
 
 export interface LenhMoMo { ma_don: string; pay_url: string; so_tien: string | number }

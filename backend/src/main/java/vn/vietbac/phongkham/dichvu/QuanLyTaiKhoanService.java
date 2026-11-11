@@ -454,6 +454,20 @@ public class QuanLyTaiKhoanService {
         tk.put("BenhNhan", tv.mot("""
                 SELECT bn.*, (SELECT COUNT(*) FROM LuotKham lk WHERE lk.MaBN = bn.MaBN) AS SoLuotKham
                 FROM BenhNhan bn WHERE bn.MaTK = ?""", maTK));
+        // Các lượt khám trước của bệnh nhân (mới nhất trước): bác sĩ, chẩn đoán, chỉ định, đơn thuốc, hóa đơn
+        tk.put("LuotKham", tv.ds("""
+                SELECT lk.MaLK, lk.MaLichHen, lk.NgayKham, kg.GioBatDau, lk.TrangThai, lk.LyDoKham, lk.KenhDat,
+                       nv.HoTen AS BacSi, ck.TenCK, hs.MaICD, hs.ChanDoan, hs.TrangThai AS TrangThaiHoSo,
+                       (SELECT COUNT(*) FROM PhieuChiDinh p WHERE p.MaLK = lk.MaLK) AS SoChiDinh,
+                       (SELECT COUNT(*) FROM DonThuoc d JOIN ChiTietDonThuoc c ON c.MaDon = d.MaDon
+                        WHERE d.MaHSBA = hs.MaHSBA) AS SoThuoc,
+                       hd.BenhNhanTra AS TienHoaDon, hd.TrangThai AS TrangThaiHoaDon
+                FROM LuotKham lk JOIN BenhNhan bn ON bn.MaBN = lk.MaBN
+                LEFT JOIN KhungGio kg ON kg.MaKG = lk.MaKG
+                LEFT JOIN NhanVien nv ON nv.MaNV = lk.MaBS LEFT JOIN ChuyenKhoa ck ON ck.MaCK = nv.MaCK
+                LEFT JOIN HoSoBenhAn hs ON hs.MaLK = lk.MaLK
+                LEFT JOIN HoaDon hd ON hd.MaLK = lk.MaLK AND hd.TrangThai <> 'DA_HUY'
+                WHERE bn.MaTK = ? ORDER BY lk.NgayKham DESC, kg.GioBatDau DESC LIMIT 200""", maTK));
         tk.put("Phien", tv.ds("""
                 SELECT MaPhien, ThietBi, NgayTao, HetHan FROM PhienDangNhap
                 WHERE MaTK = ? AND DaThuHoi = FALSE AND HetHan > ? ORDER BY NgayTao DESC""", maTK, dongHo.bayGio()));

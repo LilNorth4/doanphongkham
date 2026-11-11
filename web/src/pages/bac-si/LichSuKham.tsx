@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { useManHinhNho } from '@/hooks/manHinh'
 import { api, LoiApi, type LuotDaKham } from '@/lib/api'
 import { TEN_LOAI_DV, TRANG_THAI_PHIEU_CLS, tuoi } from '@/lib/hangSo'
+import { dangGhepChu } from '@/lib/boGo'
 
 type KhoangNgay = [Dayjs | null, Dayjs | null] | null
 
@@ -114,7 +115,7 @@ export default function LichSuKham() {
           placeholder={['Từ ngày', 'Đến ngày']} style={{ width: nho ? '100%' : 280 }} />
         <Space.Compact style={{ width: nho ? '100%' : 360 }}>
           <Input allowClear placeholder="Tên, số điện thoại, mã lịch hẹn" value={tuKhoa}
-            onChange={(e) => setTuKhoa(e.target.value)} onPressEnter={() => tai(tuKhoa)} />
+            onChange={(e) => setTuKhoa(e.target.value)} onPressEnter={(e) => { if (!dangGhepChu(e)) tai(tuKhoa) }} />
           <Button type="primary" icon={<SearchOutlined />} onClick={() => tai(tuKhoa)}>Tìm</Button>
         </Space.Compact>
         <Button icon={<ReloadOutlined />} onClick={() => tai(tuKhoa)}>Tải lại</Button>

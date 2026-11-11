@@ -1,14 +1,16 @@
 import { Flex, Spin } from 'antd'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { api, layToken, luuToken, SU_KIEN_HET_PHIEN, type KetQuaGoogleChuaDangKy, type NguoiDung } from '@/lib/api'
+import { api, layToken, luuToken, SU_KIEN_HET_PHIEN, type KetQuaGoogleCanXacThuc, type NguoiDung } from '@/lib/api'
 
 interface PhienDangNhap {
   nguoiDung: NguoiDung | null
   dangTai: boolean
   dangNhap: (dinhDanh: string, matKhau: string) => Promise<NguoiDung>
-  /** Có tài khoản thì đăng nhập luôn; chưa có thì trả thông tin Google để chuyển sang đăng ký */
-  dangNhapGoogle: (credential: string) => Promise<NguoiDung | KetQuaGoogleChuaDangKy>
+  /** Đã xác thực thì đăng nhập luôn; tài khoản mới / chưa xác thực thì trả email để chuyển sang nhập OTP */
+  dangNhapGoogle: (credential: string) => Promise<NguoiDung | KetQuaGoogleCanXacThuc>
+  /** Nhập đúng OTP xác thực email: kích hoạt và đăng nhập luôn */
+  xacThucEmail: (dinhDanh: string, maOtp: string) => Promise<NguoiDung>
   dangXuat: () => Promise<void>
   taiLai: () => Promise<void>
 }
@@ -47,8 +49,15 @@ export function PhienProvider({ children }: { children: ReactNode }) {
 
   const dangNhapGoogle = useCallback(async (credential: string) => {
     const kq = await api.dangNhapGoogle(credential)
-    if ('can_dang_ky' in kq) return kq
+    if ('can_xac_thuc' in kq) return kq
     const { Token, ...nd } = kq
+    luuToken(Token)
+    setNguoiDung(nd)
+    return nd
+  }, [])
+
+  const xacThucEmail = useCallback(async (dinhDanh: string, maOtp: string) => {
+    const { Token, ...nd } = await api.xacThucEmail(dinhDanh, maOtp)
     luuToken(Token)
     setNguoiDung(nd)
     return nd
@@ -65,7 +74,7 @@ export function PhienProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <PhienContext.Provider value={{ nguoiDung, dangTai, dangNhap, dangNhapGoogle, dangXuat, taiLai }}>
+    <PhienContext.Provider value={{ nguoiDung, dangTai, dangNhap, dangNhapGoogle, xacThucEmail, dangXuat, taiLai }}>
       {children}
     </PhienContext.Provider>
   )

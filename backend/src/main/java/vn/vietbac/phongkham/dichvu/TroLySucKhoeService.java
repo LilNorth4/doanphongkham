@@ -121,13 +121,18 @@ public class TroLySucKhoeService {
         String traLoi;
         TroLyAI.GoiY goiY;
         String truoc = cauTruoc(lichSu);
-        // Câu bổ sung rất ngắn ("3 ngày rồi", "có sốt nữa") tìm kèm câu trước để ra đúng chủ đề
-        List<KhoKienThucService.KetQua> thamKhao = kho.tim(laCauBoSung(cau) && truoc != null ? truoc + " " + cau : cau, 4);
+        // Câu bổ sung ("3 ngày rồi") hoặc hỏi tiếp ("có nên uống thuốc gì?", "tại sao lại bị vậy?") không tự mang chủ đề:
+        // tìm tài liệu kèm chủ đề đang nói để không lạc sang bệnh khác
+        boolean hoiTiep = truoc != null && !laCauBoSung(cau) && laCauHoiTiep(cau);
+        boolean noiTiep = truoc != null && (laCauBoSung(cau) || hoiTiep);
+        // Hỏi giờ, ngày, thứ: trả lời bằng đồng hồ máy chủ, không tìm tài liệu, không gọi mô hình
+        List<KhoKienThucService.KetQua> thamKhao = laHoiNgayGio(cau) ? List.of()
+                : kho.tim(noiTiep ? truoc + " " + cau : cau, 4);
         Optional<TroLyAI.TraLoi> tuAI = ai.traLoi(lichSu, kemTaiLieu(cau, thamKhao), ten -> congCu(ten, bn));
         TraLoiLuat luat = tuAI.isPresent() ? null : traLoiLuat(cau, truoc, bn, tuoi, thamKhao);
         String boSungCho = truoc != null && laCauBoSung(cau) ? truoc : null;
         Optional<String> tuLLM = tuAI.isPresent() || !ollama.sanSang() || !coCanCu(cau, luat, thamKhao) ? Optional.empty()
-                : traLoiLLM(lichSu, cau, boSungCho, bn, tuoi, thamKhao, luat);
+                : traLoiLLM(lichSu, cau, boSungCho, hoiTiep ? truoc : null, bn, tuoi, thamKhao, luat);
         if (tuAI.isPresent()) {
             traLoi = tuAI.get().noiDung();
             goiY = tuAI.get().goiY();
@@ -215,8 +220,10 @@ public class TroLySucKhoeService {
             - Chỉ dựa vào TÀI LIỆU THAM KHẢO, số liệu hồ sơ và đánh giá sơ bộ được cung cấp; không bịa số liệu, không bịa
               tên thuốc. Không chắc thì khuyên đi khám.
             - Khi đánh giá sơ bộ là CẦN CẤP CỨU: câu đầu tiên phải bảo gọi 115 hoặc đến viện ngay.
-            - Không kê đơn, không nêu kháng sinh hay thuốc kê đơn; chỉ được nhắc thuốc không kê đơn thông dụng như
-              paracetamol kèm "dùng đúng liều trên bao bì".
+            - Không kê đơn, không nêu kháng sinh hay thuốc kê đơn. Hỏi về thuốc: nói rõ cần bác sĩ hoặc dược sĩ tư vấn;
+              chỉ nhắc paracetamol khi có sốt hoặc đau nhức, kèm "dùng đúng liều trên bao bì"; đau bụng, dạ dày thì không
+              gợi ý thuốc giảm đau ibuprofen, aspirin.
+            - Chỉ nêu chuyên khoa có trong ĐÁNH GIÁ SƠ BỘ CỦA HỆ THỐNG; không tự đặt tên khoa khác.
             - Chỉ trả lời CÂU HỎI mới nhất; các lượt trước chỉ để hiểu ngữ cảnh, không lặp lại nội dung cũ.
             - Mục **Có thể là** chỉ dùng khi người dùng kể triệu chứng bệnh; bỏ mục này với tai nạn, vết thương, sơ cứu.
             - Thiếu thông tin quan trọng (bao lâu, mức độ, tuổi) thì hỏi lại ngắn gọn ở cuối.
@@ -287,6 +294,24 @@ public class TroLySucKhoeService {
         return chiTuBoSung || TroLyLuat.phanLoai(cau, null) != null;
     }
 
+    /** Từ cho thấy câu hỏi dựa vào điều vừa nói ("bệnh này", "như vậy", "khoa nào", "thuốc gì"...), đã bỏ dấu. */
+    private static final List<String> TU_HOI_TIEP = List.of("vay", "the", "nay", "do", "no", "nhu vay", "benh nay", "khoa nao",
+            "thuoc gi", "thuoc nao", "uong thuoc", "an uong", "an gi", "kieng", "bao lau", "co sao khong", "tai sao", "vi sao",
+            "nguyen nhan", "nen lam gi", "lam gi", "lam sao", "nguy hiem", "lay khong", "lay", "chua khoi", "dieu tri",
+            "phong ngua", "phong tranh", "tai kham", "di kham", "can kham", "xet nghiem gi", "co can");
+
+    /**
+     * Câu hỏi tiếp về vấn đề đang nói: không tự kể triệu chứng, không hỏi kết quả, ngắn và có từ dựa vào ngữ cảnh
+     * (VD "Có nên uống thuốc gì không?", "Tại sao lại bị như vậy?", "Nếu đi khám thì khám khoa nào?").
+     */
+    private static boolean laCauHoiTiep(String cau) {
+        if (TroLyLuat.phanLoai(cau, null) != null || TroLyLuat.hoiKetQua(cau) || laChaoHoi(cau)) {
+            return false;
+        }
+        String t = PhanTichCamXuc.boDau(cau);
+        return t.strip().split("\\s+").length <= 14 && TroLyLuat.khop(t, TU_HOI_TIEP);
+    }
+
     /**
      * Mô hình 7B chỉ được trả lời khi có căn cứ (và không phải cấp cứu): luật nhận ra triệu chứng, câu hỏi về kết quả, hoặc kho kiến thức có đoạn
      * liên quan. Không có căn cứ (chào hỏi, ngoài phạm vi, bệnh chưa có trong kho) thì dùng câu trả lời của luật, tránh bịa.
@@ -303,13 +328,22 @@ public class TroLySucKhoeService {
      * Gọi mô hình trên máy. Câu hỏi về kết quả: phần phân tích chỉ số (số liệu chính xác) do mã nguồn viết, mô hình chỉ
      * viết lời khuyên. Câu trả lời lẫn chữ Hán (Qwen đôi khi chuyển sang tiếng Trung) thì hỏi lại một lần, vẫn lỗi thì bỏ.
      */
-    private Optional<String> traLoiLLM(List<TroLyAI.Luot> lichSu, String cau, String boSungCho, Integer maBN, Integer tuoi,
-                                       List<KhoKienThucService.KetQua> thamKhao, TraLoiLuat luat) {
+    private Optional<String> traLoiLLM(List<TroLyAI.Luot> lichSu, String cau, String boSungCho, String chuDe, Integer maBN,
+                                       Integer tuoi, List<KhoKienThucService.KetQua> thamKhao, TraLoiLuat luat) {
         boolean ketQua = TroLyLuat.hoiKetQua(cau);
-        // Câu bổ sung: không đưa câu trả lời trước vào (mô hình 7B nhìn thấy là chép lại nguyên văn), chỉ ghép câu hỏi
-        List<Map<String, String>> tin = tinNhanLLM(boSungCho == null ? lichSu : List.of(), boSungCho == null ? cau
-                : "Lúc trước mình đã hỏi: \"" + boSungCho + "\". Bổ sung thêm: \"" + cau + "\". Với thông tin bổ sung "
-                + "này thì nên làm gì, đã cần đi khám chưa?", maBN, tuoi, thamKhao, luat);
+        // Câu bổ sung, câu hỏi tiếp: không đưa câu trả lời trước vào (mô hình 7B nhìn thấy là chép lại nguyên văn), chỉ ghép
+        // câu hỏi với chủ đề đang nói
+        String cauGui = boSungCho != null ? "Lúc trước mình đã hỏi: \"" + boSungCho + "\". Bổ sung thêm: \"" + cau
+                + "\". Với thông tin bổ sung này thì nên làm gì, đã cần đi khám chưa?"
+                : chuDe != null ? "Lúc trước mình đã kể: \"" + chuDe + "\" và bạn đã tư vấn chung. Giờ mình hỏi thêm: \"" + cau + "\""
+                : cau;
+        List<Map<String, String>> tin = tinNhanLLM(boSungCho == null && chuDe == null ? lichSu : List.of(), cauGui, maBN,
+                tuoi, thamKhao, luat);
+        if (chuDe != null) {
+            tin.add(Map.of("role", "system", "content", "Đây là câu hỏi TIẾP THEO về cùng vấn đề. Trả lời THẲNG vào câu hỏi "
+                    + "này (dưới 150 chữ): 1 câu trả lời chính rồi 3-5 ý gạch đầu dòng. KHÔNG viết lại các mục Sơ cứu, "
+                    + "Có thể là, Khi nào cần đi khám ngay, Nên khám trừ khi câu hỏi hỏi đúng điều đó. Không chuyển sang bệnh khác."));
+        }
         if (boSungCho != null) {
             // Mô hình nhỏ hay chép lại nguyên câu trả lời trước khi người dùng chỉ bổ sung "2 ngày rồi"
             tin.add(Map.of("role", "system", "content", "Người dùng chỉ BỔ SUNG thông tin cho câu trước. Trả lời ngắn "
@@ -328,11 +362,20 @@ public class TroLySucKhoeService {
         }
         if (kq.isEmpty() || !ketQua) {
             // Mô hình đôi khi quên câu lưu ý cuối: luôn có
-            return kq.map(t -> nenKhamTheoHeThong(t, luat))
-                    .map(t -> t.contains("chỉ mang tính tham khảo") ? t : t + "\n\n" + LUU_Y);
+            // Câu hỏi tiếp không nói về nơi khám thì không chèn thêm mục Nên khám
+            return kq.map(t -> chuDe != null && !t.contains("Nên khám") ? t : nenKhamTheoHeThong(t, luat))
+                    .map(t -> boLuuY(t) + "\n\n" + LUU_Y);
         }
         String phanTich = luat.noiDung().replace(LUU_Y, "").strip();
         return Optional.of(phanTich + "\n\n" + kq.get().strip() + "\n\n" + LUU_Y);
+    }
+
+    /** Bỏ câu lưu ý mô hình tự viết (có khi đặt ở đầu hoặc giữa) để luôn chỉ có một câu lưu ý ở cuối. */
+    private static String boLuuY(String vanBan) {
+        return java.util.Arrays.stream(vanBan.split("\n", -1))
+                .filter(d -> !d.contains("mang tính tham khảo"))
+                .collect(java.util.stream.Collectors.joining("\n"))
+                .replaceAll("\n{3,}", "\n\n").strip();
     }
 
     /**
@@ -493,13 +536,17 @@ public class TroLySucKhoeService {
         if (TroLyLuat.hoiKetQua(cau)) {
             return docKetQua(maBN, kl);
         }
-        if (cauTruoc != null && laCauBoSung(cau)) {
-            // Câu bổ sung ngắn ("3 ngày rồi", "vẫn còn sốt 39 độ"): ghép với câu trước để giữ ngữ cảnh (VD "con tôi" → Nhi)
+        if (cauTruoc != null && (laCauBoSung(cau) || laCauHoiTiep(cau))) {
+            // Câu bổ sung ngắn ("3 ngày rồi", "vẫn còn sốt 39 độ") hoặc câu hỏi tiếp: ghép với chủ đề đang nói để giữ ngữ
+            // cảnh (VD "con tôi" → Nhi, "có nên uống thuốc gì" vẫn là đau dạ dày)
             TroLyLuat.KetLuan gop = TroLyLuat.phanLoai(cauTruoc + " " + cau, tuoi);
             kl = gop != null ? gop : kl;
         }
         if (kl != null) {
             return trieuChung(kl);
+        }
+        if (laHoiNgayGio(cau)) {
+            return new TraLoiLuat(traLoiNgayGio(), null);
         }
         String hoiDap = cauHoiThuongGap(cau);
         if (hoiDap != null) {
@@ -610,6 +657,30 @@ public class TroLySucKhoeService {
         Integer maCK = maCK(trieuChung != null ? trieuChung.chuyenKhoa() : batThuong.isEmpty() ? null : "Nội");
         return new TraLoiLuat(sb.toString(), new TroLyAI.GoiY(mucDo, maCK,
                 batThuong.isEmpty() ? "Chỉ số trong giới hạn bình thường" : batThuong.size() + " chỉ số ngoài khoảng bình thường"));
+    }
+
+    private static final List<String> HOI_NGAY_GIO = List.of("may gio", "gio may", "bay gio la", "thu may", "thu bao nhieu",
+            "ngay bao nhieu", "ngay may", "mung may", "la ngay gi", "ngay gi", "thang may", "nam bao nhieu", "nam nay la nam");
+    /** Câu hỏi về giờ mở cửa, lịch khám thuộc câu hỏi thường gặp, không phải hỏi giờ hiện tại. */
+    private static final List<String> HOI_LICH_PHONG_KHAM = List.of("mo cua", "dong cua", "lam viec", "nghi", "kham", "dat lich",
+            "lich hen", "tai kham", "uong thuoc", "bac si");
+
+    /** "Bây giờ là mấy giờ?", "Hôm nay thứ mấy?", "Hôm nay ngày bao nhiêu?" (không phải hỏi giờ làm việc của phòng khám). */
+    private static boolean laHoiNgayGio(String cau) {
+        String t = PhanTichCamXuc.boDau(cau);
+        return TroLyLuat.khop(t, HOI_NGAY_GIO) && !TroLyLuat.khop(t, HOI_LICH_PHONG_KHAM)
+                && TroLyLuat.phanLoai(cau, null) == null;
+    }
+
+    private static final String[] TEN_THU = {"thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật"};
+
+    /** Giờ, thứ, ngày theo đồng hồ máy chủ (giờ Việt Nam), kèm lời mời hỏi về sức khỏe. */
+    private String traLoiNgayGio() {
+        LocalDateTime bayGio = dongHo.bayGio();
+        return "Bây giờ là **" + bayGio.format(DateTimeFormatter.ofPattern("HH:mm")) + "**, "
+                + TEN_THU[bayGio.getDayOfWeek().getValue() - 1] + ", ngày " + bayGio.format(NGAY) + ".\n\n"
+                + "Bạn cần mình hỗ trợ gì về sức khỏe không? Ví dụ mô tả triệu chứng, hỏi chuyên khoa nên khám, "
+                + "hoặc gõ \"Đọc kết quả xét nghiệm của tôi\".";
     }
 
     private static boolean laChaoHoi(String cau) {
@@ -774,7 +845,8 @@ public class TroLySucKhoeService {
 
     /**
      * Ngữ cảnh của câu đang hỏi: câu hỏi gốc gần nhất của người dùng cùng các câu bổ sung sau nó (VD "Con tôi 5 tuổi sốt"
-     * + "2 ngày rồi"), để câu bổ sung tiếp theo ("vẫn còn sốt 39 độ") vẫn biết là trẻ 5 tuổi. Tối đa 4 câu.
+     * + "2 ngày rồi"), để câu bổ sung tiếp theo ("vẫn còn sốt 39 độ") vẫn biết là trẻ 5 tuổi; bỏ qua các câu hỏi tiếp
+     * ("có nên uống thuốc gì") vì chúng không mang chủ đề. Tối đa 4 câu.
      */
     private static String cauTruoc(List<TroLyAI.Luot> lichSu) {
         java.util.Deque<String> ds = new java.util.ArrayDeque<>();
@@ -783,6 +855,9 @@ public class TroLySucKhoeService {
                 continue;
             }
             String c = lichSu.get(i).noiDung();
+            if (laCauHoiTiep(c)) {
+                continue;               // câu hỏi tiếp không mang chủ đề, tìm tiếp câu kể triệu chứng phía trước
+            }
             ds.addFirst(c);
             if (!laCauBoSung(c)) {
                 break;

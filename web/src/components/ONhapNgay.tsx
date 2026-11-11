@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { DatePicker, type DatePickerProps } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
+import { dangGhepChu } from '@/lib/boGo'
 
 /**
  * Đọc ngày gõ tay theo nhiều kiểu người dùng hay gõ: 20/02/1988, 20/2/1988, 20-02-1988, 20.02.1988, 20//02/1988,
@@ -63,7 +64,7 @@ export default function ONhapNgay({ choGoThieuNam = false, onNgayKhoa, ...props 
       onChange={(d, chu) => onChange?.(d as Dayjs | null, String(chu))}
       onBlur={(e, info) => { nhan((e.target as HTMLInputElement).value); onBlur?.(e, info) }}
       onKeyDown={(e, ...r) => {
-        if (e.key === 'Enter') nhan((e.target as HTMLInputElement).value)
+        if (e.key === 'Enter' && !dangGhepChu(e)) nhan((e.target as HTMLInputElement).value)
         onKeyDown?.(e, ...r)
       }} />
   )

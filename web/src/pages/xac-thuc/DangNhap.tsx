@@ -40,15 +40,15 @@ export default function DangNhap() {
     }
   }
 
-  // Đã có tài khoản (đăng ký bằng Google hoặc cùng email) thì vào luôn; chưa có thì sang trang đăng ký
+  // Đã xác thực thì vào luôn; tài khoản Google mới (tạo tự động) hoặc chưa xác thực thì sang nhập OTP
   const guiGoogle = async (credential: string) => {
     setDangGui(true)
     setLoi(null)
     setEmailXacThuc(emailTuCredential(credential))
     try {
       const kq = await dangNhapGoogle(credential)
-      if ('can_dang_ky' in kq) {
-        navigate('/dang-ky', { state: { google: { credential, email: kq.email, ho_ten: kq.ho_ten } } })
+      if ('can_xac_thuc' in kq) {
+        navigate(`/xac-thuc-email?dinh_danh=${encodeURIComponent(kq.email)}`, { state: { vuaGui: true, tu: state?.tu } })
         return
       }
       navigate(kq.PhaiDoiMatKhau ? '/doi-mat-khau' : state?.tu || '/', { replace: true })

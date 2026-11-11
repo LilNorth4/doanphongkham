@@ -11,6 +11,8 @@ import { useManHinhNho } from '@/hooks/manHinh'
 import { api, LoiApi, type DongGopY, type LoaiGopY, type MucDoNghiemTrong, type PhieuGopY, type TrangThaiGopY } from '@/lib/api'
 import { CAM_XUC, MUC_DO_NGHIEM_TRONG, SU_KIEN_SO_GOP_Y, TEN_LOAI_GOP_Y, TRANG_THAI_GOP_Y } from '@/lib/hangSo'
 import { DongTraoDoi } from '@/pages/benh-nhan/GopYCuaToi'
+import { usePhien } from '@/lib/auth'
+import ChiTietTaiKhoan from '@/pages/quan-tri/ChiTietTaiKhoan'
 
 type BoLocTrangThai = 'CAN_XU_LY' | 'DA_PHAN_HOI' | 'DA_DONG' | 'TAT_CA'
 const THEO_BO_LOC: Record<BoLocTrangThai, TrangThaiGopY[] | undefined> = {
@@ -39,6 +41,10 @@ export default function GopY() {
   const [ds, setDs] = useState<DongGopY[]>([])
   const [dangTai, setDangTai] = useState(false)
   const [xem, setXem] = useState<PhieuGopY | null>(null)
+  // Bấm tên người gửi: xem chi tiết tài khoản (cần quyền quản lý tài khoản; hồ sơ chưa có tài khoản thì không bấm được)
+  const [xemTk, setXemTk] = useState<number | null>(null)
+  const { nguoiDung } = usePhien()
+  const coXemTk = !!nguoiDung?.Quyen.includes('TAI_KHOAN.QUAN_LY')
 
   const tai = useCallback(async () => {
     setDangTai(true)
@@ -88,7 +94,12 @@ export default function GopY() {
     },
     {
       title: 'Bệnh nhân', key: 'bn', render: (_, g) => (
-        <Flex vertical><span>{g.HoTen}</span><Typography.Text type="secondary" style={{ fontSize: 12 }}>{g.SDT}</Typography.Text></Flex>
+        <Flex vertical>
+          {coXemTk && g.MaTKBenhNhan
+            ? <Typography.Link onClick={() => setXemTk(g.MaTKBenhNhan!)} title="Xem tài khoản người gửi">{g.HoTen}</Typography.Link>
+            : <span>{g.HoTen}</span>}
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>{g.SDT}</Typography.Text>
+        </Flex>
       ),
     },
     {
@@ -151,13 +162,14 @@ export default function GopY() {
 
       <Drawer open={!!xem} onClose={() => { setXem(null); if (params.get('phieu')) setParams({}, { replace: true }) }}
         size={nho ? '100%' : 680} title={xem ? `Phiếu ${xem.MaSoPhieu}` : ''} destroyOnHidden>
-        {xem && <XuLy p={xem} onDoi={() => daDoi(xem.MaPhieu)} />}
+        {xem && <XuLy p={xem} onDoi={() => daDoi(xem.MaPhieu)} onXemTk={coXemTk ? setXemTk : undefined} />}
       </Drawer>
+      {coXemTk && <ChiTietTaiKhoan maTk={xemTk} onClose={() => setXemTk(null)} onDoi={() => {}} />}
     </Card>
   )
 }
 
-function XuLy({ p, onDoi }: { p: PhieuGopY; onDoi: () => void }) {
+function XuLy({ p, onDoi, onXemTk }: { p: PhieuGopY; onDoi: () => void; onXemTk?: (maTk: number) => void }) {
   const { message } = App.useApp()
   const [phanHoi, setPhanHoi] = useState('')
   const [ghiChu, setGhiChu] = useState('')
@@ -188,7 +200,8 @@ function XuLy({ p, onDoi }: { p: PhieuGopY; onDoi: () => void }) {
         { label: 'Trạng thái', children: <Tag color={tt.mau}>{tt.ten}</Tag> },
         { label: 'Chủ đề', children: p.ChuDe },
         { label: 'Gửi lúc', children: dayjs(p.ThoiDiemGui).format('HH:mm DD/MM/YYYY') },
-        { label: 'Bệnh nhân', children: <>{p.HoTen}<br /><Typography.Text type="secondary">{p.SDT}{p.EmailBN && ` · ${p.EmailBN}`}</Typography.Text></> },
+        { label: 'Bệnh nhân', children: <>{onXemTk && p.MaTKBenhNhan
+          ? <Typography.Link onClick={() => onXemTk(p.MaTKBenhNhan!)}>{p.HoTen}</Typography.Link> : p.HoTen}<br /><Typography.Text type="secondary">{p.SDT}{p.EmailBN && ` · ${p.EmailBN}`}</Typography.Text></> },
         {
           label: 'Phân tích', children: p.MucDoNghiemTrong ? <Space size={4} wrap>
             {p.CamXuc && <Tag color={CAM_XUC[p.CamXuc].mau}>{CAM_XUC[p.CamXuc].ten}</Tag>}

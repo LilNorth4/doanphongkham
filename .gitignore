@@ -25,3 +25,6 @@ database/
 
 # Cấu hình riêng của Claude Code trên máy
 .claude/
+
+# Kết quả kiểm thử do scripts/kiem_thu_api.py sinh ra
+ket_qua.json

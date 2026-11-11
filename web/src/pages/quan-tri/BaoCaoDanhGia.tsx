@@ -9,7 +9,9 @@ import BieuDoCot, { MAU_COT } from '@/components/BieuDoCot'
 import { useManHinhNho } from '@/hooks/manHinh'
 import { api, LoiApi, type BacSi, type BaoCaoDanhGia as BaoCao, type CamXuc, type ChuyenKhoa, type DanhGia, type KhoaBacSi } from '@/lib/api'
 import { CAM_XUC, taiCsv, TEN_CHU_DE_DANH_GIA, TEN_KHOA, TIEU_CHI_DANH_GIA } from '@/lib/hangSo'
+import { usePhien } from '@/lib/auth'
 import { XemDanhGia } from '@/pages/benh-nhan/DanhGiaCuaToi'
+import ChiTietTaiKhoan from '@/pages/quan-tri/ChiTietTaiKhoan'
 
 /** Màu ngữ nghĩa cho phần tiêu cực (đỏ lỗi của giao diện); phần tích cực dùng màu cột chung. */
 const MAU_TIEU_CUC = '#D92D20'
@@ -25,6 +27,7 @@ const NHANH: { ten: string; tu: () => Dayjs }[] = [
 /**
  * UC13.3: báo cáo phân tích đánh giá: điểm trung bình bác sĩ và 6 tiêu chí, tỉ lệ cảm xúc, xu hướng theo tháng,
  * chủ đề được nhắc tới (tích cực / tiêu cực) và đoạn tổng hợp tự động; chọn chủ đề để xem các đánh giá liên quan.
+ * Bấm tên nhân viên hoặc một tháng để xem các đánh giá tương ứng; bấm tên người đánh giá để xem chi tiết tài khoản.
  */
 export default function BaoCaoDanhGia() {
   const { message } = App.useApp()
@@ -37,7 +40,11 @@ export default function BaoCaoDanhGia() {
   const [kq, setKq] = useState<BaoCao | null>(null)
   const [dangTai, setDangTai] = useState(false)
   const [dangPhanTich, setDangPhanTich] = useState(false)
-  const [xem, setXem] = useState<{ tieuDe: string; chu_de?: string; cam_xuc?: CamXuc } | null>(null)
+  // Danh sách đánh giá mở ở ngăn bên: theo chủ đề, cảm xúc, nhân viên (ma_bs) hoặc một tháng (tu_ngay..den_ngay)
+  const [xem, setXem] = useState<{ tieuDe: string; chu_de?: string; cam_xuc?: CamXuc; ma_bs?: number; tu_ngay?: string; den_ngay?: string } | null>(null)
+  const [xemTk, setXemTk] = useState<number | null>(null)
+  const { nguoiDung } = usePhien()
+  const coXemTk = !!nguoiDung?.Quyen.includes('TAI_KHOAN.QUAN_LY')
 
   useEffect(() => {
     api.dsChuyenKhoa().then(setDsCk).catch(() => {})
@@ -85,11 +92,23 @@ export default function BaoCaoDanhGia() {
     ?? (r.LoaiNhanVien === 'LE_TAN' ? 'Lễ tân' : r.Khoa && r.Khoa !== 'KHAM_BENH' ? TEN_KHOA[r.Khoa as KhoaBacSi] : '')
 
   const cotBacSi: TableColumnsType<BaoCao['BacSi'][number]> = [
-    { title: 'Nhân viên', key: 'bs', render: (_, r) => <div>{r.HoTen}<div><Typography.Text type="secondary" style={{ fontSize: 12 }}>{boPhan(r)}</Typography.Text></div></div> },
+    { title: 'Nhân viên', key: 'bs', render: (_, r) => <div>
+      <Typography.Link onClick={() => xemNhanVien(r)}>{r.HoTen}</Typography.Link><div><Typography.Text type="secondary" style={{ fontSize: 12 }}>{boPhan(r)}</Typography.Text></div></div> },
     { title: 'Số đánh giá', dataIndex: 'SoDanhGia', align: 'right' },
     { title: 'Điểm TB', dataIndex: 'DiemBacSi', align: 'right', render: (v) => `${so2(v)} ★` },
     { title: 'Tiêu cực', dataIndex: 'TieuCuc', align: 'right' },
   ]
+
+  /** Đánh giá về một nhân viên trong kỳ đang xem (bỏ lọc chuyên khoa để không lệch với số trong bảng) */
+  const xemNhanVien = (r: BaoCao['BacSi'][number]) =>
+    setXem({ tieuDe: `Đánh giá về ${r.HoTen}`, ma_bs: r.MaNV })
+  /** Đánh giá trong một tháng, giới hạn trong khoảng ngày của báo cáo */
+  const xemThang = (thang: string) => {
+    const dau = dayjs(`${thang}-01`)
+    const tu = dau.isBefore(khoang[0], 'day') ? khoang[0] : dau
+    const den = dau.endOf('month').isAfter(khoang[1], 'day') ? khoang[1] : dau.endOf('month')
+    setXem({ tieuDe: `Đánh giá tháng ${dau.format('MM/YYYY')}`, tu_ngay: tu.format('YYYY-MM-DD'), den_ngay: den.format('YYYY-MM-DD') })
+  }
 
   const xuatCsv = () => kq && taiCsv(`bao-cao-danh-gia-${khoang[0].format('YYYYMMDD')}-${khoang[1].format('YYYYMMDD')}.csv`, [
     { ten: 'Bác sĩ', lay: (r: BaoCao['BacSi'][number]) => r.HoTen },
@@ -223,8 +242,9 @@ export default function BaoCaoDanhGia() {
               chuThich: `Bác sĩ ${so2(m.DiemBacSi)}★ · dịch vụ ${so2(m.DiemDichVu)}★ · ${phanTram(m.TichCuc, m.SoDanhGia)}% tích cực`,
             }))} />
             <Table size="small" rowKey="Thang" pagination={false} style={{ marginTop: 12 }} scroll={{ x: 520 }} dataSource={kq.TheoThang}
+              rowClassName="dong-bam-duoc" onRow={(m) => ({ onClick: () => xemThang(m.Thang), title: 'Xem các đánh giá trong tháng' })}
               columns={[
-                { title: 'Tháng', dataIndex: 'Thang', render: (v: string) => dayjs(`${v}-01`).format('MM/YYYY') },
+                { title: 'Tháng', dataIndex: 'Thang', render: (v: string) => <Typography.Link>{dayjs(`${v}-01`).format('MM/YYYY')}</Typography.Link> },
                 { title: 'Số đánh giá', dataIndex: 'SoDanhGia', align: 'right' },
                 { title: 'Điểm bác sĩ', dataIndex: 'DiemBacSi', align: 'right', render: so2 },
                 { title: 'Điểm dịch vụ', dataIndex: 'DiemDichVu', align: 'right', render: so2 },
@@ -241,13 +261,18 @@ export default function BaoCaoDanhGia() {
       )}
 
       <Drawer open={!!xem} onClose={() => setXem(null)} size={nho ? '100%' : 620} title={xem?.tieuDe} destroyOnHidden>
-        {xem && <DsDanhGia loc={{ ...loc, chu_de: xem.chu_de, cam_xuc: xem.cam_xuc }} />}
+        {xem && <DsDanhGia onXemTk={coXemTk ? setXemTk : undefined} loc={{
+          ...loc, chu_de: xem.chu_de, cam_xuc: xem.cam_xuc,
+          ...(xem.ma_bs ? { ma_bs: xem.ma_bs, ma_ck: undefined } : {}),
+          ...(xem.tu_ngay && xem.den_ngay ? { tu_ngay: xem.tu_ngay, den_ngay: xem.den_ngay } : {}),
+        }} />}
       </Drawer>
+      {coXemTk && <ChiTietTaiKhoan maTk={xemTk} onClose={() => setXemTk(null)} onDoi={() => {}} />}
     </Flex>
   )
 }
 
-function DsDanhGia({ loc }: { loc: Parameters<typeof api.dsDanhGia>[0] }) {
+function DsDanhGia({ loc, onXemTk }: { loc: Parameters<typeof api.dsDanhGia>[0]; onXemTk?: (maTk: number) => void }) {
   const { message } = App.useApp()
   const [ds, setDs] = useState<DanhGia[] | null>(null)
   const khoa = JSON.stringify(loc)
@@ -259,7 +284,7 @@ function DsDanhGia({ loc }: { loc: Parameters<typeof api.dsDanhGia>[0] }) {
   return (
     <List dataSource={ds} renderItem={(d) => (
       <List.Item style={{ display: 'block' }}>
-        <XemDanhGia d={d} hienBenhNhan />
+        <XemDanhGia d={d} hienBenhNhan onXemTk={onXemTk} />
         <Space size={4} wrap style={{ marginTop: 6 }}>
           {d.CamXuc && <Typography.Text type={d.CamXuc === 'TIEU_CUC' ? 'danger' : 'secondary'} style={{ fontSize: 12 }}>
             {CAM_XUC[d.CamXuc].ten}</Typography.Text>}

@@ -1,6 +1,6 @@
 // Kiểu dữ liệu API: phân quyền, nhật ký, danh mục, sơ đồ mặt bằng.
 import type { ChuyenKhoa, KhoaBacSi, TrangThaiTaiKhoan, VaiTro } from './kieu-chung'
-import type { BenhNhan } from './kieu-dat-lich'
+import type { BenhNhan, TrangThaiLichHen } from './kieu-dat-lich'
 import type { ThuocDanhMuc } from './kieu-kham'
 
 // ---------- Phân quyền, nhật ký (gói 2) ----------
@@ -67,8 +67,23 @@ export interface ChiTietTaiKhoan {
     DiemDanhGiaTB: number | null; SoLuotDanhGia: number; TrangThai: string; Khoa: KhoaBacSi | null
   }
   BenhNhan: null | (BenhNhan & { SoLuotKham: number })
+  LuotKham: LuotKhamTaiKhoan[]
   Phien: { MaPhien: number; ThietBi: string | null; NgayTao: string; HetHan: string }[]
   NhatKy: NhatKyThaoTac[]
+}
+
+/** Một lượt khám trước của bệnh nhân, hiện trong chi tiết tài khoản cho quản trị viên. */
+export interface LuotKhamTaiKhoan {
+  MaLK: number; MaLichHen: string; NgayKham: string; GioBatDau: string | null; TrangThai: TrangThaiLichHen
+  LyDoKham: string | null; KenhDat: string; BacSi: string | null; TenCK: string | null; MaICD: string | null
+  ChanDoan: string | null; TrangThaiHoSo: 'NHAP' | 'HOAN_TAT' | null; SoChiDinh: number; SoThuoc: number
+  TienHoaDon: number | null; TrangThaiHoaDon: 'CHUA_THANH_TOAN' | 'DA_THANH_TOAN' | null
+}
+
+/** Số dữ liệu sẽ mất khi xóa tài khoản bệnh nhân kèm dữ liệu. */
+export interface DuLieuBenhNhan {
+  HoTen: string; SoLuotKham: number; SoLuotHoanThanh: number; SoHoaDon: number; TienDaThu: number
+  SoDanhGia: number; SoGopY: number; SoDangKham: number
 }
 
 // ---------- Danh mục, mặt bằng (gói 3) ----------
@@ -124,4 +139,3 @@ export interface SoDoMatBang { Tang: TangMatBang[]; Doan: DoanDuong[] }
 export interface DuongDi { TongGiay: number; Diem: number[]; Doan: number[] }
 
 export interface Phong { MaPhong: number; MaSoPhong: string; TenPhong: string; LoaiPhong: string }
-export interface EmailThu { TieuDe: string; NoiDung: string; ThoiGianTao: string }

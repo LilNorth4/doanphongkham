@@ -1,13 +1,16 @@
-import { DesktopOutlined, EditOutlined, LogoutOutlined } from '@ant-design/icons'
+import { DeleteOutlined, DesktopOutlined, EditOutlined, LogoutOutlined } from '@ant-design/icons'
 import {
   App, Button, Card, Col, Descriptions, Drawer, Empty, Flex, Form, Input, InputNumber, Radio, Row,
-  Skeleton, Space, Tag, Timeline, Typography,
+  Skeleton, Space, Table, Tag, Timeline, Typography, type TableProps,
 } from 'antd'
 import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
-import { api, LoiApi, type ChiTietTaiKhoan as ChiTiet } from '@/lib/api'
-import { MAU_KHOA, MAU_VAI_TRO, quyTac, TEN_HANH_DONG, tenVaiTroKhoa, TRANG_THAI } from '@/lib/hangSo'
+import { api, LoiApi, type ChiTietTaiKhoan as ChiTiet, type LuotKhamTaiKhoan } from '@/lib/api'
+import {
+  MAU_KHOA, MAU_VAI_TRO, quyTac, TEN_HANH_DONG, tenVaiTroKhoa, tien, TRANG_THAI, TRANG_THAI_LICH_HEN,
+} from '@/lib/hangSo'
+import { useXoaBenhNhan } from './useXoaBenhNhan'
 
 interface FormNv {
   HoTen: string
@@ -24,9 +27,55 @@ interface FormNv {
 const ngay = (d: string | null | undefined, dinhDang = 'DD/MM/YYYY') => (d ? dayjs(d).format(dinhDang) : '—')
 const gioiTinh = (g: string | null | undefined) => (g === 'NAM' ? 'Nam' : g === 'NU' ? 'Nữ' : '—')
 
+const COT_LUOT_KHAM: TableProps<LuotKhamTaiKhoan>['columns'] = [
+  {
+    title: 'Ngày khám', key: 'ngay', width: 110,
+    render: (_, l) => (
+      <>
+        <div>{ngay(l.NgayKham)}</div>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {l.GioBatDau ? l.GioBatDau.slice(0, 5) : ''} · {l.MaLichHen}
+        </Typography.Text>
+      </>
+    ),
+  },
+  {
+    title: 'Bác sĩ / chẩn đoán', key: 'bs',
+    render: (_, l) => (
+      <>
+        <div>{l.BacSi ?? '—'}{l.TenCK && <Typography.Text type="secondary"> · {l.TenCK}</Typography.Text>}</div>
+        <Typography.Text type={l.ChanDoan ? undefined : 'secondary'} style={{ fontSize: 12 }}>
+          {l.ChanDoan ? `${l.MaICD ? `${l.MaICD} – ` : ''}${l.ChanDoan}` : l.LyDoKham ?? 'Chưa có chẩn đoán'}
+        </Typography.Text>
+        {(Number(l.SoChiDinh) > 0 || Number(l.SoThuoc) > 0) && (
+          <div><Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {Number(l.SoChiDinh) > 0 && `${l.SoChiDinh} chỉ định CLS`}
+            {Number(l.SoChiDinh) > 0 && Number(l.SoThuoc) > 0 && ' · '}
+            {Number(l.SoThuoc) > 0 && `${l.SoThuoc} loại thuốc`}
+          </Typography.Text></div>
+        )}
+      </>
+    ),
+  },
+  {
+    title: 'Trạng thái', key: 'tt', width: 120,
+    render: (_, l) => (
+      <>
+        <Tag color={TRANG_THAI_LICH_HEN[l.TrangThai].mau}>{TRANG_THAI_LICH_HEN[l.TrangThai].ten}</Tag>
+        {l.TienHoaDon != null && (
+          <div><Typography.Text type={l.TrangThaiHoaDon === 'DA_THANH_TOAN' ? 'success' : 'warning'} style={{ fontSize: 12 }}>
+            {tien(l.TienHoaDon)} · {l.TrangThaiHoaDon === 'DA_THANH_TOAN' ? 'đã trả' : 'chưa trả'}
+          </Typography.Text></div>
+        )}
+      </>
+    ),
+  },
+]
+
 /** Chi tiết tài khoản cho quản trị viên: sửa hồ sơ nhân viên, xem/thu hồi phiên, lịch sử thao tác. */
 export default function ChiTietTaiKhoan({ maTk, onClose, onDoi }: { maTk: number | null; onClose: () => void; onDoi: () => void }) {
   const { message, modal } = App.useApp()
+  const xoaBenhNhan = useXoaBenhNhan()
   const [tk, setTk] = useState<ChiTiet | null>(null)
   const [sua, setSua] = useState(false)
   const [dangLuu, setDangLuu] = useState(false)
@@ -213,6 +262,15 @@ export default function ChiTietTaiKhoan({ maTk, onClose, onDoi }: { maTk: number
             </Card>
           )}
 
+          {bn && (
+            <Card size="small" title={`Các lượt khám trước (${tk.LuotKham.length})`}>
+              {tk.LuotKham.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có lượt khám nào" /> : (
+                <Table size="small" rowKey="MaLK" columns={COT_LUOT_KHAM} dataSource={tk.LuotKham}
+                  pagination={tk.LuotKham.length > 8 ? { pageSize: 8, size: 'small' } : false} scroll={{ x: 480 }} />
+              )}
+            </Card>
+          )}
+
           <Card size="small" title={`Phiên đăng nhập đang hoạt động (${tk.Phien.length})`}
             extra={tk.Phien.length > 0 && (
               <Button size="small" danger icon={<LogoutOutlined />} onClick={thuHoi}>Đăng xuất mọi thiết bị</Button>
@@ -251,6 +309,21 @@ export default function ChiTietTaiKhoan({ maTk, onClose, onDoi }: { maTk: number
               }))} />
             )}
           </Card>
+
+          {bn && (
+            <Card size="small" title={<Typography.Text type="danger">Xóa tài khoản bệnh nhân</Typography.Text>}
+              styles={{ header: { borderColor: 'var(--ant-color-error-border)' } }}>
+              <Flex gap={12} align="center" justify="space-between" wrap>
+                <Typography.Text type="secondary" style={{ flex: '1 1 280px' }}>
+                  Xóa vĩnh viễn tài khoản cùng mọi lượt khám, hồ sơ bệnh án, hóa đơn, đánh giá. Thống kê lượt khám, doanh
+                  thu sẽ tính lại theo dữ liệu còn lại.
+                </Typography.Text>
+                <Button danger icon={<DeleteOutlined />} onClick={() => xoaBenhNhan(tk.MaTK, () => { onDoi(); onClose() })}>
+                  Xóa kèm toàn bộ dữ liệu
+                </Button>
+              </Flex>
+            </Card>
+          )}
         </Flex>
       )}
     </Drawer>
