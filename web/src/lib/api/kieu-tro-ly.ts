@@ -3,7 +3,7 @@
 export type MucDoKhan = 'CAP_CUU' | 'KHAM_SOM' | 'THEO_DOI' | 'TU_CHAM_SOC'
 
 /** AI = Claude, LLM = mô hình mở chạy trên máy chủ (Ollama), LUAT = luật + kho kiến thức. */
-export type NguonTraLoi = 'AI' | 'LLM' | 'LUAT'
+export type NguonTraLoi = 'AI' | 'LLM' | 'LUAT' | 'THONG_TIN' | 'TRA_CUU'
 
 /** Phân loại kèm theo câu trả lời của trợ lý; ThamKhao: các mục kho kiến thức đã dùng. */
 export interface GoiYTroLy {

@@ -230,7 +230,7 @@ export default function LichHenCuaToi() {
               <Flex vertical gap={12}>
                 {cho.map((d) => (
                   <TheDangKyCho key={d.MaDKC} d={d} bayGio={bayGio}
-                    onNhan={() => chay(() => api.nhanCho(d.MaDKC), 'Đã nhận lịch, lịch hẹn đã được xác nhận')
+                    onNhan={() => chay(() => api.nhanCho(d.MaDKC), 'Đã nhận lịch, lịch hẹn đang chờ lễ tân xác nhận')
                       .then((ok) => ok && setParams({ tab: 'sap-toi' }))}
                     onHuy={() => modal.confirm({
                       title: d.TrangThai === 'DANG_DUOC_MOI' ? 'Từ chối khung giờ được giữ?' : 'Hủy đăng ký chờ?',
@@ -276,7 +276,7 @@ export default function LichHenCuaToi() {
       <Modal title="Đổi lịch hẹn" open={!!lhDoi} onCancel={() => setLhDoi(null)} width={860} destroyOnHidden
         okText="Xác nhận đổi" okButtonProps={{ disabled: !kgMoi, loading: dangGui }} cancelText="Đóng"
         onOk={async () => {
-          if (await chay(() => api.doiLich(lhDoi!.MaLK, kgMoi!.MaKG), 'Đã đổi lịch, lịch mới đã được xác nhận')) {
+          if (await chay(() => api.doiLich(lhDoi!.MaLK, kgMoi!.MaKG), 'Đã đổi lịch sang khung giờ mới')) {
             setLhDoi(null)
           }
         }}>

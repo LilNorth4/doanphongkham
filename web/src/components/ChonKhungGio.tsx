@@ -5,6 +5,7 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, type KhungGio, type NgayTrong } from '@/lib/api'
 import { thuNgay } from '@/lib/hangSo'
+import { hienTrongDanhSach, lyDoKhongCoKhung } from '@/lib/lyDoKhungGio'
 import { khopGio } from '@/lib/timKiem'
 
 interface Props {
@@ -33,7 +34,9 @@ export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQ
   const { message } = App.useApp()
   const [ngayTrong, setNgayTrong] = useState<NgayTrong[] | null>(null)
   const [ngay, setNgay] = useState<Dayjs | null>(vangLai ? dayjs() : null)
-  const [khung, setKhung] = useState<KhungGio[] | null>(null)
+  // Mọi khung trong ngày (cả đã đặt, đã qua giờ, bị khóa) để báo đúng lý do khi gõ một giờ không đặt được
+  const [tatCa, setTatCa] = useState<KhungGio[] | null>(null)
+  const [tim, setTim] = useState('')
   const [loi, setLoi] = useState<string | null>(null)
   // Ngày gần nhất còn khung trống: gợi ý bằng nút bấm khi hôm nay nghỉ / hết chỗ, không tự đổi ngày thay bệnh nhân
   const [ganNhat, setGanNhat] = useState<Dayjs | null>(null)
@@ -61,16 +64,21 @@ export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQ
 
   useEffect(() => {
     if (!ngay) {
-      setKhung([])
+      setTatCa([])
       return
     }
     let huy = false
-    setKhung(null)
-    api.khungGio({ ngay: ngay.format('YYYY-MM-DD'), ma_ck: maCk, ma_bs: maBs, vang_lai: vangLai, ma_bn: maBn, bo_qua: boQuaMaLk })
-      .then((ds) => !huy && setKhung(ds.filter((k) => k.MaKG !== boQuaMaKg)))
+    setTatCa(null)
+    setTim('')
+    api.khungGio({ ngay: ngay.format('YYYY-MM-DD'), ma_ck: maCk, ma_bs: maBs, vang_lai: vangLai, ma_bn: maBn,
+      bo_qua: boQuaMaLk, kem_khong_trong: true })
+      .then((ds) => !huy && setTatCa(ds))
       .catch((e) => !huy && setLoi(e.message))
     return () => { huy = true }
-  }, [ngay, maCk, maBs, vangLai, boQuaMaKg, maBn, boQuaMaLk])
+  }, [ngay, maCk, maBs, vangLai, maBn, boQuaMaLk])
+
+  const khung = useMemo(() => tatCa && tatCa.filter((k) => k.MaKG !== boQuaMaKg && hienTrongDanhSach(k)),
+    [tatCa, boQuaMaKg])
 
   // Đổi người khám thì khung đã chọn có thể thành trùng lịch: bỏ chọn để không đi tiếp với khung không đặt được
   useEffect(() => {
@@ -153,8 +161,13 @@ export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQ
             onClear={() => onChange(null)}
             suffixIcon={<ClockCircleOutlined />}
             listHeight={320}
-            showSearch={{ filterOption: (nhap, opt) => !!opt && 'tim' in opt && khopGio(nhap, String(opt.gio), String(opt.tim)) }}
-            notFoundContent="Không có khung giờ phù hợp"
+            showSearch={{
+              searchValue: tim,
+              onSearch: setTim,
+              filterOption: (nhap, opt) => !!opt && 'tim' in opt && khopGio(nhap, String(opt.gio), String(opt.tim)),
+            }}
+            notFoundContent={<KhongCoKhung nhap={tim} tatCa={tatCa ?? []} boQuaMaKg={boQuaMaKg}
+              chon={(k) => { onChange(k); setTim('') }} />}
             options={(['SANG', 'CHIEU'] as const).filter((ca) => theoCa(ca).length > 0).map((ca) => ({
               label: `${ca === 'SANG' ? 'Buổi sáng' : 'Buổi chiều'} · còn ${theoCa(ca).filter((k) => !k.LyDoTrung).length} khung`,
               options: theoCa(ca).map((k) => ({
@@ -241,5 +254,31 @@ export default function ChonKhungGio({ maCk, maBs, vangLai, value, onChange, boQ
       </Col>
       <Col xs={24} md={14}>{danhSachKhung}</Col>
     </Row>
+  )
+}
+
+/** Nội dung khi giờ gõ vào không có khung đặt được: lý do cụ thể và các khung trống gần nhất để chọn nhanh. */
+function KhongCoKhung({ nhap, tatCa, boQuaMaKg, chon }: {
+  nhap: string; tatCa: KhungGio[]; boQuaMaKg?: number; chon: (k: KhungGio) => void
+}) {
+  const kq = lyDoKhongCoKhung(nhap, tatCa, boQuaMaKg)
+  if (!kq) return <Typography.Text type="secondary">Không có khung giờ phù hợp</Typography.Text>
+  return (
+    <div style={{ padding: '4px 0' }}>
+      {kq.thongBao.map((t) => (
+        <Typography.Paragraph key={t} type="warning" style={{ margin: '0 0 4px' }}>{t}</Typography.Paragraph>
+      ))}
+      {kq.goiY.length > 0 ? (
+        <Flex wrap align="center" gap={8} style={{ marginTop: 8 }}>
+          <Typography.Text type="secondary">Khung trống gần nhất:</Typography.Text>
+          {kq.goiY.map((k) => (
+            // Giữ tiêu điểm ở ô chọn để bấm không đóng danh sách trước khi chọn xong
+            <Button key={k.MaKG} size="small" onMouseDown={(e) => e.preventDefault()} onClick={() => chon(k)}>
+              {k.GioBatDau.slice(0, 5)}
+            </Button>
+          ))}
+        </Flex>
+      ) : <Typography.Text type="secondary">Ngày này không còn khung trống, vui lòng chọn ngày khác.</Typography.Text>}
+    </div>
   )
 }

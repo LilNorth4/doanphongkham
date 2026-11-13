@@ -53,7 +53,8 @@ public class KhamBenhController {
     public record LuuHoSo(Integer mach, @JsonProperty("huyet_ap") String huyetAp,
                           @JsonProperty("nhiet_do") BigDecimal nhietDo, @JsonProperty("can_nang") BigDecimal canNang,
                           @JsonProperty("chieu_cao") BigDecimal chieuCao, @JsonProperty("trieu_chung") String trieuChung,
-                          @JsonProperty("kham_lam_sang") String khamLamSang, @JsonProperty("ma_icd") String maICD,
+                          @JsonProperty("kham_lam_sang") String khamLamSang,
+                          @JsonProperty("chan_doan_so_bo") String chanDoanSoBo, @JsonProperty("ma_icd") String maICD,
                           @JsonProperty("chan_doan") String chanDoan, @JsonProperty("loi_dan") String loiDan,
                           @JsonProperty("ngay_tai_kham") LocalDate ngayTaiKham,
                           @JsonProperty("don_thuoc") List<Thuoc> donThuoc) {
@@ -129,7 +130,7 @@ public class KhamBenhController {
                 .map(t -> new ThuocKe(t.maThuoc(), t.soLuong(), t.lieuDung(), t.cachDung(), t.soNgayDung(), t.lyDoCanhBao()))
                 .toList();
         kham.luuHoSo(maLK, bacSi(nd), new CapNhatHoSo(b.mach(), b.huyetAp(), b.nhietDo(), b.canNang(), b.chieuCao(),
-                b.trieuChung(), b.khamLamSang(), b.maICD(), b.chanDoan(), b.loiDan(), b.ngayTaiKham(), don),
+                b.trieuChung(), b.khamLamSang(), b.chanDoanSoBo(), b.maICD(), b.chanDoan(), b.loiDan(), b.ngayTaiKham(), don),
                 nd.co("KHAM.KE_DON"), nd.maTK());
         return XacThucController.OK;
     }

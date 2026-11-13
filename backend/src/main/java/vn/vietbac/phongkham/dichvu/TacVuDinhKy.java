@@ -37,6 +37,7 @@ public class TacVuDinhKy {
     @Scheduled(initialDelay = 60_000, fixedDelay = 60_000)
     public void chay() {
         chay("xử lý giữ chỗ hết hạn", datLich::xuLyGiuChoHetHan);
+        chay("tự hủy lịch chưa duyệt", datLich::tuDongHuyChuaDuyet);
         chay("tự động vắng mặt", datLich::tuDongVangMat);
         chay("nhắc lịch", datLich::nhacLich);
         // Giờ dự kiến vào khám trôi theo thời gian thực, không chỉ đổi khi có người check-in (UC13.4)

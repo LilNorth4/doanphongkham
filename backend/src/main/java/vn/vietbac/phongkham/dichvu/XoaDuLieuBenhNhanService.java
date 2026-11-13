@@ -35,8 +35,11 @@ public class XoaDuLieuBenhNhanService {
     private final TruyVan tv;
     private final LuuAnh luuAnh;
     private final NhatKyService nhatKy;
+    private final vn.vietbac.phongkham.chung.DongHo dongHo;
 
-    public XoaDuLieuBenhNhanService(TruyVan tv, LuuAnh luuAnh, NhatKyService nhatKy) {
+    public XoaDuLieuBenhNhanService(TruyVan tv, LuuAnh luuAnh, NhatKyService nhatKy,
+                                    vn.vietbac.phongkham.chung.DongHo dongHo) {
+        this.dongHo = dongHo;
         this.tv = tv;
         this.luuAnh = luuAnh;
         this.nhatKy = nhatKy;
@@ -63,18 +66,75 @@ public class XoaDuLieuBenhNhanService {
 
     @Transactional
     public Map<String, Object> xoa(Integer maTK, Integer maTKQuanTri) {
+        return xoa(maTK, maTKQuanTri, false);
+    }
+
+    /** boQuaDangKham: chế độ thử dọn dữ liệu kiểm thử, xóa cả khi còn lượt khám dở trong ngày. */
+    @Transactional
+    public Map<String, Object> xoa(Integer maTK, Integer maTKQuanTri, boolean boQuaDangKham) {
         if (maTK.equals(maTKQuanTri)) {
             throw new LoiNghiepVu("Không thể tự xóa tài khoản của mình");
         }
         Map<String, Object> bn = benhNhan(maTK);
-        Integer maBN = (Integer) bn.get("MaBN");
-        if (tv.dem("SELECT COUNT(*) FROM LuotKham WHERE MaBN = ? AND TrangThai IN (?)", maBN, DANG_KHAM) > 0) {
+        Map<String, Object> thongKe = thongKe((Integer) bn.get("MaBN"), bn, boQuaDangKham);
+        String chiTiet = bn.get("HoTen") + " (" + (bn.get("Email") != null ? bn.get("Email") : bn.get("SDT")) + ", BENH_NHAN): "
+                + moTa(thongKe);
+        xoaDuLieu(bn, maTK);
+        nhatKy.taiKhoan(maTKQuanTri, "XOA_TAI_KHOAN_KEM_DU_LIEU", maTK, chiTiet);
+        log.info("Quản trị viên {} xóa tài khoản bệnh nhân {} kèm dữ liệu: {}", maTKQuanTri, maTK, chiTiet);
+        return thongKe;
+    }
+
+    /**
+     * Xóa hồ sơ bệnh nhân KHÔNG có tài khoản (lễ tân tạo khi đặt hộ, hồ sơ người thân) kèm toàn bộ dữ liệu, cùng luồng
+     * với xóa tài khoản bệnh nhân. Hồ sơ có tài khoản thì phải xóa qua tài khoản.
+     */
+    @Transactional
+    public Map<String, Object> xoaHoSo(Integer maBN, Integer maTKQuanTri, boolean boQuaDangKham) {
+        Map<String, Object> bn = tv.mot("SELECT MaBN, MaTK, HoTen, AnhDaiDien, SDT FROM BenhNhan WHERE MaBN = ?", maBN);
+        if (bn == null) {
+            throw new LoiNghiepVu("Không tìm thấy hồ sơ bệnh nhân");
+        }
+        if (bn.get("MaTK") != null) {
+            throw new LoiNghiepVu("Hồ sơ có tài khoản: hãy xóa qua tài khoản của bệnh nhân");
+        }
+        Map<String, Object> thongKe = thongKe(maBN, bn, boQuaDangKham);
+        String chiTiet = bn.get("HoTen") + " (hồ sơ " + maBN + (bn.get("SDT") == null ? "" : ", " + bn.get("SDT")) + "): "
+                + moTa(thongKe);
+        xoaDuLieu(bn, null);
+        nhatKy.ghi(maTKQuanTri, "XOA_HO_SO_BENH_NHAN", "BenhNhan", maBN, chiTiet);
+        return thongKe;
+    }
+
+    /**
+     * Chỉ chặn khi còn lượt khám dở trong HÔM NAY (đang ở hàng chờ, phòng CLS); lượt dở của ngày đã qua là lượt bị bỏ
+     * dở, không còn ai xử lý nên xóa được.
+     */
+    private Map<String, Object> thongKe(Integer maBN, Map<String, Object> bn, boolean boQuaDangKham) {
+        if (!boQuaDangKham && tv.dem("SELECT COUNT(*) FROM LuotKham WHERE MaBN = ? AND TrangThai IN (?) AND NgayKham >= ?",
+                maBN, DANG_KHAM, dongHo.homNay()) > 0) {
             throw new LoiNghiepVu("Bệnh nhân đang có lượt khám diễn ra tại phòng khám; chờ khám xong rồi mới xóa được");
         }
-        Map<String, Object> thongKe = xemTruoc(maTK);
-        String chiTiet = bn.get("HoTen") + " (" + (bn.get("Email") != null ? bn.get("Email") : bn.get("SDT")) + ", BENH_NHAN): "
-                + thongKe.get("SoLuotKham") + " lượt khám, " + thongKe.get("SoHoaDon") + " hóa đơn, "
-                + thongKe.get("SoDanhGia") + " đánh giá, " + thongKe.get("SoGopY") + " góp ý";
+        Map<String, Object> kq = new LinkedHashMap<>(tv.mot("""
+                SELECT (SELECT COUNT(*) FROM LuotKham WHERE MaBN = ?) AS SoLuotKham,
+                       (SELECT COUNT(*) FROM HoaDon hd JOIN LuotKham lk ON lk.MaLK = hd.MaLK WHERE lk.MaBN = ?) AS SoHoaDon,
+                       (SELECT COUNT(*) FROM DanhGia WHERE MaBN = ?) AS SoDanhGia,
+                       (SELECT COUNT(*) FROM PhieuGopY WHERE MaBN = ?) AS SoGopY""", maBN, maBN, maBN, maBN));
+        kq.put("HoTen", bn.get("HoTen"));
+        return kq;
+    }
+
+    private static String moTa(Map<String, Object> tk) {
+        return tk.get("SoLuotKham") + " lượt khám, " + tk.get("SoHoaDon") + " hóa đơn, " + tk.get("SoDanhGia")
+                + " đánh giá, " + tk.get("SoGopY") + " góp ý";
+    }
+
+    /**
+     * Xóa mọi dữ liệu của hồ sơ bn; maTK null với hồ sơ không có tài khoản (các câu điều kiện theo tài khoản không khớp
+     * dòng nào). Chạy trong giao dịch của hàm gọi.
+     */
+    private void xoaDuLieu(Map<String, Object> bn, Integer maTK) {
+        Integer maBN = (Integer) bn.get("MaBN");
 
         List<Integer> lk = ids("SELECT MaLK FROM LuotKham WHERE MaBN = ?", maBN);
         List<Integer> kg = ids("SELECT MaKG FROM LuotKham WHERE MaBN = ? AND MaKG IS NOT NULL", maBN);
@@ -139,14 +199,13 @@ public class XoaDuLieuBenhNhanService {
             tv.capNhat("UPDATE TheBHYT SET MaTKCapNhat = NULL WHERE MaTKCapNhat = ?", maTK);
             tv.capNhat("UPDATE NhatKyThaoTac SET MaTK = NULL WHERE MaTK = ?", maTK);
             tv.capNhat("DELETE FROM BenhNhan WHERE MaBN = ?", maBN);
-            tv.capNhat("DELETE FROM TaiKhoan WHERE MaTK = ?", maTK);         // MaOTP, phiên đăng nhập xóa theo
+            if (maTK != null) {
+                tv.capNhat("DELETE FROM TaiKhoan WHERE MaTK = ?", maTK);     // MaOTP, phiên đăng nhập xóa theo
+            }
             xoaTepSauKhiLuu(tep, bn.get("AnhDaiDien"));
         } finally {
             tv.capNhat("SET @xoa_du_lieu_benh_nhan = NULL");
         }
-        nhatKy.taiKhoan(maTKQuanTri, "XOA_TAI_KHOAN_KEM_DU_LIEU", maTK, chiTiet);
-        log.info("Quản trị viên {} xóa tài khoản bệnh nhân {} kèm dữ liệu: {}", maTKQuanTri, maTK, chiTiet);
-        return thongKe;
     }
 
     private Map<String, Object> benhNhan(Integer maTK) {
@@ -178,8 +237,13 @@ public class XoaDuLieuBenhNhanService {
     /** Xóa bản ghi tệp đính kèm, trả về đường dẫn để xóa tệp trên đĩa sau khi lưu thành công. */
     private List<String> xoaTep(Integer maTK, List<Integer> hsba, List<Integer> kq, List<Integer> pcd, List<Integer> dg,
                                 List<Integer> phieu) {
-        List<String> dk = new ArrayList<>(List.of("MaNguoiTaiLen = ?"));
-        List<Object> ts = new ArrayList<>(List.of(maTK));
+        // Hồ sơ không có tài khoản (maTK null) thì không có tệp do chính bệnh nhân tải lên
+        List<String> dk = new ArrayList<>();
+        List<Object> ts = new ArrayList<>();
+        if (maTK != null) {
+            dk.add("MaNguoiTaiLen = ?");
+            ts.add(maTK);
+        }
         Map<String, List<Integer>> theoCot = Map.of("MaHSBA", hsba, "MaKQ", kq, "MaPCD", pcd, "MaDG", dg, "MaPhieu", phieu);
         theoCot.forEach((cot, ds) -> {
             if (!ds.isEmpty()) {
@@ -187,6 +251,9 @@ public class XoaDuLieuBenhNhanService {
                 ts.add(ds);
             }
         });
+        if (dk.isEmpty()) {
+            return List.of();
+        }
         String where = String.join(" OR ", dk);
         List<String> duongDan = tv.ds("SELECT DuongDan FROM TepDinhKem WHERE " + where, ts.toArray()).stream()
                 .map(r -> String.valueOf(r.get("DuongDan"))).toList();

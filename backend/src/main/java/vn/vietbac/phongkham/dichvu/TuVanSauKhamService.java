@@ -73,7 +73,7 @@ public class TuVanSauKhamService {
                 + "xuất đổi thuốc hay liều. Kết thúc bằng lưu ý thông tin chỉ mang tính tham khảo.";
         boolean llm = !ai.batAI() && ollama.sanSang();
         String nguon = ai.batAI() ? "AI" : llm ? "LLM" : "LUAT";
-        return troLy.ghiHoiDap(nd, (Integer) lk.get("MaBN"), cau, lichSu -> ai.traLoi(lichSu, yeuCau, ten -> "{}")
+        return troLy.ghiHoiDap(nd, (Integer) lk.get("MaBN"), cau, lichSu -> ai.traLoi(lichSu, yeuCau, (ten, thamSo) -> "{}")
                 .map(t -> new TroLyAI.TraLoi(t.noiDung(), goiY))
                 .orElseGet(() -> new TroLyAI.TraLoi(llm ? kemLoiKhuyen(duLieu) : tomTatLuat(duLieu), goiY)), nguon);
     }

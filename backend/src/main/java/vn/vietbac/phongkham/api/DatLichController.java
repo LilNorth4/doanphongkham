@@ -76,7 +76,8 @@ public class DatLichController {
             @RequestParam(value = "ma_bs", required = false) Integer maBS,
             @RequestParam(value = "vang_lai", defaultValue = "false") boolean vangLai,
             @RequestParam(value = "ma_bn", required = false) Integer maBN,
-            @RequestParam(value = "bo_qua", required = false) Integer boQua, NguoiDung nd) {
+            @RequestParam(value = "bo_qua", required = false) Integer boQua,
+            @RequestParam(value = "kem_khong_trong", defaultValue = "false") boolean kemKhongTrong, NguoiDung nd) {
         if (vangLai && !datHo(nd)) {
             throw new LoiQuyen("Chỉ lễ tân được xếp bệnh nhân vãng lai");
         }
@@ -85,7 +86,7 @@ public class DatLichController {
             maBN = nguoiThan.chon(nd, maBN);
         }
         datLich.xuLyGiuChoHetHan();
-        return datLich.lichTrong(ngay, maBS, maCK, vangLai, maBN, boQua);
+        return datLich.lichTrong(ngay, maBS, maCK, vangLai, maBN, boQua, kemKhongTrong);
     }
 
     /** Nhân viên được đặt lịch hộ (lễ tân, bác sĩ, quản trị viên): xem khung giờ cho bệnh nhân bất kỳ, xếp vãng lai. */

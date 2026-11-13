@@ -1,5 +1,5 @@
 import { EditOutlined, PauseCircleOutlined, ReloadOutlined, SoundOutlined } from '@ant-design/icons'
-import { App, Badge, Button, Card, Flex, Result, Space, Tabs, Tag, Tooltip, Typography, type TableProps } from 'antd'
+import { Alert, App, Badge, Button, Card, Flex, Result, Space, Tabs, Tag, Tooltip, Typography, type TableProps } from 'antd'
 import dayjs from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
 import BangThichUng from '@/components/BangThichUng'
@@ -60,6 +60,8 @@ export default function HangChoCls() {
 
   const dangCho = du?.DangCho ?? []
   const tiepTheo = dangCho.find((p) => p.TrangThai === 'CHO_THUC_HIEN' && !p.CanLamTruoc)
+  // Phòng có ca trực mà người đăng nhập không phải người trực: chỉ xem, không gọi / trả kết quả (UC4.5)
+  const khongTruc = !!du?.CaTruc && !du.CaTruc.LaToi
 
   const cotCho: TableProps<PhieuChoCls>['columns'] = [
     {
@@ -159,15 +161,21 @@ export default function HangChoCls() {
       <Flex justify="space-between" align="center" wrap gap={12} style={{ marginBottom: 8 }}>
         <div>
           <Typography.Title level={4} style={{ margin: 0 }}>Hàng chờ cận lâm sàng</Typography.Title>
-          {du && <Typography.Text type="secondary">Phòng {du.Phong.MaSoPhong} · {du.Phong.TenPhong}</Typography.Text>}
+          {du && <Typography.Text type="secondary">Phòng {du.Phong.MaSoPhong} · {du.Phong.TenPhong}
+            {du.CaTruc && ` · ${du.CaTruc.CaLam === 'SANG' ? 'ca sáng' : 'ca chiều'} trực: ${du.CaTruc.LaToi ? 'bạn' : du.CaTruc.HoTen}`}</Typography.Text>}
         </div>
         <Space wrap>
           <Button icon={<ReloadOutlined />} onClick={tai} loading={dangTai} aria-label="Làm mới" />
-          <Button type="primary" icon={<SoundOutlined />} disabled={!tiepTheo} onClick={() => tiepTheo && batDau(tiepTheo)}>
+          <Button type="primary" icon={<SoundOutlined />} disabled={!tiepTheo || khongTruc} onClick={() => tiepTheo && batDau(tiepTheo)}>
             Gọi người tiếp theo
           </Button>
         </Space>
       </Flex>
+      {khongTruc && (
+        <Alert type="warning" showIcon style={{ marginBottom: 12 }}
+          title={`${du!.CaTruc!.CaLam === 'SANG' ? 'Ca sáng' : 'Ca chiều'} nay phòng do ${du!.CaTruc!.HoTen} trực`}
+          description="Bạn không có ca trực nên chỉ xem được hàng chờ và kết quả. Cần đổi ca thì gửi yêu cầu ở Lịch làm việc → Đăng ký ca." />
+      )}
 
       <Tabs activeKey={tab} onChange={setTab} items={[
         {

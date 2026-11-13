@@ -51,10 +51,14 @@ public class TroLySucKhoeService {
     private final TransactionTemplate giaoDich;
     private final KhoKienThucService kho;
     private final Ollama ollama;
+    private final TroLyThongTinPhongKham thongTinPk;
+    private final TroLyTraCuu traCuu;
 
     public TroLySucKhoeService(NguoiThanService nguoiThan, HoSoSucKhoeService hoSoSucKhoe, TroLyAI ai, TruyVan tv,
                                DongHo dongHo, ObjectMapper json, TransactionTemplate giaoDich, KhoKienThucService kho,
-                               Ollama ollama) {
+                               Ollama ollama, TroLyThongTinPhongKham thongTinPk, TroLyTraCuu traCuu) {
+        this.thongTinPk = thongTinPk;
+        this.traCuu = traCuu;
         this.kho = kho;
         this.ollama = ollama;
         this.nguoiThan = nguoiThan;
@@ -125,29 +129,43 @@ public class TroLySucKhoeService {
         // tìm tài liệu kèm chủ đề đang nói để không lạc sang bệnh khác
         boolean hoiTiep = truoc != null && !laCauBoSung(cau) && laCauHoiTiep(cau);
         boolean noiTiep = truoc != null && (laCauBoSung(cau) || hoiTiep);
-        // Hỏi giờ, ngày, thứ: trả lời bằng đồng hồ máy chủ, không tìm tài liệu, không gọi mô hình
-        List<KhoKienThucService.KetQua> thamKhao = laHoiNgayGio(cau) ? List.of()
-                : kho.tim(noiTiep ? truoc + " " + cau : cau, 4);
-        Optional<TroLyAI.TraLoi> tuAI = ai.traLoi(lichSu, kemTaiLieu(cau, thamKhao), ten -> congCu(ten, bn));
-        TraLoiLuat luat = tuAI.isPresent() ? null : traLoiLuat(cau, truoc, bn, tuoi, thamKhao);
-        String boSungCho = truoc != null && laCauBoSung(cau) ? truoc : null;
-        Optional<String> tuLLM = tuAI.isPresent() || !ollama.sanSang() || !coCanCu(cau, luat, thamKhao) ? Optional.empty()
-                : traLoiLLM(lichSu, cau, boSungCho, hoiTiep ? truoc : null, bn, tuoi, thamKhao, luat);
-        if (tuAI.isPresent()) {
-            traLoi = tuAI.get().noiDung();
-            goiY = tuAI.get().goiY();
-            duLieu.put("Nguon", "AI");
-        } else if (tuLLM.isPresent()) {
-            traLoi = tuLLM.get();
-            goiY = luat.goiY();
-            duLieu.put("Nguon", "LLM");
+        // Hỏi địa chỉ, hotline, giờ làm việc, chuyên khoa của phòng khám: trả lời bằng dữ liệu đang lưu, không gọi mô hình
+        Optional<String> thongTin = thongTinPk.traLoi(cau);
+        // Hỏi lịch hẹn của mình, lịch còn trống, bác sĩ, giá: tra dữ liệu thật, kèm nút đặt lịch đúng chuyên khoa
+        Optional<TroLyTraCuu.KetQua> traCuuKq = thongTin.isPresent() ? Optional.empty() : traCuu.traLoi(cau, bn, tuoi);
+        if (thongTin.isPresent()) {
+            traLoi = thongTin.get();
+            goiY = null;
+            duLieu.put("Nguon", "THONG_TIN");
+        } else if (traCuuKq.isPresent()) {
+            traLoi = traCuuKq.get().noiDung();
+            goiY = traCuuKq.get().maCK() == null ? null : new TroLyAI.GoiY(null, traCuuKq.get().maCK(), null);
+            duLieu.put("Nguon", "TRA_CUU");
         } else {
-            traLoi = luat.noiDung();
-            goiY = luat.goiY();
-            duLieu.put("Nguon", "LUAT");
-        }
-        if (!thamKhao.isEmpty() && (tuAI.isPresent() || tuLLM.isPresent() || luat.dungTaiLieu())) {
-            duLieu.put("ThamKhao", thamKhao.stream().map(k -> Map.of("MaKT", k.muc().maKT(), "TieuDe", k.muc().tieuDe())).toList());
+            // Hỏi giờ, ngày, thứ: trả lời bằng đồng hồ máy chủ, không tìm tài liệu, không gọi mô hình
+            List<KhoKienThucService.KetQua> thamKhao = laHoiNgayGio(cau) ? List.of()
+                    : kho.tim(noiTiep ? truoc + " " + cau : cau, 4);
+            Optional<TroLyAI.TraLoi> tuAI = ai.traLoi(lichSu, kemTaiLieu(cau, thamKhao), (ten, thamSo) -> congCu(ten, thamSo, bn));
+            TraLoiLuat luat = tuAI.isPresent() ? null : traLoiLuat(cau, truoc, bn, tuoi, thamKhao);
+            String boSungCho = truoc != null && laCauBoSung(cau) ? truoc : null;
+            Optional<String> tuLLM = tuAI.isPresent() || !ollama.sanSang() || !coCanCu(cau, luat, thamKhao) ? Optional.empty()
+                    : traLoiLLM(lichSu, cau, boSungCho, hoiTiep ? truoc : null, bn, tuoi, thamKhao, luat);
+            if (tuAI.isPresent()) {
+                traLoi = tuAI.get().noiDung();
+                goiY = tuAI.get().goiY();
+                duLieu.put("Nguon", "AI");
+            } else if (tuLLM.isPresent()) {
+                traLoi = tuLLM.get();
+                goiY = luat.goiY();
+                duLieu.put("Nguon", "LLM");
+            } else {
+                traLoi = luat.noiDung();
+                goiY = luat.goiY();
+                duLieu.put("Nguon", "LUAT");
+            }
+            if (!thamKhao.isEmpty() && (tuAI.isPresent() || tuLLM.isPresent() || luat.dungTaiLieu())) {
+                duLieu.put("ThamKhao", thamKhao.stream().map(k -> Map.of("MaKT", k.muc().maKT(), "TieuDe", k.muc().tieuDe())).toList());
+            }
         }
         // Lưới an toàn: dấu hiệu cấp cứu nhận bằng luật thì mức khẩn luôn là CAP_CUU
         if (TroLyLuat.coDauHieuCapCuu(cau) && (goiY == null || !"CAP_CUU".equals(goiY.mucDo()))) {
@@ -443,11 +461,17 @@ public class TroLySucKhoeService {
 
     // ================= Công cụ cho Claude (không gửi họ tên, mã, SĐT – BR20) =================
 
-    private String congCu(String ten, Integer maBN) {
+    private String congCu(String ten, Map<String, Object> thamSo, Integer maBN) {
+        Integer maCK = thamSo.get("ma_ck") instanceof Number n ? n.intValue() : null;
         Object kq = switch (ten) {
             case "xem_ho_so_suc_khoe" -> hoSo(maBN);
             case "xem_ket_qua_xet_nghiem" -> ketQua(maBN);
             case "danh_sach_chuyen_khoa" -> tv.ds("SELECT MaCK, TenCK FROM ChuyenKhoa WHERE TrangThai = 'HOAT_DONG' ORDER BY MaCK");
+            case "lich_hen_sap_toi" -> traCuu.lichHenSapToi(maBN);
+            case "tra_lich_trong" -> traCuu.lichTrongDuLieu(maCK,
+                    thamSo.get("ngay") instanceof String s && !s.isBlank() ? LocalDate.parse(s.strip()) : null);
+            case "danh_sach_bac_si" -> traCuu.bacSiDuLieu(maCK);
+            case "tra_gia_dich_vu" -> traCuu.giaDuLieu(thamSo.get("tu_khoa") instanceof String s ? s : null);
             default -> Map.of("loi", "Không có công cụ " + ten);
         };
         return json.writeValueAsString(kq);
@@ -688,26 +712,36 @@ public class TroLySucKhoeService {
                 "ban oi", "tro ly oi", "ban la ai", "cam on"));
     }
 
-    /** Câu hỏi thường gặp (giờ làm việc, bảo hiểm...) trùng ít nhất 2 từ có nghĩa với câu hỏi. */
+    /**
+     * Câu hỏi thường gặp (bảo hiểm, hủy lịch...) khớp với câu hỏi: trùng ít nhất 2 từ có nghĩa VÀ phủ ít nhất một nửa
+     * số từ có nghĩa của câu hỏi mẫu. Từ chung chung như "phòng", "khám" không tính, để "địa chỉ phòng khám ở đâu"
+     * không bị nhận nhầm thành "Phòng khám làm việc giờ nào?".
+     */
     private String cauHoiThuongGap(String cau) {
         Set<String> tu = tuCoNghia(cau);
         String tot = null;
-        int diemTot = 1;
+        double diemTot = 0;
         for (Map<String, Object> r : tv.ds("SELECT CauHoi, TraLoi FROM CauHoiThuongGap WHERE TrangThai = 'HOAT_DONG'")) {
-            Set<String> chung = tuCoNghia((String) r.get("CauHoi"));
+            Set<String> mau = tuCoNghia((String) r.get("CauHoi"));
+            Set<String> chung = new LinkedHashSet<>(mau);
             chung.retainAll(tu);
-            if (chung.size() > diemTot) {
-                diemTot = chung.size();
+            double phu = mau.isEmpty() ? 0 : (double) chung.size() / mau.size();
+            if (chung.size() >= 2 && phu >= 0.5 && phu > diemTot) {
+                diemTot = phu;
                 tot = (String) r.get("TraLoi");
             }
         }
         return tot;
     }
 
+    /** Từ hư và từ quá chung trong ngữ cảnh phòng khám, không dùng để ghép câu hỏi thường gặp. */
+    private static final Set<String> TU_CHUNG = Set.of("toi", "cho", "bao", "khong", "nhung", "cua", "the", "nao", "duoc", "co",
+            "phong", "kham", "minh", "ban", "muon", "hoi", "vay", "nhe", "oi", "can", "biet", "xin", "giup", "thi", "nay");
+
     private static Set<String> tuCoNghia(String s) {
         Set<String> kq = new LinkedHashSet<>();
         for (String w : PhanTichCamXuc.boDau(s).strip().split(" ")) {
-            if (w.length() > 2 && !Set.of("toi", "cho", "bao", "khong", "nhung", "cua", "the", "nao", "duoc", "co").contains(w)) {
+            if (w.length() > 2 && !TU_CHUNG.contains(w)) {
                 kq.add(w);
             }
         }

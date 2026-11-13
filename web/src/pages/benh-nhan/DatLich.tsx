@@ -10,6 +10,7 @@ import { useKieuBuoc, useManHinhNho } from '@/hooks/manHinh'
 import { anhChuyenKhoa } from '@/lib/anh'
 import { api, LoiApi, type BacSi, type ChuyenKhoa, type DangKyCho, type KhungGio, type LichHen } from '@/lib/api'
 import AnhDaiDien from '@/components/AnhDaiDien'
+import GioiThieuChuyenKhoa from '@/components/GioiThieuChuyenKhoa'
 import ChonBacSi from '@/components/ChonBacSi'
 import ChonKhungGio from '@/components/ChonKhungGio'
 import ChonNguoiKham, { tenNguoiKham, useNguoiKham } from '@/components/ChonNguoiKham'
@@ -66,7 +67,7 @@ function DaChon({ ck, bacSi, doiCk, doiBs }: {
   )
 }
 
-/** UC6.1: bệnh nhân đặt lịch khám trên web, lịch được xác nhận ngay (không qua lễ tân duyệt). */
+/** UC6.1: bệnh nhân đặt lịch khám trên web, lịch ở trạng thái Chờ xác nhận cho tới khi lễ tân duyệt (UC7.2). */
 export default function DatLich() {
   const { message } = App.useApp()
   const navigate = useNavigate()
@@ -111,7 +112,7 @@ export default function DatLich() {
   const [formCho] = Form.useForm<{ buoi: DangKyCho['Buoi']; ly_do?: string }>()
 
   useEffect(() => {
-    // Mở từ gợi ý của trợ lý sức khỏe (?ma_ck=): chọn sẵn chuyên khoa, sang bước chọn bác sĩ
+    // Mở từ gợi ý của trợ lý sức khỏe hoặc liên kết chuyên khoa (?ma_ck=): chọn sẵn chuyên khoa, sang bước chọn bác sĩ
     const maCkGoiY = Number(thamSo.get('ma_ck'))
     api.dsChuyenKhoa().then((ds) => {
       setDsCk(ds)
@@ -168,9 +169,9 @@ export default function DatLich() {
   if (maLichHen !== null) {
     return (
       <Card>
-        <Result status="success" title="Đặt lịch thành công!"
+        <Result status="success" title="Đã gửi yêu cầu đặt lịch!"
           subTitle={<>Mã lịch hẹn <b>{maLichHen}</b> · {kg && `${kg.GioBatDau} ${thuNgay(kg.NgayKham)}`}.
-            Lịch đã được xác nhận. Hãy đến quầy lễ tân check-in trước giờ khám 15 phút, mang theo CCCD và thẻ BHYT nếu có.</>}
+            Lịch đang chờ lễ tân xác nhận, bạn sẽ nhận thông báo khi lịch được xác nhận. Khi đi khám, hãy đến quầy lễ tân check-in trước giờ khám 15 phút, mang theo CCCD và thẻ BHYT nếu có.</>}
           extra={[
             <Button type="primary" key="xem" onClick={() => navigate('/lich-hen-cua-toi')}>Xem lịch hẹn của tôi</Button>,
             <Button key="moi" onClick={() => { setMaLichHen(null); setKg(null); setBuoc(0); form.resetFields() }}>
@@ -209,6 +210,7 @@ export default function DatLich() {
         <DaChon ck={ck} bacSi={buoc === 2 ? (bacSi ?? null) : undefined}
           doiCk={() => setBuoc(0)} doiBs={() => setBuoc(1)} />
       )}
+      {buoc === 1 && ck && <GioiThieuChuyenKhoa key={ck.MaCK} ck={ck} moSan={thamSo.has('ma_ck')} />}
 
       {buoc === 0 && (dsCk === null ? <Skeleton active /> : (
         <Row gutter={[16, 16]}>
@@ -261,7 +263,7 @@ export default function DatLich() {
             ]} />
             <Alert type="info" showIcon style={{ marginTop: 16 }} title="Lưu ý" description={
               <ul style={{ margin: 0, paddingInlineStart: 18 }}>
-                <li>Lịch được xác nhận ngay khi bạn bấm Xác nhận đặt lịch.</li>
+                <li>Sau khi bạn bấm Xác nhận đặt lịch, lễ tân sẽ duyệt rồi lịch mới chuyển sang Đã xác nhận. Lịch chưa được duyệt trước giờ khám sẽ tự hủy.</li>
                 <li>Chỉ hủy hoặc đổi lịch trước giờ khám ít nhất 4 giờ, đổi tối đa 2 lần. Đặt nhầm thì được hủy trong 15 phút sau khi đặt.</li>
                 <li>Vui lòng đến trước giờ hẹn 15 phút, mang theo CCCD và thẻ BHYT (nếu có).</li>
               </ul>

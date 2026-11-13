@@ -161,12 +161,15 @@ export function ThongTinHoSo({ hs }: { hs: HoSoBenhAn }) {
   ].filter(Boolean).join(' · ')
   return (
     <Descriptions column={1} size="small" bordered styles={{ label: { width: 150 } }}>
-      {sinhHieu && <Descriptions.Item label="Sinh hiệu">{sinhHieu}</Descriptions.Item>}
+      {!!sinhHieu && <Descriptions.Item label="Sinh hiệu">{sinhHieu}</Descriptions.Item>}
       {hs.TrieuChung && <Descriptions.Item label="Triệu chứng"><span style={{ whiteSpace: 'pre-line' }}>{hs.TrieuChung}</span></Descriptions.Item>}
       {hs.KhamLamSang && <Descriptions.Item label="Khám lâm sàng"><span style={{ whiteSpace: 'pre-line' }}>{hs.KhamLamSang}</span></Descriptions.Item>}
-      <Descriptions.Item label="Chẩn đoán">
+      {hs.ChanDoanSoBo && hs.ChanDoanSoBo !== hs.ChanDoan && (
+        <Descriptions.Item label="Chẩn đoán sơ bộ"><span style={{ whiteSpace: 'pre-line' }}>{hs.ChanDoanSoBo}</span></Descriptions.Item>
+      )}
+      <Descriptions.Item label={hs.ChanDoanSoBo ? 'Chẩn đoán xác định' : 'Chẩn đoán'}>
         {hs.MaICD && <Tag color="blue">{hs.MaICD}</Tag>}
-        <Typography.Text strong>{hs.ChanDoan ?? '—'}</Typography.Text>
+        <Typography.Text strong>{hs.ChanDoan ?? hs.TenBenh ?? '—'}</Typography.Text>
         {hs.TenBenh && hs.TenBenh !== hs.ChanDoan && <div><Typography.Text type="secondary">{hs.TenBenh}</Typography.Text></div>}
       </Descriptions.Item>
       {hs.LoiDan && <Descriptions.Item label="Lời dặn"><span style={{ whiteSpace: 'pre-line' }}>{hs.LoiDan}</span></Descriptions.Item>}

@@ -9,7 +9,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import AnhDaiDien from '@/components/AnhDaiDien'
 import BongBongTroLy from '@/components/BongBongTroLy'
 import ChuongThongBao from '@/components/ChuongThongBao'
-import { useManHinhNho } from '@/hooks/manHinh'
+import { useCaoDauTrang, useManHinhNho } from '@/hooks/manHinh'
 import { api, type ThongTinLienHe } from '@/lib/api'
 import { docHotline } from '@/lib/lienHe'
 import { usePhien } from '@/lib/auth'
@@ -150,6 +150,7 @@ export default function AppLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const nho = useManHinhNho()
+  useCaoDauTrang()
   const [moMenu, setMoMenu] = useState(false)
   const [moNhom, setMoNhom] = useState<string | null>(null)
   const co = (q: string) => !!nguoiDung?.Quyen.includes(q)
@@ -241,8 +242,8 @@ export default function AppLayout() {
       ]) }] },
       { khoa: 'lich-lam-viec', ten: 'Lịch làm việc', moTa: 'Ca làm việc của bác sĩ, nhân viên', icon: <TableOutlined />, cot: [{ muc: loc([
         co('LICH_LV.XEM') && { den: '/lich-lam-viec', ten: 'Lịch làm việc', moTa: 'Lịch ca theo tuần, theo phòng', icon: <TableOutlined /> },
-        co('LICH_LV.DANG_KY') && { den: '/lich-lam-viec/dang-ky', ten: 'Đăng ký ca', moTa: 'Đăng ký ca sáng, chiều', icon: <CarryOutOutlined /> },
-        duyetCa && { den: '/lich-lam-viec/duyet', ten: 'Duyệt đăng ký ca', moTa: 'Duyệt, từ chối yêu cầu đăng ký', icon: <AuditOutlined />, so: soDangKyCa },
+        co('LICH_LV.DANG_KY') && { den: '/lich-lam-viec/dang-ky', ten: 'Đăng ký ca', moTa: 'Đăng ký thêm ca, xin nghỉ, đổi ca', icon: <CarryOutOutlined /> },
+        duyetCa && { den: '/lich-lam-viec/duyet', ten: 'Duyệt lịch làm việc', moTa: 'Duyệt đăng ký, xin nghỉ, đổi ca', icon: <AuditOutlined />, so: soDangKyCa },
       ]) }] },
       { khoa: 'giam-sat', ten: 'Giám sát', moTa: 'Xem trang lễ tân, bác sĩ ở chế độ chỉ xem', icon: <EyeOutlined />, cot: [{ muc: loc([
         co('LICH_HEN.XEM') && { den: '/giam-sat/lich-hen', ten: 'Lịch hẹn', moTa: 'Lịch hẹn, check-in trong ngày', icon: <EyeOutlined /> },

@@ -37,8 +37,7 @@ public final class KhoaBacSi {
             "KHAM.THUC_HIEN", CHI_KHAM_BENH,
             "KHAM.CHI_DINH", CHI_KHAM_BENH,
             "KHAM.KE_DON", CHI_KHAM_BENH,
-            "LICH_LV.DANG_KY", CHI_KHAM_BENH,
-            "LICH_LV.XEM", CHI_KHAM_BENH,
+            // LICH_LV.DANG_KY, LICH_LV.XEM: mọi khoa (bác sĩ CLS có ca trực, đăng ký, xin nghỉ / đổi ca - UC4.5)
             "KHUNG_GIO.KHOA", CHI_KHAM_BENH,
             "CLS.THUC_HIEN", KHOA_CLS);
 

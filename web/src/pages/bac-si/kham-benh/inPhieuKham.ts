@@ -62,10 +62,10 @@ function phieuKham(lk: LuotKhamChiTiet, pk: ThongTinLienHe | null, ngay: dayjs.D
 <div class="muc">Thông tin bệnh nhân</div>${thongTinBenhNhan(lk)}
 <div class="muc">Khám bệnh</div>
 ${dongNeuCo('Lý do khám', lk.LyDoKham)}${dongNeuCo('Sinh hiệu', sinhHieu)}${dongNeuCo('Triệu chứng', hs.TrieuChung)}
-${dongNeuCo('Khám lâm sàng', hs.KhamLamSang)}
+${dongNeuCo('Khám lâm sàng', hs.KhamLamSang)}${dongNeuCo('Chẩn đoán sơ bộ', hs.ChanDoanSoBo !== hs.ChanDoan ? hs.ChanDoanSoBo : null)}
 ${cls.length ? `<div class="muc">Cận lâm sàng</div><table><thead><tr><th>#</th><th>Dịch vụ</th><th>Kết quả / kết luận</th></tr></thead><tbody>${dongCls}</tbody></table>` : ''}
 <div class="muc">Kết luận</div>
-${dongNeuCo('Chẩn đoán', `${hs.MaICD ? `${hs.MaICD} – ` : ''}${hs.ChanDoan ?? ''}`)}
+${dongNeuCo('Chẩn đoán', `${hs.MaICD ? `${hs.MaICD} – ` : ''}${hs.ChanDoan ?? hs.TenBenh ?? ''}`)}
 ${dongNeuCo('Lời dặn', hs.LoiDan)}${dongNeuCo('Hẹn tái khám', hs.NgayTaiKham ? dayjs(hs.NgayTaiKham).format('DD/MM/YYYY') : null)}
 ${chuKy(lk, ngay)}</div>`
 }
@@ -79,7 +79,7 @@ function donThuoc(lk: LuotKhamChiTiet, pk: ThongTinLienHe | null, ngay: dayjs.Da
   return `<div class="to">${dauTrang(pk, lk)}<h1 class="giua">ĐƠN THUỐC</h1>
 <div class="giua"><small>Ngày kê: ${ngay.format('DD/MM/YYYY')}</small></div>
 ${thongTinBenhNhan(lk)}
-${dongNeuCo('Chẩn đoán', `${hs.MaICD ? `${hs.MaICD} – ` : ''}${hs.ChanDoan ?? ''}`)}
+${dongNeuCo('Chẩn đoán', `${hs.MaICD ? `${hs.MaICD} – ` : ''}${hs.ChanDoan ?? hs.TenBenh ?? ''}`)}
 <table><thead><tr><th>#</th><th>Thuốc, cách dùng</th><th class="so">Số lượng</th></tr></thead><tbody>${dong}</tbody></table>
 ${dongNeuCo('Lời dặn', hs.LoiDan)}${dongNeuCo('Hẹn tái khám', hs.NgayTaiKham ? dayjs(hs.NgayTaiKham).format('DD/MM/YYYY') : null)}
 ${chuKy(lk, ngay)}

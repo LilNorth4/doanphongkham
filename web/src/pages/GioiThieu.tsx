@@ -100,7 +100,10 @@ export default function GioiThieu() {
   const tenPk = tt?.TenPhongKham ?? TEN_PHONG_KHAM
   // Chưa đăng nhập thì mọi nút đặt lịch đưa sang đăng ký; đã đăng nhập thì vào thẳng trang đặt lịch
   // Khách chưa đăng nhập: đưa tới trang đăng nhập (có sẵn nút đăng ký), xong thì quay lại đặt lịch
-  const datLich = () => navigate(nguoiDung ? '/dat-lich' : '/dang-nhap', nguoiDung ? undefined : { state: { tu: '/dat-lich' } })
+  const datLich = (maCk?: number) => {
+    const den = maCk ? `/dat-lich?ma_ck=${maCk}` : '/dat-lich'
+    navigate(nguoiDung ? den : '/dang-nhap', nguoiDung ? undefined : { state: { tu: den } })
+  }
   const chon = (id: string) => { setMoMega(false); setMoMenu(false); cuonToi(id) }
 
   const bangMega = (
@@ -167,7 +170,7 @@ export default function GioiThieu() {
             ) : (
               <>
                 {!nho && <Button className="gt-nut-dang-nhap" icon={<LoginOutlined />} onClick={() => navigate('/dang-nhap')}>Đăng nhập</Button>}
-                <Button className="nut-cam" icon={<CalendarOutlined />} onClick={datLich}>Đặt lịch khám</Button>
+                <Button className="nut-cam" icon={<CalendarOutlined />} onClick={() => datLich()}>Đặt lịch khám</Button>
               </>
             )}
             {nho && <Button type="text" className="gt-nut-menu" icon={<MenuOutlined />} aria-label="Mở menu" onClick={() => setMoMenu(true)} />}
@@ -193,7 +196,7 @@ export default function GioiThieu() {
               xem kết quả và đơn thuốc ngay trên web.
             </p>
             <div className="gt-hero-nut">
-              <Button size="large" className="nut-trang" icon={<CalendarOutlined />} onClick={datLich}>Đặt lịch khám</Button>
+              <Button size="large" className="nut-trang" icon={<CalendarOutlined />} onClick={() => datLich()}>Đặt lịch khám</Button>
               <Button size="large" className="nut-vien-trang" icon={<PhoneOutlined />} href={`tel:${hotline}`}>{docSo(hotline)}</Button>
             </div>
           </div>
@@ -233,7 +236,7 @@ export default function GioiThieu() {
           </div>
           <div className="gt-luoi gt-luoi-ck">
             {dsCk.map((ck) => (
-              <button key={ck.MaCK} type="button" className="gt-the gt-the-ck" onClick={datLich}>
+              <button key={ck.MaCK} type="button" className="gt-the gt-the-ck" onClick={() => datLich(ck.MaCK)}>
                 <img src={anhChuyenKhoa(ck.MaCK, ck.AnhDaiDien)} alt={ck.TenCK} loading="lazy" />
                 <span className="gt-the-than">
                   <strong>{ck.TenCK}</strong>
@@ -290,7 +293,7 @@ export default function GioiThieu() {
             <p>Chỉ mất 1 phút. Nhận thông báo nhắc lịch trước giờ khám.</p>
           </div>
           <div className="gt-hero-nut">
-            <Button size="large" className="nut-trang" icon={<CalendarOutlined />} onClick={datLich}>Đặt lịch khám</Button>
+            <Button size="large" className="nut-trang" icon={<CalendarOutlined />} onClick={() => datLich()}>Đặt lịch khám</Button>
             <Button size="large" className="nut-vien-trang" icon={<PhoneOutlined />} href={`tel:${hotline}`}>Gọi {docSo(hotline)}</Button>
           </div>
         </div>

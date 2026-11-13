@@ -2,6 +2,7 @@ package vn.vietbac.phongkham.dichvu;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -98,6 +99,12 @@ public class CanLamSangService {
         Map<String, Object> phong = phongPhuTrach(maNV);
         Map<String, Object> kq = new LinkedHashMap<>();
         kq.put("Phong", phong);
+        // Ca trực của phòng lúc này: giao diện báo khi bác sĩ đăng nhập không phải người đang trực (UC4.5)
+        Map<String, Object> truc = caTruc((Integer) phong.get("MaPhong"));
+        if (truc != null) {
+            truc.put("LaToi", maNV.equals(truc.get("MaBS")));
+        }
+        kq.put("CaTruc", truc);
         kq.put("DangCho", tv.ds("""
                 SELECT p.MaPCD, p.MaLK, p.TrangThai, p.ThoiDiemVaoHangCho, p.ThoiDiemBatDau, p.SoLanBoQua, p.GhiChu,
                        p.YeuCau, p.ChanDoanSoBo, dv.TenDV, dv.LoaiDV, dv.YeuCauNhinAn, dv.ThoiGianThucHien,
@@ -573,9 +580,39 @@ public class CanLamSangService {
                 WHERE MaPCD = ? ORDER BY ThoiGian, MaTep""", maPCD));
     }
 
-    /** Phiếu phải thuộc phòng bác sĩ phụ trách (BR11); khoa = true thì khóa dòng để đổi trạng thái an toàn. */
+    /** Ca trực đổi lúc 12h30 (giữa ca sáng 7h-11h30 và ca chiều 13h30-17h); làm quá giờ vẫn tính ca đang dở. */
+    private static final LocalTime DOI_CA_TRUC = LocalTime.of(12, 30);
+
+    /** Bác sĩ trực phòng ở ca hiện tại (MaBS, HoTen, CaLam); null nếu phòng không xếp ca trực ca này. */
+    private Map<String, Object> caTruc(Integer maPhong) {
+        LocalDateTime bayGio = dongHo.bayGio();
+        String ca = bayGio.toLocalTime().isBefore(DOI_CA_TRUC) ? "SANG" : "CHIEU";
+        return tv.mot("""
+                SELECT ca.MaBS, nv.HoTen, ca.CaLam FROM CaLamViec ca JOIN NhanVien nv ON nv.MaNV = ca.MaBS
+                WHERE ca.MaPhong = ? AND ca.NgayLam = ? AND ca.CaLam = ?""", maPhong, bayGio.toLocalDate(), ca);
+    }
+
+    /**
+     * UC4.5: phòng có xếp ca trực ở ca hiện tại thì chỉ bác sĩ đang trực được thao tác phiếu (bắt đầu, trả kết quả,
+     * hoãn, tải ảnh...). Phòng chưa xếp ca trực thì mọi bác sĩ phụ trách phòng vẫn làm được như trước.
+     */
+    private void kiemTraCaTruc(Integer maPhong, Integer maNV) {
+        Map<String, Object> truc = caTruc(maPhong);
+        if (truc != null && !maNV.equals(truc.get("MaBS"))) {
+            throw new LoiQuyen("Ca " + ("SANG".equals(truc.get("CaLam")) ? "sáng" : "chiều") + " nay phòng do "
+                    + truc.get("HoTen") + " trực. Bạn không có ca trực nên chỉ xem được phiếu");
+        }
+    }
+
+    /**
+     * Phiếu phải thuộc phòng bác sĩ phụ trách (BR11); khoa = true (thao tác ghi) thì khóa dòng để đổi trạng thái an
+     * toàn và bác sĩ phải đang trong ca trực của phòng.
+     */
     private Map<String, Object> phieuCuaPhong(Integer maPCD, Integer maNV, boolean khoa) {
         Map<String, Object> phong = phongPhuTrach(maNV);
+        if (khoa) {
+            kiemTraCaTruc((Integer) phong.get("MaPhong"), maNV);
+        }
         Map<String, Object> p = tv.mot("""
                 SELECT p.MaPCD, p.MaLK, p.MaDV, p.MaPhong, p.TrangThai, p.YeuCau, p.ChanDoanSoBo, p.GhiChu,
                        p.SoLanBoQua, p.ThoiDiemVaoHangCho, p.ThoiDiemBatDau, p.ThoiDiemCoKetQua, dv.TenDV, dv.LoaiDV,

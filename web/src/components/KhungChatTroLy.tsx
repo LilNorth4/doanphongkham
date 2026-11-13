@@ -5,6 +5,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } fr
 import { useNavigate } from 'react-router-dom'
 import { api, LoiApi, type GoiYTroLy, type HoiThoaiTroLy, type MucDoKhan, type TinNhanTroLy } from '@/lib/api'
 import { dangGhepChu } from '@/lib/boGo'
+import { useManHinhNho } from '@/hooks/manHinh'
 
 const CAU_MAU = [
   'Con tôi sốt 38,5 độ từ tối qua, ho nhiều',
@@ -20,12 +21,22 @@ const MUC_DO: Record<MucDoKhan, { ten: string; mau: string }> = {
   TU_CHAM_SOC: { ten: 'Chăm sóc tại nhà', mau: 'green' },
 }
 
-/** Định dạng tối giản câu trả lời: **đậm**, _nghiêng_, dòng "- " thành gạch đầu dòng. Không chèn HTML. */
+/** Liên kết [chữ](https://...) hoặc địa chỉ https://... để trơn; chỉ nhận http/https (không chạy được javascript:). */
+const LIEN_KET = /(\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s)]+)/g
+
+/** Định dạng tối giản câu trả lời: **đậm**, _nghiêng_, liên kết, dòng "- " thành gạch đầu dòng. Không chèn HTML. */
 function DinhDang({ noiDung }: { noiDung: string }) {
-  const doan = (s: string): ReactNode[] => s.split(/(\*\*[^*]+\*\*|_[^_]+_)/g).map((p, i) => {
-    if (p.startsWith('**') && p.endsWith('**')) return <strong key={i}>{p.slice(2, -2)}</strong>
-    if (p.length > 2 && p.startsWith('_') && p.endsWith('_')) return <em key={i} style={{ opacity: 0.75 }}>{p.slice(1, -1)}</em>
-    return <Fragment key={i}>{p}</Fragment>
+  const chu = (s: string, k: string): ReactNode[] => s.split(/(\*\*[^*]+\*\*|_[^_]+_)/g).map((p, i) => {
+    if (p.startsWith('**') && p.endsWith('**')) return <strong key={`${k}-${i}`}>{p.slice(2, -2)}</strong>
+    if (p.length > 2 && p.startsWith('_') && p.endsWith('_')) return <em key={`${k}-${i}`} style={{ opacity: 0.75 }}>{p.slice(1, -1)}</em>
+    return <Fragment key={`${k}-${i}`}>{p}</Fragment>
+  })
+  // Tách liên kết trước để dấu "_" trong địa chỉ web không bị hiểu thành chữ nghiêng
+  const doan = (s: string): ReactNode[] => s.split(LIEN_KET).flatMap((p, i) => {
+    const md = p.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/)
+    const url = md ? md[2] : /^https?:\/\/\S+$/.test(p) ? p : null
+    if (!url) return chu(p, String(i))
+    return [<a key={i} href={url} target="_blank" rel="noopener noreferrer">{md ? md[1] : p}</a>]
   })
   return (
     <div className="tro-ly-noi-dung">
@@ -42,7 +53,17 @@ function DinhDang({ noiDung }: { noiDung: string }) {
 
 function HanhDong({ goiY, maBn, onDiTiep }: { goiY: GoiYTroLy; maBn: number; onDiTiep?: () => void }) {
   const navigate = useNavigate()
-  if (!goiY.MucDo) return null
+  // Câu trả lời tra cứu (lịch trống, bác sĩ, giá) có chuyên khoa nhưng không có mức khẩn: chỉ hiện nút đặt lịch
+  if (!goiY.MucDo) {
+    return goiY.MaCK ? (
+      <Flex style={{ marginTop: 10 }}>
+        <Button size="small" icon={<CalendarOutlined />}
+          onClick={() => { onDiTiep?.(); navigate(`/dat-lich?ma_ck=${goiY.MaCK}&ma_bn=${maBn}`) }}>
+          Đặt lịch khám {goiY.TenCK}
+        </Button>
+      </Flex>
+    ) : null
+  }
   const md = MUC_DO[goiY.MucDo]
   return (
     <Flex vertical gap={8} style={{ marginTop: 10 }}>
@@ -75,6 +96,9 @@ interface Props {
 /** Khung trò chuyện với trợ lý sức khỏe, dùng ở trang /tro-ly và trong bong bóng chat. */
 export default function KhungChatTroLy({ gon, onDong, luotGiaiThich }: Props) {
   const { message } = App.useApp()
+  // Bong bóng chat hoặc màn hình hẹp: đầu khung gọn (chọn hồ sơ hẹp hơn, nút chỉ có biểu tượng)
+  const nho = useManHinhNho()
+  const hep = gon || nho
   const [ht, setHt] = useState<HoiThoaiTroLy | null>(null)
   const [maBn, setMaBn] = useState<number>()
   const [cau, setCau] = useState('')
@@ -151,12 +175,12 @@ export default function KhungChatTroLy({ gon, onDong, luotGiaiThich }: Props) {
         </Flex>
         <Flex gap={8} wrap>
           {ht.HoSo.length > 1 && (
-            <Select value={maBn} onChange={(v) => tai(v)} style={{ minWidth: gon ? 140 : 180 }} size={gon ? 'small' : 'middle'}
+            <Select value={maBn} onChange={(v) => tai(v)} style={{ minWidth: hep ? 120 : 180, maxWidth: hep ? 160 : undefined }} size={hep ? 'small' : 'middle'}
               aria-label="Hồ sơ đang hỏi"
               options={ht.HoSo.map((h) => ({ value: h.MaBN, label: `Hỏi cho: ${h.Ten}` }))} />
           )}
-          <Button icon={<PlusOutlined />} onClick={moi} disabled={!ht.TinNhan.length} size={gon ? 'small' : 'middle'}
-            aria-label="Cuộc trò chuyện mới">{gon ? null : 'Cuộc mới'}</Button>
+          <Button icon={<PlusOutlined />} onClick={moi} disabled={!ht.TinNhan.length} size={hep ? 'small' : 'middle'}
+            aria-label="Cuộc trò chuyện mới">{hep ? null : 'Cuộc mới'}</Button>
           {onDong && <Button type="text" size="small" icon={<CloseOutlined />} onClick={onDong} aria-label="Đóng trợ lý" />}
         </Flex>
       </Flex>

@@ -9,7 +9,11 @@ export const khungGio = (g: number) => `${String(g).padStart(2, '0')}h–${Strin
 const nenO = (so: number, max: number) => (so && max ? `color-mix(in srgb, ${MAU_COT} ${Math.round(12 + (88 * so) / max)}%, white)` : undefined)
 
 /** Khoảng thời gian đông khách: theo giờ trong ngày, theo thứ trong tuần và bảng nhiệt thứ × giờ. */
-export default function GioDongKhach({ kq }: { kq: KetQuaThongKe }) {
+export default function GioDongKhach({ kq, onXem }: {
+  kq: KetQuaThongKe
+  /** Bấm cột giờ, cột thứ hoặc ô bảng nhiệt: mở danh sách lượt đã đến (gio: 0-23, thu: 0 = thứ Hai) */
+  onXem?: (tieuDe: string, gio?: number, thu?: number) => void
+}) {
   const theoGio = kq.TheoGio ?? []
   const theoThu = TEN_THU.map((ten, i) => {
     const r = kq.TheoThu?.find((t) => t.Thu === i)
@@ -43,12 +47,14 @@ export default function GioDongKhach({ kq }: { kq: KetQuaThongKe }) {
         <Col xs={24} lg={14}>
           <Card size="small" title="Lượt khách theo giờ trong ngày">
             <BieuDoCot tieuDe="Lượt khách theo giờ trong ngày"
+              onBam={onXem && ((i) => theoGio[i] && onXem(`Lượt khách ${khungGio(theoGio[i].Gio)}`, theoGio[i].Gio))}
               duLieu={theoGio.map((g) => ({ nhan: `${g.Gio}h`, giaTri: g.SoLuot, chuThich: `${khungGio(g.Gio)}: ${g.SoLuot} lượt` }))} />
           </Card>
         </Col>
         <Col xs={24} lg={10}>
           <Card size="small" title="Lượt khách theo thứ trong tuần">
             <BieuDoCot tieuDe="Lượt khách theo thứ trong tuần"
+              onBam={onXem && ((i) => onXem(`Lượt khách ${TEN_THU[i]}`, undefined, i))}
               duLieu={theoThu.map((t) => ({
                 nhan: t.ten.replace('Thứ ', 'T').replace('Chủ nhật', 'CN'), giaTri: t.soLuot,
                 chuThich: `${t.ten}: ${t.soLuot} lượt${t.soNgay ? ` (${t.soNgay} ngày, TB ${Math.round((10 * t.soLuot) / t.soNgay) / 10}/ngày)` : ''}`,
@@ -70,7 +76,8 @@ export default function GioDongKhach({ kq }: { kq: KetQuaThongKe }) {
                     const so = o.get(`${thu}-${g}`) ?? 0
                     return (
                       <Tooltip key={g} title={`${ten}, ${khungGio(g)}: ${so} lượt`}>
-                        <td style={{ background: nenO(so, maxO), color: so > maxO * 0.6 ? '#fff' : undefined }}>{so || ''}</td>
+                        <td style={{ background: nenO(so, maxO), color: so > maxO * 0.6 ? '#fff' : undefined, cursor: so && onXem ? 'pointer' : undefined }}
+                          onClick={so && onXem ? () => onXem(`Lượt khách ${ten}, ${khungGio(g)}`, g, thu) : undefined}>{so || ''}</td>
                       </Tooltip>
                     )
                   })}

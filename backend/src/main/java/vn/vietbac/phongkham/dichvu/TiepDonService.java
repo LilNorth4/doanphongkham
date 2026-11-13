@@ -313,6 +313,12 @@ public class TiepDonService {
         nhatKy.ghi(maTK, "DANH_DAU_VANG_MAT", "LuotKham", maLK, tv.giaTri("""
                 SELECT CONCAT(lk.MaLichHen, ' - ', bn.HoTen) FROM LuotKham lk JOIN BenhNhan bn ON bn.MaBN = lk.MaBN
                 WHERE lk.MaLK = ?""", maLK));
+        Map<String, Object> lk = tv.mot("""
+                SELECT lk.MaBN, lk.MaLichHen, TIMESTAMP(kg.NgayKham, kg.GioBatDau) AS GioKham
+                FROM LuotKham lk JOIN KhungGio kg ON kg.MaKG = lk.MaKG WHERE lk.MaLK = ?""", maLK);
+        thongBao.benhNhan((Integer) lk.get("MaBN"), "LICH_HEN", "Lịch hẹn chuyển Vắng mặt",
+                DatLichService.noiDungVangMat((String) lk.get("MaLichHen"), (LocalDateTime) lk.get("GioKham"), false),
+                "LUOT_KHAM", maLK);
     }
 
     // ================= Tóm tắt tiền sử (UC13.7, BR14) =================

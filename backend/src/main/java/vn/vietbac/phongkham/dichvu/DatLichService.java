@@ -33,7 +33,6 @@ public class DatLichService {
     public static final List<String> TRANG_THAI_CON_HIEU_LUC = List.of("CHO_XAC_NHAN", "DA_XAC_NHAN", "DA_CHECK_IN",
             "DANG_KHAM", "CHO_CLS", "DA_CO_KET_QUA");
     static final String LOI_TRUNG_GIO = "Bệnh nhân đã có lịch hẹn khác trùng thời điểm";
-    static final String LOI_CUNG_BAC_SI = "Bệnh nhân đã có lịch hẹn với bác sĩ này trong ngày";
     private static final DateTimeFormatter GIO_NGAY = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
     private static final DateTimeFormatter GIO_NGAY_NGAN = DateTimeFormatter.ofPattern("HH:mm dd/MM");
     private static final DateTimeFormatter GIO = DateTimeFormatter.ofPattern("HH:mm");
@@ -64,35 +63,41 @@ public class DatLichService {
      * vangLai=true (UC7.7): chỉ các khung giờ chưa bắt đầu trong hôm nay.
      * Có maBN: cột LyDoTrung báo trước khung vi phạm BR03 với lịch của bệnh nhân đó (bỏ qua lịch boQua đang đổi),
      * để giao diện chặn ngay khi chọn giờ thay vì đợi tới bước xác nhận.
+     * kemKhongTrong=true: trả cả khung đã có người đặt, đang giữ chỗ, bị khóa, đã qua giờ (cột TrangThai, DaQua)
+     * để giao diện báo đúng lý do khi người dùng gõ một giờ không đặt được.
      */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> lichTrong(LocalDate ngay, Integer maBS, Integer maCK, boolean vangLai,
-                                               Integer maBN, Integer boQua) {
+                                               Integer maBN, Integer boQua, boolean kemKhongTrong) {
         List<String> dk = new ArrayList<>();
         List<Object> ts = new ArrayList<>();
         String lyDoTrung = "NULL";
         if (maBN != null) {
             lyDoTrung = """
-                    (SELECT CASE WHEN SUM(k2.GioBatDau = kg.GioBatDau) > 0 THEN ?
-                                 WHEN SUM(l2.MaBS = bs.MaNV) > 0 THEN ? END
+                    (SELECT CASE WHEN SUM(k2.GioBatDau = kg.GioBatDau) > 0 THEN ? END
                      FROM LuotKham l2 JOIN KhungGio k2 ON k2.MaKG = l2.MaKG
                      WHERE l2.MaBN = ? AND l2.MaLK <> ? AND l2.TrangThai IN (?) AND k2.NgayKham = kg.NgayKham)""";
-            ts.addAll(List.of(LOI_TRUNG_GIO, LOI_CUNG_BAC_SI, maBN, boQua == null ? 0 : boQua, TRANG_THAI_CON_HIEU_LUC));
+            ts.addAll(List.of(LOI_TRUNG_GIO, maBN, boQua == null ? 0 : boQua, TRANG_THAI_CON_HIEU_LUC));
         }
         dk.add("kg.NgayKham = ?");
         ts.add(vangLai ? dongHo.homNay() : ngay);
-        dk.add("TIMESTAMP(kg.NgayKham, kg.GioBatDau) > ?");
-        ts.add(dongHo.bayGio());
+        if (!kemKhongTrong) {
+            dk.add("TIMESTAMP(kg.NgayKham, kg.GioBatDau) > ?");
+            ts.add(dongHo.bayGio());
+            dk.add("kg.TrangThai = 'TRONG'");
+        }
         if (!vangLai) {
             dk.add("kg.NgayKham <= ?");
             ts.add(dongHo.homNay().plusDays(30));
         }
-        dk.add("kg.TrangThai = 'TRONG'");
         dk.add("bs.TrangThai = 'HOAT_DONG'");
         locBacSi(dk, ts, maBS, maCK);
+        // Tham số của DaQua đứng trước tham số của LyDoTrung trong câu SELECT
+        ts.add(0, dongHo.bayGio());
         return tv.ds("""
                 SELECT kg.MaKG, kg.NgayKham, kg.GioBatDau, kg.GioKetThuc, ca.CaLam, bs.MaNV AS MaBS,
-                       bs.HoTen AS BacSi, p.MaSoPhong, p.TenPhong, %s AS LyDoTrung
+                       bs.HoTen AS BacSi, p.MaSoPhong, p.TenPhong, kg.TrangThai,
+                       TIMESTAMP(kg.NgayKham, kg.GioBatDau) <= ? AS DaQua, %s AS LyDoTrung
                 FROM KhungGio kg JOIN CaLamViec ca ON ca.MaCa = kg.MaCa
                 JOIN NhanVien bs ON bs.MaNV = ca.MaBS JOIN Phong p ON p.MaPhong = ca.MaPhong
                 WHERE %s ORDER BY kg.GioBatDau, bs.MaNV""".formatted(lyDoTrung, String.join(" AND ", dk)), ts.toArray());
@@ -231,12 +236,12 @@ public class DatLichService {
             throw new LoiNghiepVu("Mỗi bệnh nhân có tối đa 3 lịch hẹn chưa hoàn thành");                // BR03
         }
         Integer maBS = tv.giaTri("SELECT MaBS FROM CaLamViec WHERE MaCa = ?", kg.getMaCa());
-        kiemTraTrungLich(maBN, null, kg, maBS);
+        kiemTraTrungLich(maBN, null, kg);
 
-        // UC6.1 bước 8, BR23: lịch thỏa BR01-BR03 được xác nhận ngay khi tạo ở mọi kênh, không qua bước lễ tân duyệt.
-        // Kênh do lễ tân tạo (điện thoại, tin nhắn, tại quầy) ghi lễ tân là người xác nhận.
-        boolean daXacNhan = true;
-        boolean leTanTao = List.of("DIEN_THOAI", "TIN_NHAN", "TAI_QUAY").contains(kenh);
+        // UC6.1, UC7.2: bệnh nhân tự đặt (web, ứng dụng, nhận chỗ từ danh sách chờ) -> Chờ xác nhận, lễ tân duyệt
+        // mới chuyển Đã xác nhận. Lễ tân đặt hộ (điện thoại, tin nhắn, tại quầy) thì chính lễ tân là người xác nhận.
+        boolean leTanTao = KENH_LE_TAN.contains(kenh);
+        boolean daXacNhan = leTanTao;
         LuotKham lk = new LuotKham();
         lk.setMaLichHen("TMP" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
         lk.setMaBN(maBN);
@@ -249,7 +254,7 @@ public class DatLichService {
         lk.setTrangThai(daXacNhan ? "DA_XAC_NHAN" : "CHO_XAC_NHAN");
         lk.setMaNguoiTao(maNguoiTao);
         lk.setMaNguoiDuyet(leTanTao ? maNguoiTao : null);
-        lk.setThoiDiemDuyet(bayGio);
+        lk.setThoiDiemDuyet(daXacNhan ? bayGio : null);
         lk.setNgayTao(bayGio);
         luotKhamRepo.save(lk);
         // Mã đọc được dạng LH2610120018 sau khi đã có khóa tự tăng
@@ -268,18 +273,16 @@ public class DatLichService {
         }
     }
 
-    /** BR03: không trùng thời điểm với lịch khác, không 2 lịch cùng bác sĩ trong một ngày. boQua = lịch đang đổi. */
-    private void kiemTraTrungLich(Integer maBN, Integer boQua, KhungGio kg, Integer maBS) {
-        Map<String, Object> r = tv.mot("""
-                SELECT COALESCE(SUM(kg.GioBatDau = ?), 0) AS trungGio, COALESCE(SUM(lk.MaBS = ?), 0) AS cungBS
-                FROM LuotKham lk JOIN KhungGio kg ON kg.MaKG = lk.MaKG
-                WHERE lk.MaBN = ? AND lk.MaLK <> ? AND lk.TrangThai IN (?) AND kg.NgayKham = ?""",
-                kg.getGioBatDau(), maBS, maBN, boQua == null ? 0 : boQua, TRANG_THAI_CON_HIEU_LUC, kg.getNgayKham());
-        if (((Number) r.get("trungGio")).longValue() > 0) {
+    /**
+     * BR03: không trùng thời điểm với lịch khác. Được đặt nhiều lịch cùng bác sĩ trong một ngày (VD sáng 10h, chiều
+     * 15h30) miễn là khác giờ. boQua = lịch đang đổi.
+     */
+    private void kiemTraTrungLich(Integer maBN, Integer boQua, KhungGio kg) {
+        if (tv.dem("""
+                SELECT COUNT(*) FROM LuotKham lk JOIN KhungGio kg ON kg.MaKG = lk.MaKG
+                WHERE lk.MaBN = ? AND lk.MaLK <> ? AND lk.TrangThai IN (?) AND kg.NgayKham = ? AND kg.GioBatDau = ?""",
+                maBN, boQua == null ? 0 : boQua, TRANG_THAI_CON_HIEU_LUC, kg.getNgayKham(), kg.getGioBatDau()) > 0) {
             throw new LoiNghiepVu(LOI_TRUNG_GIO);
-        }
-        if (((Number) r.get("cungBS")).longValue() > 0) {
-            throw new LoiNghiepVu(LOI_CUNG_BAC_SI);
         }
     }
 
@@ -289,9 +292,12 @@ public class DatLichService {
         KetQuaDat kq = taoLuotKham(maBN, maKG, kenh, lyDo, trieuChung, maNguoiTao, false);
         LuotKham lk = kq.lk();
         String gio = kq.kg().batDau().format(GIO_NGAY);
-        thongBao.benhNhan(maBN, "LICH_HEN", "Đặt lịch thành công", "Lịch hẹn " + lk.getMaLichHen() + " lúc " + gio
-                        + " đã được xác nhận. Vui lòng đến quầy lễ tân check-in trước giờ khám 15 phút, mang theo CCCD"
-                        + " và thẻ BHYT nếu có.", "LUOT_KHAM", lk.getMaLK());
+        if (kq.daXacNhan()) {
+            thongBao.benhNhan(maBN, "LICH_HEN", "Đặt lịch thành công", "Lịch hẹn " + lk.getMaLichHen() + " lúc " + gio
+                    + " đã được xác nhận. " + NHAC_CHECK_IN, "LUOT_KHAM", lk.getMaLK());
+        } else {
+            baoChoDuyet(lk, gio);
+        }
         nhatKy.ghi(maNguoiTao, "WEB".equals(kenh) ? "DAT_LICH" : "DAT_LICH_HO", "LuotKham", lk.getMaLK(),
                 moTa(lk, kq.kg()) + ", kênh " + kenh);
         return lk.getMaLK();
@@ -304,13 +310,17 @@ public class DatLichService {
         if (lk == null || !"CHO_XAC_NHAN".equals(lk.getTrangThai())) {
             throw new LoiNghiepVu("Trạng thái lịch hẹn đã thay đổi");
         }
+        KhungGio kg = khungGioRepo.findById(lk.getMaKG()).orElseThrow();
+        if (!kg.batDau().isAfter(dongHo.bayGio())) {
+            throw new LoiNghiepVu("Khung giờ của lịch hẹn đã bắt đầu, không thể xác nhận");
+        }
         lk.setTrangThai("DA_XAC_NHAN");
         lk.setMaNguoiDuyet(maTKLeTan);
         lk.setThoiDiemDuyet(dongHo.bayGio());
-        nhatKy.ghi(maTKLeTan, "DUYET_LICH_HEN", "LuotKham", maLK,
-                moTa(lk, khungGioRepo.findById(lk.getMaKG()).orElseThrow()));
-        thongBao.benhNhan(lk.getMaBN(), "LICH_HEN", "Lịch hẹn đã được xác nhận",
-                "Lịch hẹn " + lk.getMaLichHen() + " đã được xác nhận.", "LUOT_KHAM", maLK);
+        nhatKy.ghi(maTKLeTan, "DUYET_LICH_HEN", "LuotKham", maLK, moTa(lk, kg));
+        thongBao.benhNhan(lk.getMaBN(), "LICH_HEN", "Lịch hẹn đã được xác nhận", "Lịch hẹn " + lk.getMaLichHen()
+                + " lúc " + kg.batDau().format(GIO_NGAY) + " đã được lễ tân xác nhận. " + NHAC_CHECK_IN,
+                "LUOT_KHAM", maLK);
     }
 
     /** UC6.4 (bệnh nhân, BR04), UC7.3 từ chối, UC7.4 lễ tân hủy thay (không ràng buộc BR04). */
@@ -335,9 +345,28 @@ public class DatLichService {
         }
         thongBao.benhNhan(lk.getMaBN(), "LICH_HEN", "Lịch hẹn đã hủy", "Lịch hẹn " + lk.getMaLichHen()
                 + " đã được hủy. Lý do: " + lyDo, "LUOT_KHAM", maLK);
-        thongBao.nhanVien(lk.getMaBS(), "LICH_HEN", "Bệnh nhân hủy lịch", "Lịch hẹn " + lk.getMaLichHen() + " lúc "
-                + kg.batDau().format(GIO_NGAY_NGAN) + " đã hủy", "LUOT_KHAM", maLK);
+        thongBaoBacSiHuy(lk, kg, lyDo, boiLeTan);
         phanBoDanhSachCho(kg.getMaKG());                                                         // UC13.9
+    }
+
+    /** Hủy khi còn dưới bấy nhiêu phút trước giờ khám thì báo bác sĩ là hủy sát giờ (cùng mốc 4 giờ của BR04). */
+    static final int PHUT_SAT_GIO = 240;
+
+    /**
+     * Báo bác sĩ: ai hủy (bệnh nhân hay lễ tân), họ tên bệnh nhân, giờ khám, lý do; hủy sát giờ thì ghi rõ còn bao lâu
+     * để bác sĩ biết khung giờ đó trống.
+     */
+    private void thongBaoBacSiHuy(LuotKham lk, KhungGio kg, String lyDo, boolean boiLeTan) {
+        String hoTen = tv.giaTri("SELECT HoTen FROM BenhNhan WHERE MaBN = ?", lk.getMaBN());
+        long conPhut = Duration.between(dongHo.bayGio(), kg.batDau()).toMinutes();
+        boolean satGio = conPhut >= 0 && conPhut < PHUT_SAT_GIO;
+        String tieuDe = (boiLeTan ? "Lễ tân hủy lịch hẹn" : "Bệnh nhân hủy lịch") + (satGio ? " (sát giờ)" : "");
+        String noiDung = "Bệnh nhân " + (hoTen == null ? "" : hoTen + " ") + "– lịch hẹn " + lk.getMaLichHen() + " lúc "
+                + kg.batDau().format(GIO_NGAY_NGAN) + " đã hủy"
+                + (satGio ? ", còn " + (conPhut >= 60 ? conPhut / 60 + " giờ " + conPhut % 60 + " phút" : conPhut + " phút")
+                        + " là đến giờ khám" : "")
+                + ". Lý do: " + (lyDo == null || lyDo.isBlank() ? "không ghi" : lyDo.strip()) + ".";
+        thongBao.nhanVien(lk.getMaBS(), "LICH_HEN", tieuDe, noiDung, "LUOT_KHAM", lk.getMaLK());
     }
 
     /** Thời gian bệnh nhân được hủy lịch vừa đặt mà không tính BR04 (sửa khi chọn nhầm). */
@@ -355,7 +384,7 @@ public class DatLichService {
                 && !bayGio.isAfter(lk.getNgayTao().plusMinutes(PHUT_HUY_SAU_KHI_DAT));
     }
 
-    /** UC6.5: BR01, BR02, BR04; đổi tối đa 2 lần, lịch mới vẫn ở trạng thái Đã xác nhận (không qua duyệt). */
+    /** UC6.5: BR01, BR02, BR04; đổi tối đa 2 lần. Lịch đã xác nhận giữ nguyên, lịch chờ duyệt vẫn chờ lễ tân duyệt. */
     @Transactional
     public void doiLich(Integer maLK, Integer maKGMoi, Integer maTK) {
         LuotKham lk = luotKhamRepo.khoa(maLK).orElse(null);
@@ -375,18 +404,22 @@ public class DatLichService {
         }
         kiemTraThoiDiemDat(moi, dongHo.bayGio());                                                // BR02
         Integer maBSMoi = tv.giaTri("SELECT MaBS FROM CaLamViec WHERE MaCa = ?", moi.getMaCa());
-        kiemTraTrungLich(lk.getMaBN(), maLK, moi, maBSMoi);
+        kiemTraTrungLich(lk.getMaBN(), maLK, moi);
         lk.setMaKG(maKGMoi);
         lk.setMaBS(maBSMoi);
         lk.setNgayKham(moi.getNgayKham());
         lk.setSoLanDoi(lk.getSoLanDoi() + 1);
-        lk.setTrangThai("DA_XAC_NHAN");
-        lk.setThoiDiemDuyet(dongHo.bayGio());
         lk.setDaNhacLich(false);
         moi.setTrangThai("DA_DAT");
         cu.setTrangThai("TRONG");
+        boolean choDuyet = "CHO_XAC_NHAN".equals(lk.getTrangThai());
         thongBao.benhNhan(lk.getMaBN(), "LICH_HEN", "Đổi lịch thành công", "Lịch hẹn " + lk.getMaLichHen()
-                + " đã đổi sang " + moi.batDau().format(GIO_NGAY) + " và được xác nhận.", "LUOT_KHAM", maLK);
+                + " đã đổi sang " + moi.batDau().format(GIO_NGAY)
+                + (choDuyet ? ", đang chờ lễ tân xác nhận." : " và vẫn giữ trạng thái đã xác nhận."), "LUOT_KHAM", maLK);
+        if (choDuyet) {
+            thongBao.vaiTro("LE_TAN", "LICH_HEN", "Lịch chờ duyệt đã đổi giờ", "Lịch hẹn " + lk.getMaLichHen()
+                    + " đổi sang " + moi.batDau().format(GIO_NGAY) + ", cần xác nhận.", "LUOT_KHAM", maLK);
+        }
         phanBoDanhSachCho(cu.getMaKG());
     }
 
@@ -419,12 +452,9 @@ public class DatLichService {
             throw new LoiNghiepVu("Mỗi bệnh nhân có tối đa 2 đăng ký chờ còn hiệu lực");               // BR21
         }
         if (maBS != null && tv.dem("""
-                SELECT (SELECT COUNT(*) FROM LuotKham WHERE MaBN = ? AND MaBS = ? AND NgayKham = ?
-                          AND TrangThai IN ('CHO_XAC_NHAN','DA_XAC_NHAN'))
-                     + (SELECT COUNT(*) FROM DangKyCho WHERE MaBN = ? AND MaBS = ? AND NgayMongMuon = ?
-                          AND TrangThai IN ('DANG_CHO','DANG_DUOC_MOI'))""",
-                maBN, maBS, ngay, maBN, maBS, ngay) > 0) {
-            throw new LoiNghiepVu("Đã có lịch hẹn hoặc đăng ký chờ với bác sĩ này trong ngày");
+                SELECT COUNT(*) FROM DangKyCho WHERE MaBN = ? AND MaBS = ? AND NgayMongMuon = ?
+                  AND TrangThai IN ('DANG_CHO','DANG_DUOC_MOI')""", maBN, maBS, ngay) > 0) {
+            throw new LoiNghiepVu("Đã có đăng ký chờ với bác sĩ này trong ngày");
         }
         DangKyCho d = new DangKyCho();
         d.setMaBN(maBN);
@@ -497,6 +527,9 @@ public class DatLichService {
         }
         d.setTrangThai("DA_NHAN_CHO");
         d.setMaLK(lk.getMaLK());
+        if ("CHO_XAC_NHAN".equals(lk.getTrangThai())) {
+            baoChoDuyet(lk, khungGioRepo.findById(lk.getMaKG()).orElseThrow().batDau().format(GIO_NGAY));
+        }
         return lk.getMaLK();
     }
 
@@ -571,7 +604,7 @@ public class DatLichService {
                 WHERE lk.TrangThai = 'DA_XAC_NHAN' AND lk.DaNhacLich = FALSE
                   AND TIMESTAMP(kg.NgayKham, kg.GioBatDau) BETWEEN ? AND ?""", bayGio, bayGio.plusHours(24));
         for (Map<String, Object> lk : ds) {
-            thongBao.benhNhan((Integer) lk.get("MaBN"), "NHAC_LICH", "Nhắc lịch khám", "Bạn có lịch khám "
+            thongBao.benhNhanSms((Integer) lk.get("MaBN"), "NHAC_LICH", "Nhắc lịch khám", "Bạn có lịch khám "
                             + lk.get("MaLichHen") + " lúc " + ((LocalDateTime) lk.get("GioKham")).format(GIO_NGAY) + ".",
                     "LUOT_KHAM", (Integer) lk.get("MaLK"));
             tv.capNhat("UPDATE LuotKham SET DaNhacLich = TRUE WHERE MaLK = ?", lk.get("MaLK"));
@@ -579,13 +612,70 @@ public class DatLichService {
         return ds.size();
     }
 
-    /** UC13.3 / BR05: quá giờ khám 30 phút chưa check-in -> Vắng mặt. */
+    /** Lịch chờ duyệt đến giờ khám mà lễ tân chưa xác nhận: tự hủy, trả khung giờ, báo bệnh nhân. */
+    @Transactional
+    public int tuDongHuyChuaDuyet() {
+        List<Map<String, Object>> ds = tv.ds("""
+                SELECT lk.MaLK FROM LuotKham lk JOIN KhungGio kg ON kg.MaKG = lk.MaKG
+                WHERE lk.TrangThai = 'CHO_XAC_NHAN' AND TIMESTAMP(kg.NgayKham, kg.GioBatDau) <= ? FOR UPDATE""",
+                dongHo.bayGio());
+        for (Map<String, Object> r : ds) {
+            LuotKham lk = luotKhamRepo.findById((Integer) r.get("MaLK")).orElseThrow();
+            KhungGio kg = khungGioRepo.findById(lk.getMaKG()).orElseThrow();
+            lk.setTrangThai("DA_HUY");
+            lk.setLyDoHuy(LY_DO_HUY_CHUA_DUYET);
+            lk.setThoiDiemHuy(dongHo.bayGio());
+            kg.setTrangThai("TRONG");
+            thongBao.benhNhan(lk.getMaBN(), "LICH_HEN", "Lịch hẹn đã hủy", "Lịch hẹn " + lk.getMaLichHen() + " lúc "
+                    + kg.batDau().format(GIO_NGAY) + " đã hủy vì chưa được lễ tân xác nhận trước giờ khám. "
+                    + "Vui lòng đặt lịch khác hoặc liên hệ quầy lễ tân.", "LUOT_KHAM", lk.getMaLK());
+        }
+        return ds.size();
+    }
+
+    static final String LY_DO_HUY_CHUA_DUYET = "Lễ tân chưa xác nhận trước giờ khám";
+
+    /** Kênh lễ tân đặt hộ: lịch được xác nhận ngay, không qua bước duyệt. */
+    static final List<String> KENH_LE_TAN = List.of("DIEN_THOAI", "TIN_NHAN", "TAI_QUAY");
+
+    static final String NHAC_CHECK_IN = "Vui lòng đến quầy lễ tân check-in trước giờ khám 15 phút, mang theo CCCD"
+            + " và thẻ BHYT nếu có.";
+
+    /** Báo bệnh nhân lịch đang chờ duyệt và báo mọi lễ tân có lịch mới cần xác nhận. */
+    private void baoChoDuyet(LuotKham lk, String gio) {
+        thongBao.benhNhan(lk.getMaBN(), "LICH_HEN", "Đã gửi yêu cầu đặt lịch", "Lịch hẹn " + lk.getMaLichHen()
+                + " lúc " + gio + " đang chờ lễ tân xác nhận. Bạn sẽ nhận thông báo khi lịch được xác nhận.",
+                "LUOT_KHAM", lk.getMaLK());
+        thongBao.vaiTro("LE_TAN", "LICH_HEN", "Lịch hẹn mới chờ xác nhận", "Lịch hẹn " + lk.getMaLichHen()
+                + " lúc " + gio + " cần xác nhận.", "LUOT_KHAM", lk.getMaLK());
+    }
+
+    /** BR05: quá giờ hẹn bấy nhiêu phút chưa check-in thì tự chuyển Vắng mặt. */
+    static final int PHUT_VANG_MAT = 30;
+
+    /** UC13.3 / BR05: quá giờ khám 30 phút chưa check-in -> Vắng mặt, báo bệnh nhân. */
     @Transactional
     public int tuDongVangMat() {
-        return tv.capNhat("""
-                UPDATE LuotKham lk JOIN KhungGio kg ON kg.MaKG = lk.MaKG SET lk.TrangThai = 'VANG_MAT'
-                WHERE lk.TrangThai = 'DA_XAC_NHAN' AND TIMESTAMP(kg.NgayKham, kg.GioBatDau) < ?""",
-                dongHo.bayGio().minusMinutes(30));
+        List<Map<String, Object>> ds = tv.ds("""
+                SELECT lk.MaLK, lk.MaBN, lk.MaLichHen, TIMESTAMP(kg.NgayKham, kg.GioBatDau) AS GioKham
+                FROM LuotKham lk JOIN KhungGio kg ON kg.MaKG = lk.MaKG
+                WHERE lk.TrangThai = 'DA_XAC_NHAN' AND TIMESTAMP(kg.NgayKham, kg.GioBatDau) < ? FOR UPDATE""",
+                dongHo.bayGio().minusMinutes(PHUT_VANG_MAT));
+        for (Map<String, Object> lk : ds) {
+            tv.capNhat("UPDATE LuotKham SET TrangThai = 'VANG_MAT' WHERE MaLK = ? AND TrangThai = 'DA_XAC_NHAN'",
+                    lk.get("MaLK"));
+            thongBao.benhNhan((Integer) lk.get("MaBN"), "LICH_HEN", "Lịch hẹn chuyển Vắng mặt",
+                    noiDungVangMat((String) lk.get("MaLichHen"), (LocalDateTime) lk.get("GioKham"), true),
+                    "LUOT_KHAM", (Integer) lk.get("MaLK"));
+        }
+        return ds.size();
+    }
+
+    /** Nội dung báo bệnh nhân khi lịch chuyển Vắng mặt (tự động sau 30 phút hoặc lễ tân đánh dấu). */
+    static String noiDungVangMat(String maLichHen, LocalDateTime gioKham, boolean tuDong) {
+        return "Lịch hẹn " + maLichHen + " lúc " + gioKham.format(GIO_NGAY) + " đã chuyển Vắng mặt"
+                + (tuDong ? " do quá " + PHUT_VANG_MAT + " phút chưa check-in" : "") + ". Nếu bạn vẫn muốn khám, "
+                + "vui lòng đến quầy lễ tân để được xếp khung giờ còn trống hoặc đặt lịch mới.";
     }
 
     /** Mô tả lịch hẹn cho nhật ký thao tác. */

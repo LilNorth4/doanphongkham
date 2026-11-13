@@ -12,6 +12,7 @@ import { CAM_XUC, taiCsv, TEN_CHU_DE_DANH_GIA, TEN_KHOA, TIEU_CHI_DANH_GIA } fro
 import { usePhien } from '@/lib/auth'
 import { XemDanhGia } from '@/pages/benh-nhan/DanhGiaCuaToi'
 import ChiTietTaiKhoan from '@/pages/quan-tri/ChiTietTaiKhoan'
+import { ChiTietLuot } from '@/pages/quan-tri/thong-ke/ChiTietThongKe'
 
 /** Màu ngữ nghĩa cho phần tiêu cực (đỏ lỗi của giao diện); phần tích cực dùng màu cột chung. */
 const MAU_TIEU_CUC = '#D92D20'
@@ -27,7 +28,8 @@ const NHANH: { ten: string; tu: () => Dayjs }[] = [
 /**
  * UC13.3: báo cáo phân tích đánh giá: điểm trung bình bác sĩ và 6 tiêu chí, tỉ lệ cảm xúc, xu hướng theo tháng,
  * chủ đề được nhắc tới (tích cực / tiêu cực) và đoạn tổng hợp tự động; chọn chủ đề để xem các đánh giá liên quan.
- * Bấm tên nhân viên hoặc một tháng để xem các đánh giá tương ứng; bấm tên người đánh giá để xem chi tiết tài khoản.
+ * Bấm một thẻ số liệu, một dòng nhân viên, một tháng (dòng hoặc cột biểu đồ) để xem danh sách đánh giá tương ứng;
+ * trong danh sách bấm "Xem lượt khám" để xem chi tiết lượt được đánh giá, bấm tên người đánh giá để xem tài khoản.
  */
 export default function BaoCaoDanhGia() {
   const { message } = App.useApp()
@@ -70,7 +72,8 @@ export default function BaoCaoDanhGia() {
     setDangPhanTich(true)
     try {
       const r = await api.phanTichDanhGia()
-      message.success(r.so_luong ? `Đã phân tích ${r.so_luong} đánh giá, góp ý` : 'Không còn nội dung chờ phân tích')
+      message.success(r.so_luong ? `Đã phân tích ${r.so_luong} đánh giá, góp ý${r.con_lai ? `; còn ${r.con_lai} sẽ được phân tích tiếp ở nền (mỗi giờ) hoặc bấm lại` : ''}`
+        : r.con_lai ? `Còn ${r.con_lai} nội dung chờ phân tích, bấm lại để tiếp tục` : 'Không còn nội dung chờ phân tích')
       tai()
     } catch (e) {
       message.error(e instanceof LoiApi ? e.message : 'Không phân tích được')
@@ -93,7 +96,7 @@ export default function BaoCaoDanhGia() {
 
   const cotBacSi: TableColumnsType<BaoCao['BacSi'][number]> = [
     { title: 'Nhân viên', key: 'bs', render: (_, r) => <div>
-      <Typography.Link onClick={() => xemNhanVien(r)}>{r.HoTen}</Typography.Link><div><Typography.Text type="secondary" style={{ fontSize: 12 }}>{boPhan(r)}</Typography.Text></div></div> },
+      <Typography.Link>{r.HoTen}</Typography.Link><div><Typography.Text type="secondary" style={{ fontSize: 12 }}>{boPhan(r)}</Typography.Text></div></div> },
     { title: 'Số đánh giá', dataIndex: 'SoDanhGia', align: 'right' },
     { title: 'Điểm TB', dataIndex: 'DiemBacSi', align: 'right', render: (v) => `${so2(v)} ★` },
     { title: 'Tiêu cực', dataIndex: 'TieuCuc', align: 'right' },
@@ -149,8 +152,16 @@ export default function BaoCaoDanhGia() {
               action={<Button size="small" icon={<ExperimentOutlined />} loading={dangPhanTich} onClick={phanTich}>Phân tích ngay</Button>} />
           )}
           <Row gutter={[16, 16]}>
-            <Col xs={12} md={6}><Card><Statistic title="Số đánh giá" value={tong} loading={dangTai} /></Card></Col>
-            <Col xs={12} md={6}><Card><Statistic title="Điểm bác sĩ TB" value={so2(t!.DiemBacSi)} suffix="/ 5" /></Card></Col>
+            <Col xs={12} md={6}>
+              <Card hoverable onClick={() => setXem({ tieuDe: 'Tất cả đánh giá trong kỳ' })}>
+                <Statistic title="Số đánh giá" value={tong} loading={dangTai} />
+              </Card>
+            </Col>
+            <Col xs={12} md={6}>
+              <Card hoverable onClick={() => setXem({ tieuDe: 'Tất cả đánh giá trong kỳ' })}>
+                <Statistic title="Điểm bác sĩ TB" value={so2(t!.DiemBacSi)} suffix="/ 5" />
+              </Card>
+            </Col>
             <Col xs={12} md={6}>
               <Card hoverable onClick={() => setXem({ tieuDe: 'Đánh giá tích cực', cam_xuc: 'TICH_CUC' })}>
                 <Statistic title="Tích cực" value={phanTram(t!.TichCuc, tong)} suffix="%" />
@@ -237,7 +248,8 @@ export default function BaoCaoDanhGia() {
           </Row>
 
           <Card title="Xu hướng theo tháng">
-            <BieuDoCot tieuDe="Số đánh giá theo tháng" duLieu={kq.TheoThang.map((m) => ({
+            <BieuDoCot tieuDe="Số đánh giá theo tháng" onBam={(i) => kq.TheoThang[i] && xemThang(kq.TheoThang[i].Thang)}
+              duLieu={kq.TheoThang.map((m) => ({
               nhan: dayjs(`${m.Thang}-01`).format('MM/YYYY'), giaTri: Number(m.SoDanhGia),
               chuThich: `Bác sĩ ${so2(m.DiemBacSi)}★ · dịch vụ ${so2(m.DiemDichVu)}★ · ${phanTram(m.TichCuc, m.SoDanhGia)}% tích cực`,
             }))} />
@@ -255,7 +267,8 @@ export default function BaoCaoDanhGia() {
 
           <Card title="Theo bác sĩ">
             <Table size="small" rowKey="MaNV" columns={cotBacSi} dataSource={kq.BacSi} pagination={{ pageSize: 10, hideOnSinglePage: true }}
-              scroll={{ x: 480 }} />
+              scroll={{ x: 480 }} rowClassName="dong-bam-duoc"
+              onRow={(r) => ({ onClick: () => xemNhanVien(r), title: 'Xem các đánh giá về nhân viên này' })} />
           </Card>
         </>
       )}
@@ -275,6 +288,7 @@ export default function BaoCaoDanhGia() {
 function DsDanhGia({ loc, onXemTk }: { loc: Parameters<typeof api.dsDanhGia>[0]; onXemTk?: (maTk: number) => void }) {
   const { message } = App.useApp()
   const [ds, setDs] = useState<DanhGia[] | null>(null)
+  const [maLk, setMaLk] = useState<number | null>(null)
   const khoa = JSON.stringify(loc)
   useEffect(() => {
     api.dsDanhGia(JSON.parse(khoa)).then(setDs).catch((e) => message.error(e instanceof LoiApi ? e.message : 'Không tải được'))
@@ -282,6 +296,8 @@ function DsDanhGia({ loc, onXemTk }: { loc: Parameters<typeof api.dsDanhGia>[0];
   if (!ds) return <Skeleton active />
   if (!ds.length) return <Empty description="Không có đánh giá" />
   return (
+    <>
+    <Typography.Text type="secondary">{ds.length} đánh giá</Typography.Text>
     <List dataSource={ds} renderItem={(d) => (
       <List.Item style={{ display: 'block' }}>
         <XemDanhGia d={d} hienBenhNhan onXemTk={onXemTk} />
@@ -289,8 +305,11 @@ function DsDanhGia({ loc, onXemTk }: { loc: Parameters<typeof api.dsDanhGia>[0];
           {d.CamXuc && <Typography.Text type={d.CamXuc === 'TIEU_CUC' ? 'danger' : 'secondary'} style={{ fontSize: 12 }}>
             {CAM_XUC[d.CamXuc].ten}</Typography.Text>}
           {(d.ChuDe ?? []).map((c) => <Typography.Text key={c} type="secondary" style={{ fontSize: 12 }}>· {TEN_CHU_DE_DANH_GIA[c] ?? c}</Typography.Text>)}
+          {d.MaLK && <Typography.Link style={{ fontSize: 12 }} onClick={() => setMaLk(d.MaLK)}>· Xem lượt khám</Typography.Link>}
         </Space>
       </List.Item>
     )} />
+    <ChiTietLuot maLk={maLk} onClose={() => setMaLk(null)} />
+    </>
   )
 }

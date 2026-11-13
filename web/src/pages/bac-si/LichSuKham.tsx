@@ -1,16 +1,14 @@
 import { EyeOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
-import { App, Button, Card, DatePicker, Descriptions, Empty, Flex, Input, Space, Table, Tag, Typography, type TableProps } from 'antd'
-import dayjs, { type Dayjs } from 'dayjs'
+import { App, Button, Card, Descriptions, Empty, Flex, Input, Space, Table, Tag, Typography, type TableProps } from 'antd'
+import dayjs from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useManHinhNho } from '@/hooks/manHinh'
 import { api, LoiApi, type LuotDaKham } from '@/lib/api'
 import { TEN_LOAI_DV, TRANG_THAI_PHIEU_CLS, tuoi } from '@/lib/hangSo'
 import { dangGhepChu } from '@/lib/boGo'
+import BoLocThoiGian, { khoangTheoCheDo, type KhoangNgay } from '@/components/BoLocThoiGian'
 
-type KhoangNgay = [Dayjs | null, Dayjs | null] | null
-
-const SO_NGAY_MAC_DINH = 30
 const tenGioiTinh = (g: LuotDaKham['GioiTinh']) => (g === 'NAM' ? 'Nam' : g === 'NU' ? 'Nữ' : '—')
 
 /** Đơn thuốc và chỉ định cận lâm sàng của một lượt, hiện khi mở rộng dòng. */
@@ -57,7 +55,7 @@ export default function LichSuKham() {
   const nho = useManHinhNho()
   const { message } = App.useApp()
   const navigate = useNavigate()
-  const [khoang, setKhoang] = useState<KhoangNgay>([dayjs().subtract(SO_NGAY_MAC_DINH, 'day'), dayjs()])
+  const [khoang, setKhoang] = useState<KhoangNgay>(khoangTheoCheDo('THANG'))
   const [tuKhoa, setTuKhoa] = useState('')
   const [ds, setDs] = useState<LuotDaKham[]>([])
   const [dangTai, setDangTai] = useState(false)
@@ -111,8 +109,7 @@ export default function LichSuKham() {
   return (
     <Card title="Lịch sử khám" extra={<Typography.Text type="secondary">{ds.length} lượt</Typography.Text>}>
       <Flex wrap gap={12} style={{ marginBottom: 16 }}>
-        <DatePicker.RangePicker value={khoang} onChange={setKhoang} format="DD/MM/YYYY"
-          placeholder={['Từ ngày', 'Đến ngày']} style={{ width: nho ? '100%' : 280 }} />
+        <BoLocThoiGian macDinh="THANG" onChange={setKhoang} />
         <Space.Compact style={{ width: nho ? '100%' : 360 }}>
           <Input allowClear placeholder="Tên, số điện thoại, mã lịch hẹn" value={tuKhoa}
             onChange={(e) => setTuKhoa(e.target.value)} onPressEnter={(e) => { if (!dangGhepChu(e)) tai(tuKhoa) }} />

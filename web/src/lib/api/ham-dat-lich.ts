@@ -9,7 +9,8 @@ export const apiDatLich = {
   // Đặt lịch: tra cứu chung
   dsBacSi: (ma_ck?: number) => goi<BacSi[]>(`/dat-lich/bac-si${query({ ma_ck })}`),
   ngayTrong: (loc: { ma_ck?: number; ma_bs?: number }) => goi<NgayTrong[]>(`/dat-lich/ngay-trong${query(loc)}`),
-  khungGio: (loc: { ngay: string; ma_ck?: number; ma_bs?: number; vang_lai?: boolean; ma_bn?: number; bo_qua?: number }) =>
+  khungGio: (loc: { ngay: string; ma_ck?: number; ma_bs?: number; vang_lai?: boolean; ma_bn?: number; bo_qua?: number;
+    kem_khong_trong?: boolean }) =>
     goi<KhungGio[]>(`/dat-lich/khung-gio${query(loc)}`),
 
   // Bệnh nhân

@@ -114,7 +114,8 @@ public class DanhGiaController {
     @PostMapping("/phan-tich")
     @CanQuyen(XEM)
     public Map<String, Object> phanTich() {
-        return Map.of("so_luong", baoCao.phanTich());
+        var kq = baoCao.phanTichNgay();
+        return Map.of("so_luong", kq.soLuong(), "con_lai", kq.conLai());
     }
 
     private static void kiemTraKhoang(LocalDate tu, LocalDate den) {

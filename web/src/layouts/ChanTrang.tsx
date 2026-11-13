@@ -76,8 +76,8 @@ export default function ChanTrang() {
           <nav aria-label="Chuyên khoa">
             <h3>Chuyên khoa</h3>
             <ul>
-              {dsCk.slice(0, 6).map((ck) => (
-                <li key={ck.MaCK}>{laBenhNhan ? <Link to="/dat-lich">{ck.TenCK}</Link> : <span>{ck.TenCK}</span>}</li>
+              {dsCk.map((ck) => (
+                <li key={ck.MaCK}>{laBenhNhan ? <Link to={`/dat-lich?ma_ck=${ck.MaCK}`}>{ck.TenCK}</Link> : <span>{ck.TenCK}</span>}</li>
               ))}
             </ul>
           </nav>

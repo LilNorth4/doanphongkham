@@ -9,6 +9,7 @@ export interface GiaTriForm {
   chieu_cao?: number | null
   trieu_chung?: string
   kham_lam_sang?: string
+  chan_doan_so_bo?: string
   ma_icd?: string | null
   chan_doan?: string
   loi_dan?: string

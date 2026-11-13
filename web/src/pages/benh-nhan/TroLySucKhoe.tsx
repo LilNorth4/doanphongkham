@@ -17,7 +17,8 @@ export default function TroLySucKhoe() {
     return maLk ? { maLk, maBn: Number(thamSo.get('ma_bn')) || undefined } : undefined
   })
   return (
-    <Card styles={{ body: { padding: 0 } }}>
+    // Khung vừa khít màn hình (trừ thanh đầu trang): ô nhập luôn ở đáy, khỏi phải cuộn cả trang mới gõ được
+    <Card className="trang-tro-ly" styles={{ body: { padding: 0 } }}>
       <KhungChatTroLy luotGiaiThich={luot} />
     </Card>
   )

@@ -22,6 +22,7 @@ import vn.vietbac.phongkham.chung.DongHo;
 import vn.vietbac.phongkham.chung.KhongTimThay;
 import vn.vietbac.phongkham.chung.LoiNghiepVu;
 import vn.vietbac.phongkham.chung.LoiQuyen;
+import vn.vietbac.phongkham.chung.TimIcd;
 import vn.vietbac.phongkham.chung.TruyVan;
 
 /**
@@ -69,7 +70,8 @@ public class KhamBenhService {
     }
 
     public record CapNhatHoSo(Integer mach, String huyetAp, BigDecimal nhietDo, BigDecimal canNang, BigDecimal chieuCao,
-                              String trieuChung, String khamLamSang, String maICD, String chanDoan, String loiDan,
+                              String trieuChung, String khamLamSang, String chanDoanSoBo, String maICD, String chanDoan,
+                              String loiDan,
                               LocalDate ngayTaiKham, List<ThuocKe> donThuoc) {
     }
 
@@ -232,14 +234,14 @@ public class KhamBenhService {
         if (!"DANG_KHAM".equals(lk.get("TrangThai"))) {
             throw new LoiNghiepVu("Chỉ ghi hồ sơ khi bệnh nhân đang được khám");
         }
-        Map<String, Object> hs = tv.mot("SELECT MaHSBA, TrangThai FROM HoSoBenhAn WHERE MaLK = ? FOR UPDATE", maLK);
+        Map<String, Object> hs = tv.mot("SELECT MaHSBA, TrangThai, MaICD FROM HoSoBenhAn WHERE MaLK = ? FOR UPDATE", maLK);
         if (hs == null || "HOAN_TAT".equals(hs.get("TrangThai"))) {
             throw new LoiNghiepVu("Hồ sơ đã hoàn tất, chỉ được bổ sung ghi chú");
         }
         Integer maHSBA = (Integer) hs.get("MaHSBA");
         String icd = rong(b.maICD());
-        if (icd != null && tv.dem("SELECT COUNT(*) FROM BenhICD WHERE MaICD = ? AND TrangThai = 'HOAT_DONG'", icd) == 0) {
-            throw new LoiNghiepVu("Mã ICD " + icd + " không có trong danh mục");
+        if (icd != null && !icd.equals(hs.get("MaICD"))) {
+            kiemTraChonIcd(maLK, icd);
         }
         String huyetAp = rong(b.huyetAp());
         if (huyetAp != null && !huyetAp.matches("\\d{2,3}/\\d{2,3}")) {
@@ -256,10 +258,10 @@ public class KhamBenhService {
         }
         tv.capNhat("""
                 UPDATE HoSoBenhAn SET Mach = ?, HuyetAp = ?, NhietDo = ?, CanNang = ?, ChieuCao = ?, TrieuChung = ?,
-                       KhamLamSang = ?, MaICD = ?, ChanDoan = ?, LoiDan = ?, NgayTaiKham = ?
+                       KhamLamSang = ?, ChanDoanSoBo = ?, MaICD = ?, ChanDoan = ?, LoiDan = ?, NgayTaiKham = ?
                 WHERE MaHSBA = ?""",
                 b.mach(), huyetAp, b.nhietDo(), b.canNang(), b.chieuCao(), rong(b.trieuChung()), rong(b.khamLamSang()),
-                icd, rong(b.chanDoan()), rong(b.loiDan()), b.ngayTaiKham(), maHSBA);
+                rong(b.chanDoanSoBo()), icd, rong(b.chanDoan()), rong(b.loiDan()), b.ngayTaiKham(), maHSBA);
         if (b.donThuoc() != null) {
             if (!duocKeDon) {
                 throw new LoiQuyen("Bạn không có quyền kê đơn thuốc");
@@ -271,6 +273,20 @@ public class KhamBenhService {
             luuDonThuoc(maHSBA, (Integer) lk.get("MaBN"), b.donThuoc());
         }
         ghiTruyCap(maTK, maHSBA, "CAP_NHAT");
+    }
+
+    /**
+     * Mã ICD là chẩn đoán xác định, chỉ chọn ở bước kết luận: không còn chờ kết quả CLS và (nếu có CLS) bác sĩ đã
+     * xác nhận kết quả. Trước đó bác sĩ ghi chẩn đoán sơ bộ bằng chữ.
+     */
+    private void kiemTraChonIcd(Integer maLK, String icd) {
+        if (tv.dem("SELECT COUNT(*) FROM BenhICD WHERE MaICD = ? AND TrangThai = 'HOAT_DONG'", icd) == 0) {
+            throw new LoiNghiepVu("Mã ICD " + icd + " không có trong danh mục");
+        }
+        if (lyDoChuaKeDon(maLK) != null) {
+            throw new LoiNghiepVu("Mã ICD chọn khi kết luận, sau khi có đủ kết quả cận lâm sàng và bạn xác nhận. "
+                    + "Hiện ghi chẩn đoán sơ bộ trước");
+        }
     }
 
     /** BR35: cảnh báo dị ứng (mức cao) và trùng hoạt chất (mức thường) cho các thuốc đang kê, chưa lưu. */
@@ -371,10 +387,12 @@ public class KhamBenhService {
                 JOIN ChiTietDonThuoc ct ON ct.MaDon = d.MaDon WHERE hs.MaLK = ?""", maLK) > 0) {
             throw new LoiNghiepVu("Đã kê đơn thuốc: hãy xóa đơn rồi mới chỉ định cận lâm sàng, kê lại sau khi có kết quả");
         }
-        Map<String, Object> hs = tv.mot("SELECT ChanDoan, MaICD FROM HoSoBenhAn WHERE MaLK = ?", maLK);
-        String chanDoanSoBo = hs == null ? null : rong((String) hs.get("ChanDoan"));
+        // Chỉ cần chẩn đoán sơ bộ bằng chữ, chưa cần mã ICD (có khi phải có kết quả CLS mới khẳng định được)
+        Map<String, Object> hs = tv.mot("SELECT ChanDoanSoBo, ChanDoan FROM HoSoBenhAn WHERE MaLK = ?", maLK);
+        String chanDoanSoBo = hs == null ? null
+                : rong(hs.get("ChanDoanSoBo") != null ? (String) hs.get("ChanDoanSoBo") : (String) hs.get("ChanDoan"));
         if (chanDoanSoBo == null) {
-            throw new LoiNghiepVu("Ghi chẩn đoán sơ bộ (mục Chẩn đoán) và lưu trước khi chỉ định");
+            throw new LoiNghiepVu("Ghi chẩn đoán sơ bộ và lưu trước khi chỉ định cận lâm sàng");
         }
         boolean coBhyt = "HOP_LE".equals(lk.get("TrangThaiBHYT"));
         int mucHuong = coBhyt && lk.get("MucHuong") instanceof Number n ? n.intValue() : 0;
@@ -407,8 +425,8 @@ public class KhamBenhService {
             kq.add(((Number) tv.giaTri("SELECT LAST_INSERT_ID()")).intValue());
         }
         tv.capNhat("UPDATE LuotKham SET TrangThai = 'CHO_CLS' WHERE MaLK = ?", maLK);
-        // Có phiếu mới: kết quả phải được xác nhận lại trước khi kê đơn
-        tv.capNhat("UPDATE HoSoBenhAn SET ThoiDiemXacNhanCls = NULL WHERE MaLK = ?", maLK);
+        // Có phiếu mới: kết quả phải được xác nhận lại trước khi kê đơn; mã ICD chọn lại khi kết luận
+        tv.capNhat("UPDATE HoSoBenhAn SET ThoiDiemXacNhanCls = NULL, MaICD = NULL WHERE MaLK = ?", maLK);
         List<Map<String, Object>> loTrinhMoi = loTrinh.sapXep(maLK);       // UC15.5: gợi ý thứ tự theo BR18
         nhatKy.ghi(maTK, "CHI_DINH_CLS", "LuotKham", maLK, lk.get("MaLichHen") + ": " + kq.size() + " dịch vụ");
         thongBao.benhNhan((Integer) lk.get("MaBN"), "CHI_DINH_CLS", "Chỉ định cận lâm sàng",
@@ -457,11 +475,9 @@ public class KhamBenhService {
         if (!"DANG_KHAM".equals(lk.get("TrangThai"))) {
             throw new LoiNghiepVu("Chỉ hoàn tất khi bệnh nhân đang được khám");
         }
-        Map<String, Object> hs = tv.mot(
-                "SELECT MaHSBA, ChanDoan, MaICD, NgayTaiKham FROM HoSoBenhAn WHERE MaLK = ? FOR UPDATE", maLK);
-        if (hs == null || rong((String) hs.get("ChanDoan")) == null) {
-            throw new LoiNghiepVu("Vui lòng ghi chẩn đoán và lưu hồ sơ trước khi hoàn tất");
-        }
+        Map<String, Object> hs = tv.mot("""
+                SELECT hs.MaHSBA, hs.ChanDoan, hs.MaICD, hs.NgayTaiKham, icd.TenBenh
+                FROM HoSoBenhAn hs LEFT JOIN BenhICD icd ON icd.MaICD = hs.MaICD WHERE hs.MaLK = ? FOR UPDATE""", maLK);
         if (tv.dem("SELECT COUNT(*) FROM PhieuChiDinh WHERE MaLK = ? AND TrangThai IN (?)", maLK, PHIEU_CHUA_XONG) > 0) {
             throw new LoiNghiepVu("Còn phiếu cận lâm sàng chưa có kết quả, hãy chờ kết quả hoặc hủy phiếu");
         }
@@ -469,12 +485,19 @@ public class KhamBenhService {
         if (chuaXacNhan != null) {
             throw new LoiNghiepVu(chuaXacNhan);
         }
+        // Kết luận: chẩn đoán xác định phải có mã ICD-10 (bệnh nhẹ dùng nhóm tổn thương nông / triệu chứng / Z)
+        if (hs == null || hs.get("MaICD") == null) {
+            throw new LoiNghiepVu("Vui lòng chọn mã ICD-10 cho chẩn đoán xác định và lưu hồ sơ trước khi hoàn tất");
+        }
         LocalDateTime bayGio = dongHo.bayGio();
         Integer maHSBA = (Integer) hs.get("MaHSBA");
-        tv.capNhat("UPDATE HoSoBenhAn SET TrangThai = 'HOAN_TAT', NgayHoanTat = ? WHERE MaHSBA = ?", bayGio, maHSBA);
+        // Không ghi diễn giải riêng thì chẩn đoán xác định lấy theo tên bệnh của mã ICD
+        String chanDoan = rong((String) hs.get("ChanDoan")) != null ? (String) hs.get("ChanDoan") : (String) hs.get("TenBenh");
+        tv.capNhat("UPDATE HoSoBenhAn SET TrangThai = 'HOAN_TAT', NgayHoanTat = ?, ChanDoan = ? WHERE MaHSBA = ?",
+                bayGio, chanDoan, maHSBA);
         tv.capNhat("UPDATE LuotKham SET TrangThai = 'HOAN_THANH', ThoiDiemKetThucKham = ? WHERE MaLK = ?", bayGio, maLK);
         ghiTruyCap(maTK, maHSBA, "CAP_NHAT");
-        nhatKy.ghi(maTK, "HOAN_TAT_KHAM", "LuotKham", maLK, lk.get("MaLichHen") + " - " + hs.get("ChanDoan"));
+        nhatKy.ghi(maTK, "HOAN_TAT_KHAM", "LuotKham", maLK, lk.get("MaLichHen") + " - " + hs.get("MaICD") + " " + chanDoan);
         String taiKham = hs.get("NgayTaiKham") instanceof LocalDate d
                 ? " Hẹn tái khám ngày " + d.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) + "." : "";
         thongBao.benhNhan((Integer) lk.get("MaBN"), "HOAN_TAT_KHAM", "Đã hoàn tất lượt khám",
@@ -552,13 +575,9 @@ public class KhamBenhService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> timICD(String tuKhoa) {
-        String k = rong(tuKhoa);
-        if (k == null) {
-            return tv.ds("SELECT MaICD, TenBenh FROM BenhICD WHERE TrangThai = 'HOAT_DONG' ORDER BY MaICD LIMIT 50");
-        }
-        return tv.ds("""
-                SELECT MaICD, TenBenh FROM BenhICD WHERE TrangThai = 'HOAT_DONG' AND (MaICD LIKE ? OR TenBenh LIKE ?)
-                ORDER BY MaICD LIMIT 50""", k + "%", "%" + k + "%");
+        // Tìm theo mã hoặc tên bệnh không cần gõ dấu (VD "xay xuoc", "dau dau")
+        return TimIcd.loc(tv.ds("SELECT MaICD, TenBenh FROM BenhICD WHERE TrangThai = 'HOAT_DONG' ORDER BY MaICD"),
+                tuKhoa, 50);
     }
 
     @Transactional(readOnly = true)

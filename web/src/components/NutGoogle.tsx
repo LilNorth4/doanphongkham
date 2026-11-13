@@ -46,10 +46,12 @@ type Props = {
   onCredential: (credential: string) => void
   /** Gọi khi phòng khám đã bật Google (có Client ID) và nút đã hiện */
   onSanSang?: () => void
+  /** Hình dáng nút (chỉ giao diện): mặc định bo tròn hai đầu; trang đăng nhập dùng khung chữ nhật bo góc */
+  hinhDang?: 'pill' | 'rectangular'
 }
 
 /** Nút Google chính chủ; phòng khám chưa cấu hình GOOGLE_CLIENT_ID thì không hiện gì. */
-export default function NutGoogle({ kieu, onCredential, onSanSang }: Props) {
+export default function NutGoogle({ kieu, onCredential, onSanSang, hinhDang = 'pill' }: Props) {
   const khung = useRef<HTMLDivElement>(null)
   const goiLai = useRef(onCredential)
   const sanSang = useRef(onSanSang)
@@ -74,13 +76,13 @@ export default function NutGoogle({ kieu, onCredential, onSanSang }: Props) {
       })
       el.replaceChildren() // hiệu ứng chạy lại (đổi trang nhanh) không vẽ chồng thêm một nút nữa
       window.google.accounts.id.renderButton(el, {
-        type: 'standard', theme: 'outline', size: 'large', shape: 'pill', text: kieu,
+        type: 'standard', theme: 'outline', size: 'large', shape: hinhDang, text: kieu,
         logo_alignment: 'center', locale: 'vi', width: Math.min(el.clientWidth || RONG_TOI_DA, RONG_TOI_DA),
       })
       sanSang.current?.()
     }).catch(() => { if (!huy) setLoi(true) })
     return () => { huy = true }
-  }, [kieu])
+  }, [kieu, hinhDang])
 
   if (loi) return null
   return <div ref={khung} style={{ display: 'flex', justifyContent: 'center', width: '100%' }} />

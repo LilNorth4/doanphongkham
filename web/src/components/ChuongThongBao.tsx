@@ -43,6 +43,9 @@ export default function ChuongThongBao() {
       if (nguoiDung?.Quyen.includes('THANH_TOAN.THU')) return '/le-tan/thanh-toan'
     }
     if (tb.LoaiDoiTuong === 'CA_LAM_VIEC') return tb.MaDoiTuong ? `/lich-lam-viec?ca=${tb.MaDoiTuong}` : '/lich-lam-viec'
+    if (tb.LoaiDoiTuong === 'YEU_CAU_DOI_CA') {
+      return nguoiDung?.Quyen.includes('LICH_LV.QUAN_LY') ? '/lich-lam-viec/duyet' : '/lich-lam-viec/dang-ky?tab=nghi-doi'
+    }
     if (tb.LoaiDoiTuong === 'DANG_KY_CA') {
       return nguoiDung?.Quyen.includes('LICH_LV.QUAN_LY') ? '/lich-lam-viec/duyet' : '/lich-lam-viec/dang-ky'
     }

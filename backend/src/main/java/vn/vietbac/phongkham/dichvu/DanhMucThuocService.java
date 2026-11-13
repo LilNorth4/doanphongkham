@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.vietbac.phongkham.chung.DongHo;
 import vn.vietbac.phongkham.chung.LoiNghiepVu;
+import vn.vietbac.phongkham.chung.TimIcd;
 import vn.vietbac.phongkham.chung.TruyVan;
 import static vn.vietbac.phongkham.dichvu.DanhMucService.*;
 
@@ -106,10 +107,7 @@ public class DanhMucThuocService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> dsICD(String tuKhoa) {
-        String k = rong(tuKhoa);
-        return k == null ? tv.ds("SELECT MaICD, TenBenh, TrangThai FROM BenhICD ORDER BY MaICD")
-                : tv.ds("SELECT MaICD, TenBenh, TrangThai FROM BenhICD WHERE MaICD LIKE ? OR TenBenh LIKE ? ORDER BY MaICD",
-                        k + "%", "%" + k + "%");
+        return TimIcd.loc(tv.ds("SELECT MaICD, TenBenh, TrangThai FROM BenhICD ORDER BY MaICD"), tuKhoa, Integer.MAX_VALUE);
     }
 
     @Transactional

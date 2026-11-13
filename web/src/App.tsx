@@ -62,6 +62,9 @@ type RouteItem = {
 const publicRoutes: RouteItem[] = [
   // Ai cũng xem được, kể cả đã đăng nhập
   { path: '/gioi-thieu', element: <GioiThieu /> },
+  // VNPay đưa người dùng về đây (vnp_ReturnUrl = phongkham.dia-chi-web + /thanh-toan/vnpay). Không bắt đăng nhập:
+  // người trả có thể dùng điện thoại chưa đăng nhập (quét mã QR thu ngân đưa); máy chủ kiểm chữ ký VNPay
+  { path: '/thanh-toan/vnpay', element: <div style={{ maxWidth: 720, margin: '48px auto', padding: '0 16px' }}><KetQuaVNPay /></div> },
   // Chế độ thử: đóng vai khách nhắn tin đặt lịch qua Zalo / Messenger
   { path: '/dang-nhap', element: <ChiKhach><DangNhap /></ChiKhach> },
   { path: '/dang-ky', element: <ChiKhach><DangKy /></ChiKhach> },
@@ -83,8 +86,6 @@ const privateRoutes: RouteItem[] = [
   { path: '/tro-ly', element: <CanDangNhap quyen="AI.TU_VAN"><TroLySucKhoe /></CanDangNhap> },
   // MoMo đưa người dùng về đây sau khi thanh toán (phongkham.dia-chi-web + /thanh-toan/momo)
   { path: '/thanh-toan/momo', element: <KetQuaMoMo /> },
-  // VNPay đưa người dùng về đây (vnp_ReturnUrl = phongkham.dia-chi-web + /thanh-toan/vnpay)
-  { path: '/thanh-toan/vnpay', element: <KetQuaVNPay /> },
   { path: '/le-tan/lich-hen', element: <CanDangNhap quyen="LICH_HEN.DUYET"><QuanLyLichHen /></CanDangNhap> },
   { path: '/le-tan/dat-lich', element: <CanDangNhap quyen={['LICH_HEN.DUYET', 'LICH_HEN.DAT_HO']}><DatLichHo /></CanDangNhap> },
   { path: '/man-hinh-goi-so', element: <CanDangNhap quyen={['LICH_HEN.DUYET', 'KHAM.THUC_HIEN', 'CLS.THUC_HIEN']}><ManHinhGoiSo /></CanDangNhap> },

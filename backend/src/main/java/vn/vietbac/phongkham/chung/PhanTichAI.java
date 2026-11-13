@@ -97,6 +97,11 @@ public class PhanTichAI {
 
     /** loai: "Đánh giá sau khám", "Khiếu nại"...; diemTB: trung bình số sao, null nếu không chấm. */
     public Optional<PhanTichCamXuc.KetQua> phanTich(String loai, String vanBan, Double diemTB) {
+        return phanTich(loai, vanBan, diemTB, null);
+    }
+
+    /** choToiDa: thời gian chờ tối đa mô hình trên máy chủ (null = mặc định); quá hạn thì trả rỗng để dùng luật. */
+    public Optional<PhanTichCamXuc.KetQua> phanTich(String loai, String vanBan, Double diemTB, java.time.Duration choToiDa) {
         if (vanBan == null || vanBan.isBlank()) {
             return Optional.empty();
         }
@@ -111,8 +116,9 @@ public class PhanTichAI {
         if (!ollama.sanSang()) {
             return Optional.empty();
         }
-        return ollama.json(List.of(Map.of("role", "system", "content", HUONG_DAN), Map.of("role", "user", "content", noiDung)),
-                        LUOC_DO)
+        List<Map<String, String>> tinNhan = List.of(Map.of("role", "system", "content", HUONG_DAN),
+                Map.of("role", "user", "content", noiDung));
+        return (choToiDa == null ? ollama.json(tinNhan, LUOC_DO) : ollama.json(tinNhan, LUOC_DO, choToiDa))
                 .flatMap(this::docKetQua)
                 .map(kq -> doiChieuLuat(kq, vanBan, diemTB));
     }

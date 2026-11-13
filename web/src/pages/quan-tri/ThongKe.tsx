@@ -7,9 +7,13 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import BieuDoCot from '@/components/BieuDoCot'
-import { api, LoiApi, type BacSi, type ChuyenKhoa, type DongThongKe, type KenhDat, type KetQuaThongKe, type LoaiThongKe, type TongQuan } from '@/lib/api'
+import {
+  api, LoiApi, type BacSi, type ChuyenKhoa, type DongThongKe, type KenhDat, type KetQuaThongKe, type LoaiThongKe,
+  type NhomTrangThaiThongKe, type TongQuan,
+} from '@/lib/api'
 import { taiCsv, TEN_HINH_THUC, TEN_KENH, tien } from '@/lib/hangSo'
 import { inTrang, thoat } from '@/lib/in'
+import NganChiTietThongKe, { type XemThongKe } from './thong-ke/ChiTietThongKe'
 import GioDongKhach from './thong-ke/GioDongKhach'
 import { gopTheoKy, nhanKy, TEN_KY, type CachGop, type Ky } from './thong-ke/gopKy'
 
@@ -64,6 +68,26 @@ const NHOM: Partial<Record<LoaiThongKe, [keyof KetQuaThongKe, string, (v: unknow
   DOANH_THU: [['TheoHinhThuc', 'Hình thức', (v) => (v ? TEN_HINH_THUC[v as 'TIEN_MAT'] ?? String(v) : '—')]],
   HUY_VANG: [['TheoKenh', 'Kênh đặt', (v) => TEN_KENH[v as KenhDat] ?? String(v)]],
   THOI_GIAN_CHO: [['TheoBacSi', 'Bác sĩ', String]],
+}
+
+/** Cột số liệu -> nhóm trạng thái khi bấm vào ô để xem danh sách lượt khám (cột không có thì xem tất cả). */
+const NHOM_COT: Record<string, NhomTrangThaiThongKe> = {
+  HoanThanh: 'HOAN_THANH', DangXuLy: 'DANG_XU_LY', ChuaDen: 'CHUA_DEN', DaHuy: 'DA_HUY', VangMat: 'VANG_MAT',
+  CoBHYT: 'CO_BHYT', TiLeHuy: 'DA_HUY', TiLeVang: 'VANG_MAT', PhutKhamTB: 'HOAN_THANH',
+}
+
+/** Cách chọn thời gian: khoảng tự chọn, một ngày, một tháng hoặc một năm. */
+type CheDoNgay = 'khoang' | 'ngay' | 'thang' | 'nam'
+const CHE_DO_NGAY: { value: CheDoNgay; label: string }[] = [
+  { value: 'khoang', label: 'Khoảng ngày' }, { value: 'ngay', label: 'Một ngày' },
+  { value: 'thang', label: 'Một tháng' }, { value: 'nam', label: 'Một năm' },
+]
+/** Khoảng ngày của một ngày / tháng / năm, không vượt quá hôm nay. */
+const khoangCua = (d: Dayjs, cheDo: Exclude<CheDoNgay, 'khoang'>): [Dayjs, Dayjs] => {
+  if (cheDo === 'ngay') return [d.startOf('day'), d.startOf('day')]
+  const don = cheDo === 'thang' ? 'month' : 'year'
+  const cuoi = d.endOf(don)
+  return [d.startOf(don), cuoi.isAfter(dayjs(), 'day') ? dayjs() : cuoi]
 }
 
 const NHANH: { ten: string; tu: () => Dayjs }[] = [
@@ -156,6 +180,9 @@ function ThongKeTheoTieuChi() {
   const [dangTai, setDangTai] = useState(false)
   const [dsCk, setDsCk] = useState<ChuyenKhoa[]>([])
   const [dsBs, setDsBs] = useState<BacSi[]>([])
+  const [cheDo, setCheDo] = useState<CheDoNgay>('khoang')
+  // Ngăn chi tiết khi bấm một dòng / ô / cột biểu đồ
+  const [xem, setXem] = useState<XemThongKe | null>(null)
 
   useEffect(() => {
     api.dsChuyenKhoa().then(setDsCk).catch(() => {})
@@ -196,8 +223,64 @@ function ThongKeTheoTieuChi() {
     theoBacSi
       ? { title: 'Bác sĩ', key: 'bs', fixed: 'left', render: (_, r) => <div>{r.BacSi}<div><Typography.Text type="secondary" style={{ fontSize: 12 }}>{r.TenCK}</Typography.Text></div></div> }
       : { title: ky === 'ngay' ? 'Ngày' : ky === 'tuan' ? 'Tuần' : 'Tháng', key: 'ky', fixed: 'left', render: (_, r) => nhan(r).day },
-    ...cot.map((c) => ({ title: c.ten, key: c.khoa, align: 'right' as const, render: (_: unknown, r: DongThongKe) => dinh(r[c.khoa], c.kieu) })),
-  ], [cot, theoBacSi, ky, nhan])
+    ...cot.map((c) => ({ title: c.ten, key: c.khoa, align: 'right' as const, render: (_: unknown, r: DongThongKe) => oBam(r, c) })),
+  ], [cot, theoBacSi, ky, nhan, loai, khoang, maCk, maBs, kenh])
+
+  const fmt = (d: Dayjs) => d.format('YYYY-MM-DD')
+  const locChung = { ma_ck: maCk, ma_bs: maBs, kenh }
+  /** Khoảng ngày của một dòng theo kỳ đang xem (cắt trong khoảng của báo cáo); dòng theo bác sĩ thì cả khoảng. */
+  const khoangDong = (r: DongThongKe): [string, string] => {
+    if (theoBacSi) return [fmt(khoang[0]), fmt(khoang[1])]
+    const dau = dayjs(String(r.KyBatDau ?? r.Ngay))
+    const cuoi = ky === 'ngay' ? dau : ky === 'tuan' ? dau.add(6, 'day') : dau.endOf('month')
+    return [fmt(dau.isBefore(khoang[0], 'day') ? khoang[0] : dau), fmt(cuoi.isAfter(khoang[1], 'day') ? khoang[1] : cuoi)]
+  }
+  /** Bấm một dòng (khoaCot rỗng) hoặc một ô của bảng chính: mở danh sách lượt khám / khoản thu tạo nên con số đó. */
+  const moDong = (r: DongThongKe, khoaCot?: string) => {
+    const [tu, den] = khoangDong(r)
+    const tenCot = khoaCot ? cot.find((c) => c.khoa === khoaCot)?.ten : undefined
+    const tieuDe = `${theoBacSi ? String(r.BacSi) : nhan(r).day}${tenCot ? ` · ${tenCot}` : ''}`
+    if (loai === 'DOANH_THU') {
+      setXem({ kieu: 'thu-chi', tieuDe: `Thu, hoàn tiền · ${tieuDe}`, loc: { tu_ngay: tu, den_ngay: den, ...locChung } })
+      return
+    }
+    setXem({ kieu: 'luot', tieuDe, loc: {
+      tu_ngay: tu, den_ngay: den, ...locChung, ...(theoBacSi ? { ma_bs: Number(r.MaBS) } : {}),
+      nhom: loai === 'THOI_GIAN_CHO' ? 'CO_THOI_GIAN_CHO' : khoaCot ? NHOM_COT[khoaCot] : undefined,
+    } })
+  }
+  /** Bấm thẻ tổng hợp: cả khoảng của báo cáo, đúng nhóm trạng thái của thẻ. */
+  const moTong = (khoaCot: string) => {
+    const tenCot = cot.find((c) => c.khoa === khoaCot)?.ten ?? ''
+    const goc = { tu_ngay: fmt(khoang[0]), den_ngay: fmt(khoang[1]), ...locChung }
+    const tieuDe = `${tenCot} · ${khoang[0].format('DD/MM/YYYY')} – ${khoang[1].format('DD/MM/YYYY')}`
+    if (loai === 'DOANH_THU') {
+      setXem({ kieu: 'thu-chi', tieuDe, loc: goc })
+      return
+    }
+    setXem({ kieu: 'luot', tieuDe, loc: { ...goc, nhom: loai === 'THOI_GIAN_CHO' ? 'CO_THOI_GIAN_CHO' : NHOM_COT[khoaCot] } })
+  }
+  /** Bấm một dòng của bảng nhóm phụ (theo chuyên khoa, kênh, hình thức, bác sĩ): cả khoảng của báo cáo. */
+  const moNhom = (khoaNhom: keyof KetQuaThongKe, r: DongThongKe, tenNhom: string) => {
+    const goc = { tu_ngay: fmt(khoang[0]), den_ngay: fmt(khoang[1]), ...locChung }
+    if (khoaNhom === 'TheoHinhThuc') {
+      setXem({ kieu: 'thu-chi', tieuDe: `Thu, hoàn tiền · ${tenNhom}`, loc: { ...goc, hinh_thuc: r.Nhom ? String(r.Nhom) : undefined } })
+      return
+    }
+    setXem({ kieu: 'luot', tieuDe: `${TEN_LOAI[loai]} · ${tenNhom}`, loc: {
+      ...goc,
+      ...(khoaNhom === 'TheoChuyenKhoa' ? { ten_ck: String(r.Nhom) } : {}),
+      ...(khoaNhom === 'TheoKenh' ? { kenh: String(r.Nhom) } : {}),
+      ...(khoaNhom === 'TheoBacSi' && r.MaBS != null ? { ma_bs: Number(r.MaBS) } : {}),
+      ...(loai === 'THOI_GIAN_CHO' ? { nhom: 'CO_THOI_GIAN_CHO' as const } : {}),
+    } })
+  }
+  /** Ô số liệu bấm được: mở danh sách đúng nhóm trạng thái của cột (không lan sang sự kiện bấm dòng). */
+  const oBam = (r: DongThongKe, c: CotSo) => {
+    const v = dinh(r[c.khoa], c.kieu)
+    if (loai === 'DOANH_THU' || !Number(r[c.khoa] ?? 0) || !(c.khoa in NHOM_COT || c.khoa === 'TongLich' || c.khoa === 'SoLuot')) return v
+    return <Typography.Link onClick={(e) => { e.stopPropagation(); moDong(r, c.khoa) }}>{v}</Typography.Link>
+  }
 
   const tenTep = `thong-ke-${loai.toLowerCase()}${coKy && ky !== 'ngay' ? `-${ky}` : ''}-${khoang[0].format('YYYYMMDD')}-${khoang[1].format('YYYYMMDD')}`
   const xuatCsv = () => taiCsv(`${tenTep}.csv`, [
@@ -218,11 +301,25 @@ ${kq?.TongHop ? `<tr class="tong"><td>Tổng</td>${cot.map((c) => `<td class="so
         items={(Object.keys(TEN_LOAI) as LoaiThongKe[]).map((k) => ({ key: k, label: TEN_LOAI[k] }))} />
       {/* Bộ lọc một hàng trên biểu đồ */}
       <Flex gap={8} wrap align="center" style={{ marginBottom: 16 }}>
-        <DatePicker.RangePicker value={khoang} format="DD/MM/YYYY" allowClear={false} disabledDate={(d) => d.isAfter(dayjs(), 'day')}
-          onChange={(v) => v?.[0] && v[1] && setKhoang([v[0], v[1]])} />
-        <Space.Compact>
-          {NHANH.map((n) => <Button key={n.ten} onClick={() => setKhoang([n.tu(), dayjs()])}>{n.ten}</Button>)}
-        </Space.Compact>
+        <Segmented value={cheDo} options={CHE_DO_NGAY} onChange={(v) => {
+          const m = v as CheDoNgay
+          setCheDo(m)
+          if (m !== 'khoang') setKhoang(khoangCua(khoang[1], m))
+        }} />
+        {cheDo === 'khoang' ? (
+          <>
+            <DatePicker.RangePicker value={khoang} format="DD/MM/YYYY" allowClear={false} disabledDate={(d) => d.isAfter(dayjs(), 'day')}
+              onChange={(v) => v?.[0] && v[1] && setKhoang([v[0], v[1]])} />
+            <Space.Compact>
+              {NHANH.map((n) => <Button key={n.ten} onClick={() => setKhoang([n.tu(), dayjs()])}>{n.ten}</Button>)}
+            </Space.Compact>
+          </>
+        ) : (
+          <DatePicker picker={cheDo === 'ngay' ? 'date' : cheDo === 'thang' ? 'month' : 'year'} allowClear={false}
+            value={khoang[0]} format={cheDo === 'ngay' ? 'dd DD/MM/YYYY' : cheDo === 'thang' ? '[Tháng] MM/YYYY' : '[Năm] YYYY'}
+            disabledDate={(d) => d.isAfter(dayjs(), cheDo === 'ngay' ? 'day' : cheDo === 'thang' ? 'month' : 'year')}
+            onChange={(d) => d && setKhoang(khoangCua(d, cheDo))} />
+        )}
         <Select allowClear placeholder="Chuyên khoa" style={{ width: 160 }} value={maCk} onChange={setMaCk}
           options={dsCk.map((c) => ({ value: c.MaCK, label: c.TenCK }))} />
         <Select allowClear showSearch optionFilterProp="label" placeholder="Bác sĩ" style={{ width: 200 }} value={maBs} onChange={setMaBs}
@@ -241,13 +338,16 @@ ${kq?.TongHop ? `<tr class="tong"><td>Tổng</td>${cot.map((c) => `<td class="so
         )}
       </Flex>
 
-      {dangTai && !kq ? <Skeleton active /> : theoGio ? (kq?.Loai === 'GIO_DONG_KHACH' ? <GioDongKhach kq={kq} /> : <Skeleton active />) : !kq || !coDuLieu ? <Empty description="Không có dữ liệu trong khoảng thời gian đã chọn" /> : (
+      {dangTai && !kq ? <Skeleton active /> : theoGio ? (kq?.Loai === 'GIO_DONG_KHACH' ? <GioDongKhach kq={kq} onXem={(tieuDe, gio, thu) => setXem({ kieu: 'luot', tieuDe,
+        loc: { tu_ngay: fmt(khoang[0]), den_ngay: fmt(khoang[1]), ...locChung, nhom: 'DA_DEN', gio, thu } })} /> : <Skeleton active />) : !kq || !coDuLieu ? <Empty description="Không có dữ liệu trong khoảng thời gian đã chọn" /> : (
         <Flex vertical gap={16}>
           {kq.TongHop && (
             <Row gutter={[12, 12]}>
               {cot.slice(0, 4).map((c) => (
                 <Col xs={12} md={6} key={c.khoa}>
-                  <Card size="small"><Statistic title={c.ten} value={dinh(kq.TongHop![c.khoa], c.kieu)} styles={{ content: { fontSize: 20, fontWeight: 600 } }} /></Card>
+                  <Card size="small" hoverable onClick={() => moTong(c.khoa)} style={{ cursor: 'pointer' }}>
+                    <Statistic title={c.ten} value={dinh(kq.TongHop![c.khoa], c.kieu)} styles={{ content: { fontSize: 20, fontWeight: 600 } }} />
+                  </Card>
                 </Col>
               ))}
             </Row>
@@ -260,13 +360,18 @@ ${kq?.TongHop ? `<tr class="tong"><td>Tổng</td>${cot.map((c) => `<td class="so
             </Flex>
           }>
             <BieuDoCot tieuDe={`${cotChon.ten} ${tenKy}`} dinhDang={(v) => dinh(v, cotChon.kieu)}
+              onBam={(i) => dongChinh[i] && moDong(dongChinh[i], cotChon.khoa)}
               duLieu={dongChinh.map((r) => ({
                 nhan: theoBacSi ? String(r.BacSi).replace(/^BS\.\s*/, '').split(' ').slice(-1)[0] : nhan(r).ngan,
                 giaTri: Number(r[cotChon.khoa] ?? 0),
                 chuThich: theoBacSi ? String(r.BacSi) : nhan(r).day,
               }))} />
           </Card>
+          <Typography.Text type="secondary" style={{ fontSize: 12, marginBottom: -8 }}>
+            Bấm một dòng, một số trong bảng hoặc một cột biểu đồ để xem danh sách {loai === 'DOANH_THU' ? 'khoản thu, hoàn tiền' : 'lượt khám'} chi tiết.
+          </Typography.Text>
           <Table size="small" rowKey={(r) => String(theoBacSi ? r.MaBS : r.Ngay)} columns={cotBang} dataSource={dongChinh}
+            rowClassName="dong-bam-duoc" onRow={(r) => ({ onClick: () => moDong(r) })}
             pagination={dongChinh.length > 31 ? { pageSize: 31 } : false} scroll={{ x: 'max-content' }}
             summary={() => kq.TongHop ? (
               <Table.Summary.Row>
@@ -279,6 +384,7 @@ ${kq?.TongHop ? `<tr class="tong"><td>Tổng</td>${cot.map((c) => `<td class="so
             return ds.length > 0 && (
               <Card size="small" key={String(khoa)} title={`Theo ${ten.toLowerCase()}`}>
                 <Table size="small" pagination={false} rowKey={(r) => String(r.Nhom)} dataSource={ds} scroll={{ x: 'max-content' }}
+                  rowClassName="dong-bam-duoc" onRow={(r) => ({ onClick: () => moNhom(khoa, r, docTen(r.Nhom)) })}
                   columns={[{ title: ten, key: 'n', render: (_, r) => docTen(r.Nhom) },
                     ...cot.map((c) => ({ title: c.ten, key: c.khoa, align: 'right' as const, render: (_: unknown, r: DongThongKe) => dinh(r[c.khoa], c.kieu) }))]} />
               </Card>
@@ -286,6 +392,7 @@ ${kq?.TongHop ? `<tr class="tong"><td>Tổng</td>${cot.map((c) => `<td class="so
           })}
         </Flex>
       )}
+      <NganChiTietThongKe xem={xem} onClose={() => setXem(null)} />
     </Card>
   )
 }

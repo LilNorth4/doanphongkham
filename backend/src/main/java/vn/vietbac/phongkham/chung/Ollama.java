@@ -153,6 +153,14 @@ public class Ollama {
      * kết quả; dùng cho phân loại đánh giá, góp ý. Cùng num_ctx với trò chuyện để Ollama không phải nạp lại mô hình.
      */
     public Optional<String> json(List<Map<String, String>> tinNhan, Map<String, Object> luocDo) {
+        return json(tinNhan, luocDo, CHO_PHAN_LOAI);
+    }
+
+    /** Mặc định chờ một lượt phân loại (gồm cả lúc nạp mô hình lần đầu). */
+    private static final Duration CHO_PHAN_LOAI = Duration.ofSeconds(90);
+
+    /** Như trên, chờ tối đa choToiDa (VD phần thời gian còn lại khi quản trị viên bấm "Phân tích ngay"). */
+    public Optional<String> json(List<Map<String, String>> tinNhan, Map<String, Object> luocDo, Duration choToiDa) {
         if (url.isEmpty()) {
             return Optional.empty();
         }
@@ -163,7 +171,7 @@ public class Ollama {
                     "stream", false,
                     "format", luocDo,
                     "keep_alive", "30m",
-                    "options", Map.of("temperature", 0, "num_ctx", SO_TOKEN_NGU_CANH)), Duration.ofSeconds(90));
+                    "options", Map.of("temperature", 0, "num_ctx", SO_TOKEN_NGU_CANH)), choToiDa);
             String text = json.readTree(kq).path("message").path("content").asString("").strip();
             return text.isEmpty() ? Optional.empty() : Optional.of(text);
         } catch (IOException | RuntimeException e) {

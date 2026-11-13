@@ -1,5 +1,5 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons'
-import { Alert, Button, Divider, Form, Input, Typography } from 'antd'
+import { Alert, Button, Checkbox, Divider, Flex, Form, Input, Typography } from 'antd'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { LoiApi } from '@/lib/api'
@@ -12,6 +12,7 @@ import NutGoogle, { emailTuCredential } from '@/components/NutGoogle'
 interface GiaTri {
   dinh_danh: string
   mat_khau: string
+  ghi_nho: boolean
 }
 
 export default function DangNhap() {
@@ -25,12 +26,12 @@ export default function DangNhap() {
   // Email cần nhập OTP khi tài khoản chưa xác thực (từ ô nhập hoặc từ tài khoản Google vừa chọn)
   const [emailXacThuc, setEmailXacThuc] = useState('')
 
-  const gui = async ({ dinh_danh, mat_khau }: GiaTri) => {
+  const gui = async ({ dinh_danh, mat_khau, ghi_nho }: GiaTri) => {
     setDangGui(true)
     setLoi(null)
     setEmailXacThuc(dinh_danh.trim())
     try {
-      const nd = await dangNhap(dinh_danh.trim(), mat_khau)
+      const nd = await dangNhap(dinh_danh.trim(), mat_khau, ghi_nho)
       navigate(nd.PhaiDoiMatKhau ? '/doi-mat-khau' : state?.tu || '/', { replace: true })
     } catch (e) {
       setLoi(e instanceof LoiApi ? e.message : 'Đăng nhập thất bại')
@@ -63,7 +64,7 @@ export default function DangNhap() {
   const chuaXacThuc = loi?.includes('chưa xác thực email')
 
   return (
-    <AuthLayout tieuDe="Đăng nhập" moTa="Dành cho bệnh nhân và nhân viên phòng khám">
+    <AuthLayout dangNhap tieuDe="Đăng nhập" moTa="Chào mừng bạn trở lại! Vui lòng đăng nhập để tiếp tục sử dụng hệ thống.">
       {state?.thongBao && !loi && (
         <Alert type="success" showIcon title={state.thongBao} style={{ marginBottom: 16 }} />
       )}
@@ -83,7 +84,7 @@ export default function DangNhap() {
       )}
 
       <Form form={form} layout="vertical" size="large" requiredMark={false} onFinish={gui}
-        initialValues={{ dinh_danh: state?.dinhDanh ?? '' }}>
+        initialValues={{ dinh_danh: state?.dinhDanh ?? '', ghi_nho: true }}>
         <Form.Item name="dinh_danh" label="Email hoặc số điện thoại"
           rules={[quyTac.batBuoc('email hoặc số điện thoại'), quyTac.dinhDanh]}>
           <Input prefix={<UserOutlined />} placeholder="vd: an.hv@gmail.com hoặc 0912345678"
@@ -91,11 +92,14 @@ export default function DangNhap() {
         </Form.Item>
         <Form.Item name="mat_khau" label="Mật khẩu" style={{ marginBottom: 8 }}
           rules={[{ required: true, message: 'Vui lòng nhập mật khẩu' }]}>
-          <Input.Password prefix={<LockOutlined />} placeholder="Mật khẩu" autoComplete="current-password" />
+          <Input.Password prefix={<LockOutlined />} placeholder="Nhập mật khẩu" autoComplete="current-password" />
         </Form.Item>
-        <div style={{ textAlign: 'right', marginBottom: 20 }}>
-          <Link to="/quen-mat-khau">Quên mật khẩu?</Link>
-        </div>
+        <Flex justify="space-between" align="center" style={{ marginBottom: 20 }}>
+          <Form.Item name="ghi_nho" valuePropName="checked" noStyle>
+            <Checkbox>Ghi nhớ đăng nhập</Checkbox>
+          </Form.Item>
+          <Link to="/quen-mat-khau" style={{ fontWeight: 600 }}>Quên mật khẩu?</Link>
+        </Flex>
         <Button type="primary" htmlType="submit" block loading={dangGui}>
           Đăng nhập
         </Button>
@@ -103,19 +107,13 @@ export default function DangNhap() {
 
       {coGoogle && (
         <Divider plain style={{ margin: '16px 0' }}>
-          <Typography.Text type="secondary">hoặc</Typography.Text>
+          <Typography.Text type="secondary">Hoặc</Typography.Text>
         </Divider>
       )}
-      <NutGoogle kieu="signin_with" onCredential={guiGoogle} onSanSang={() => setCoGoogle(true)} />
+      <NutGoogle kieu="signin_with" hinhDang="rectangular" onCredential={guiGoogle} onSanSang={() => setCoGoogle(true)} />
 
-      <Divider plain>
-        <Typography.Text type="secondary">Lần đầu đến phòng khám?</Typography.Text>
-      </Divider>
-      <Link to="/dang-ky">
-        <Button block size="large">Đăng ký tài khoản bệnh nhân</Button>
-      </Link>
-      <Typography.Paragraph type="secondary" style={{ marginTop: 16, fontSize: 13, textAlign: 'center' }}>
-        Nhân viên dùng tài khoản do quản trị viên cấp. Nhập sai mật khẩu 5 lần, tài khoản bị tạm khóa 15 phút.
+      <Typography.Paragraph style={{ marginTop: 20, marginBottom: 0, textAlign: 'center' }}>
+        Chưa có tài khoản? <Link to="/dang-ky" style={{ fontWeight: 700, marginLeft: 4 }}>Đăng ký ngay</Link>
       </Typography.Paragraph>
     </AuthLayout>
   )

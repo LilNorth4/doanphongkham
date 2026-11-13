@@ -1,6 +1,7 @@
 package vn.vietbac.phongkham.api;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.format.annotation.DateTimeFormat;
@@ -10,6 +11,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import vn.vietbac.phongkham.dichvu.ThongKeChiTietService;
+import vn.vietbac.phongkham.dichvu.ThongKeChiTietService.LocLuot;
 import vn.vietbac.phongkham.dichvu.ThongKeService;
 import vn.vietbac.phongkham.dichvu.ThongKeService.BoLoc;
 import vn.vietbac.phongkham.xacthuc.CanQuyen;
@@ -20,9 +23,52 @@ import vn.vietbac.phongkham.xacthuc.CanQuyen;
 public class ThongKeController {
 
     private final ThongKeService thongKe;
+    private final ThongKeChiTietService chiTiet;
 
-    public ThongKeController(ThongKeService thongKe) {
+    public ThongKeController(ThongKeService thongKe, ThongKeChiTietService chiTiet) {
         this.thongKe = thongKe;
+        this.chiTiet = chiTiet;
+    }
+
+    // ---------- Xem chi tiết một dòng / ô thống kê ----------
+
+    /** Lượt khám tạo nên một dòng / ô: nhom = nhóm trạng thái theo cột (HOAN_THANH, DA_HUY...), gio/thu cho giờ đông khách. */
+    @GetMapping("/chi-tiet/luot-kham")
+    @CanQuyen("THONG_KE.XEM")
+    public List<Map<String, Object>> dsLuotKham(
+            @RequestParam("tu_ngay") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate tuNgay,
+            @RequestParam("den_ngay") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate denNgay,
+            @RequestParam(value = "ma_ck", required = false) Integer maCK,
+            @RequestParam(value = "ma_bs", required = false) Integer maBS,
+            @RequestParam(required = false) String kenh,
+            @RequestParam(value = "ten_ck", required = false) String tenCK,
+            @RequestParam(required = false) String nhom,
+            @RequestParam(required = false) Integer gio,
+            @RequestParam(required = false) Integer thu) {
+        return chiTiet.dsLuotKham(new LocLuot(tuNgay, denNgay, maCK, maBS, rong(kenh), rong(tenCK), rong(nhom), gio, thu));
+    }
+
+    @GetMapping("/chi-tiet/luot-kham/{maLK}")
+    @CanQuyen("THONG_KE.XEM")
+    public Map<String, Object> chiTietLuot(@PathVariable Integer maLK) {
+        return chiTiet.chiTietLuot(maLK);
+    }
+
+    /** Khoản thu, hoàn tiền tạo nên một dòng thống kê doanh thu. */
+    @GetMapping("/chi-tiet/thu-chi")
+    @CanQuyen("THONG_KE.XEM")
+    public List<Map<String, Object>> dsThuChi(
+            @RequestParam("tu_ngay") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate tuNgay,
+            @RequestParam("den_ngay") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate denNgay,
+            @RequestParam(value = "ma_ck", required = false) Integer maCK,
+            @RequestParam(value = "ma_bs", required = false) Integer maBS,
+            @RequestParam(required = false) String kenh,
+            @RequestParam(value = "hinh_thuc", required = false) String hinhThuc) {
+        return chiTiet.dsThuChi(tuNgay, denNgay, maCK, maBS, rong(kenh), rong(hinhThuc));
+    }
+
+    private static String rong(String s) {
+        return s == null || s.isBlank() ? null : s.strip();
     }
 
     @GetMapping("/tong-quan")

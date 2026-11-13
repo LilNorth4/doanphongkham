@@ -238,6 +238,8 @@ export const TEN_HANH_DONG: Record<string, { ten: string; mau: string }> = {
   HUY_CA_LAM_VIEC: { ten: 'Hủy ca làm việc', mau: 'red' },
   DUYET_DANG_KY_CA: { ten: 'Duyệt đăng ký ca', mau: 'blue' },
   TU_CHOI_DANG_KY_CA: { ten: 'Từ chối đăng ký ca', mau: 'orange' },
+  DUYET_YEU_CAU_DOI_CA: { ten: 'Duyệt nghỉ / đổi ca', mau: 'blue' },
+  TU_CHOI_YEU_CAU_DOI_CA: { ten: 'Từ chối nghỉ / đổi ca', mau: 'orange' },
   DAT_LICH_HO: { ten: 'Đặt lịch hộ', mau: 'green' },
   DUYET_LICH_HEN: { ten: 'Duyệt lịch hẹn', mau: 'blue' },
   HUY_LICH_HEN: { ten: 'Hủy/từ chối lịch hẹn', mau: 'red' },

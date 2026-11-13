@@ -195,6 +195,18 @@ public class XacThucController {
         return OK;
     }
 
+    /** Hộp thư SMS giả lập: tin SMS đã xếp hàng / giả lập gửi tới một số điện thoại (chỉ ở chế độ thử). */
+    @GetMapping("/dev/hop-thu-sms")
+    public List<Map<String, Object>> hopThuSms(@RequestParam String sdt) {
+        if (!batCheDoThu()) {
+            throw new KhongTimThay("Not Found");
+        }
+        return tv.ds("""
+                SELECT t.TieuDe, t.NoiDung, t.ThoiGianTao, g.TrangThai, g.GiaLap FROM ThongBao t
+                JOIN GuiThongBao g ON g.MaTB = t.MaTB AND g.Kenh = 'SMS'
+                WHERE g.SDTNhan = ? ORDER BY t.MaTB DESC LIMIT 10""", sdt.strip());
+    }
+
     /** Hộp thư giả lập: email đã xếp hàng gửi cho tài khoản (chỉ ở chế độ thử). */
     @GetMapping("/dev/hop-thu")
     public List<Map<String, Object>> hopThu(@RequestParam("dinh_danh") String dinhDanh) {

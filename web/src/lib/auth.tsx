@@ -6,7 +6,7 @@ import { api, layToken, luuToken, SU_KIEN_HET_PHIEN, type KetQuaGoogleCanXacThuc
 interface PhienDangNhap {
   nguoiDung: NguoiDung | null
   dangTai: boolean
-  dangNhap: (dinhDanh: string, matKhau: string) => Promise<NguoiDung>
+  dangNhap: (dinhDanh: string, matKhau: string, ghiNho?: boolean) => Promise<NguoiDung>
   /** Đã xác thực thì đăng nhập luôn; tài khoản mới / chưa xác thực thì trả email để chuyển sang nhập OTP */
   dangNhapGoogle: (credential: string) => Promise<NguoiDung | KetQuaGoogleCanXacThuc>
   /** Nhập đúng OTP xác thực email: kích hoạt và đăng nhập luôn */
@@ -40,9 +40,9 @@ export function PhienProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(SU_KIEN_HET_PHIEN, hetPhien)
   }, [taiLai])
 
-  const dangNhap = useCallback(async (dinhDanh: string, matKhau: string) => {
+  const dangNhap = useCallback(async (dinhDanh: string, matKhau: string, ghiNho = true) => {
     const { Token, ...nd } = await api.dangNhap(dinhDanh, matKhau)
-    luuToken(Token)
+    luuToken(Token, ghiNho)
     setNguoiDung(nd)
     return nd
   }, [])

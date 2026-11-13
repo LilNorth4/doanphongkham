@@ -2,7 +2,7 @@
 import { goi, query } from './goi'
 import type { BaoCaoDanhGia, BieuMauDanhGia, BieuMauTuDo, CamXuc, CotTieuChi, DanhGia, DongGopY, LoaiGopY, LuotChoDanhGia, MucDoNghiemTrong, PhieuGopY, TrangThaiGopY } from './kieu-danh-gia'
 import type { LichHen } from './kieu-dat-lich'
-import type { DongHoaDon, DongPhieuHoan, GiaoDichMoMo, GiaoDichVNPay, HinhThucThu, HoaDon, HoaDonChoXacMinh, KetQuaThongKe, LenhMoMo, LoaiThongKe, LyDoHoan, PhieuHoan, TongQuan } from './kieu-thanh-toan'
+import type { ChiTietLuotThongKe, DongHoaDon, DongPhieuHoan, GiaoDichMoMo, GiaoDichVNPay, HinhThucThu, HoaDon, HoaDonChoXacMinh, KetQuaThongKe, LenhMoMo, LocLuotThongKe, LoaiThongKe, LuotThongKe, LyDoHoan, PhieuHoan, ThuChiThongKe, TongQuan } from './kieu-thanh-toan'
 
 export const apiThanhToan = {
   // Hóa đơn, thanh toán MoMo
@@ -22,6 +22,9 @@ export const apiThanhToan = {
   vnpayCuaToi: (maHd: number) => goi<LenhMoMo>(`/thanh-toan/cua-toi/${maHd}/vnpay`, 'POST'),
   trangThaiVNPay: (ma: string) => goi<GiaoDichVNPay>(`/thanh-toan/vnpay/${encodeURIComponent(ma)}`),
   ketQuaVNPay: (thamSo: Record<string, string>) => goi<GiaoDichVNPay>('/thanh-toan/vnpay/ket-qua', 'POST', thamSo),
+  /** Trang kết quả khi chưa đăng nhập: máy chủ kiểm chữ ký VNPay, không cần phiên */
+  ketQuaVNPayCongKhai: (thamSo: Record<string, string>) =>
+    goi<GiaoDichVNPay>('/thanh-toan/vnpay/ket-qua-cong-khai', 'POST', thamSo),
   huyHoaDon: (maHd: number, ly_do: string) => goi<HoaDon>(`/thanh-toan/hoa-don/${maHd}/huy`, 'POST', { ly_do }),
   dsChoXacMinhBhyt: () => goi<HoaDonChoXacMinh[]>('/thanh-toan/hoa-don/cho-xac-minh-bhyt'),
   xacMinhBhyt: (maHd: number) => goi<{ TrangThaiBHYT: LichHen['TrangThaiBHYT']; ly_do: string | null; so_tien_hoan: string | number }>(
@@ -57,7 +60,7 @@ export const apiThanhToan = {
     goi<BaoCaoDanhGia>(`/danh-gia/bao-cao${query(loc)}`),
   dsDanhGia: (loc: { tu_ngay: string; den_ngay: string; ma_ck?: number; ma_bs?: number; chu_de?: string; cam_xuc?: CamXuc }) =>
     goi<DanhGia[]>(`/danh-gia${query(loc)}`),
-  phanTichDanhGia: () => goi<{ so_luong: number }>('/danh-gia/phan-tich', 'POST'),
+  phanTichDanhGia: () => goi<{ so_luong: number; con_lai: number }>('/danh-gia/phan-tich', 'POST'),
 
   // Góp ý, khiếu nại
   guiGopY: (b: { loai: LoaiGopY; chu_de: string; ma_lk?: number; noi_dung: string }, tep: File[]) => {
@@ -88,4 +91,8 @@ export const apiThanhToan = {
   tongQuan: () => goi<TongQuan>('/thong-ke/tong-quan'),
   thongKe: (loai: LoaiThongKe, loc: { tu_ngay: string; den_ngay: string; ma_ck?: number; ma_bs?: number; kenh?: string }) =>
     goi<KetQuaThongKe>(`/thong-ke/${loai}${query(loc)}`),
+  luotThongKe: (loc: LocLuotThongKe) => goi<LuotThongKe[]>(`/thong-ke/chi-tiet/luot-kham${query(loc)}`),
+  chiTietLuotThongKe: (maLk: number) => goi<ChiTietLuotThongKe>(`/thong-ke/chi-tiet/luot-kham/${maLk}`),
+  thuChiThongKe: (loc: { tu_ngay: string; den_ngay: string; ma_ck?: number; ma_bs?: number; kenh?: string; hinh_thuc?: string }) =>
+    goi<ThuChiThongKe[]>(`/thong-ke/chi-tiet/thu-chi${query(loc)}`),
 }

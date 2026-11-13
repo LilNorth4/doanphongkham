@@ -10,6 +10,11 @@ export const ANH = {
   // Banner trình chiếu đầu trang chủ (tự đổi sau 5 giây, thêm bớt ảnh tùy ý) và nền cột giới thiệu trang đăng nhập
   banner: [anh('banner-1'), anh('banner-2'), anh('banner-3')],
   nenDangNhap: anh('nen-dang-nhap'),
+  // Nền riêng trang đăng nhập (cắt từ ảnh thiết kế): khẩu hiệu bên trái, quầy tiếp đón bên phải, nền giữa đã làm mờ.
+  // Đổi ảnh thì đổi cả hậu tố -2, -3... để trình duyệt không dùng lại ảnh cũ đã lưu tạm
+  dangNhapTrai: '/anh/dang-nhap-trai-2.webp',
+  dangNhapPhai: '/anh/dang-nhap-phai-2.webp',
+  dangNhapMo: '/anh/dang-nhap-mo-2.webp',
 
   // Thẻ "Vì sao chọn chúng tôi" trên trang chủ bệnh nhân
   tanTinh: anh('tan-tinh'),

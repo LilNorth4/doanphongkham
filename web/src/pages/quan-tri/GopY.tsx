@@ -96,7 +96,7 @@ export default function GopY() {
       title: 'Bệnh nhân', key: 'bn', render: (_, g) => (
         <Flex vertical>
           {coXemTk && g.MaTKBenhNhan
-            ? <Typography.Link onClick={() => setXemTk(g.MaTKBenhNhan!)} title="Xem tài khoản người gửi">{g.HoTen}</Typography.Link>
+            ? <Typography.Link onClick={(e) => { e.stopPropagation(); setXemTk(g.MaTKBenhNhan!) }} title="Xem tài khoản người gửi">{g.HoTen}</Typography.Link>
             : <span>{g.HoTen}</span>}
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>{g.SDT}</Typography.Text>
         </Flex>
@@ -127,7 +127,7 @@ export default function GopY() {
       ) : <Typography.Text type="secondary" style={{ fontSize: 12 }}>Chưa phân tích</Typography.Text>,
     },
     {
-      key: 'thao_tac', fixed: 'right', render: (_, g) => <Button size="small" onClick={() => moXem(g.MaPhieu)}>Xử lý</Button>,
+      key: 'thao_tac', fixed: 'right', render: (_, g) => <Button size="small" onClick={(e) => { e.stopPropagation(); moXem(g.MaPhieu) }}>Xử lý</Button>,
     },
   ]
 
@@ -158,7 +158,8 @@ export default function GopY() {
       )}
       <BangThichUng<DongGopY> rowKey="MaPhieu" columns={cot} dataSource={ds} loading={dangTai} pagination={{ pageSize: 15 }}
         scroll={{ x: 900 }} locale={{ emptyText: 'Không có phiếu nào' }}
-        onRow={(g) => ({ style: Number(g.QuaHan) ? { background: '#FEF3F2' } : undefined })} />
+        rowClassName="dong-bam-duoc"
+        onRow={(g) => ({ style: Number(g.QuaHan) ? { background: '#FEF3F2' } : undefined, onClick: () => moXem(g.MaPhieu) })} />
 
       <Drawer open={!!xem} onClose={() => { setXem(null); if (params.get('phieu')) setParams({}, { replace: true }) }}
         size={nho ? '100%' : 680} title={xem ? `Phiếu ${xem.MaSoPhieu}` : ''} destroyOnHidden>

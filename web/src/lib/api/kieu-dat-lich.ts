@@ -34,6 +34,10 @@ export interface KhungGio {
   TenPhong: string
   /** Khi gửi kèm ma_bn: lý do khung này trùng lịch của bệnh nhân (BR03), null là đặt được */
   LyDoTrung: string | null
+  /** Trạng thái khung (gọi kèm kem_khong_trong mới có khung khác TRONG) */
+  TrangThai?: TrangThaiKhungGio
+  /** 1 = khung đã bắt đầu / đã qua giờ */
+  DaQua?: number | boolean
 }
 
 export interface LichHen {
@@ -144,13 +148,16 @@ export interface CaLamViec {
   MaCa: number
   MaBS: number
   BacSi: string
-  MaCK: number
+  /** null với bác sĩ cận lâm sàng (TenCK là tên khoa) */
+  MaCK: number | null
   TenCK: string
   NgayLam: string
   CaLam: CaLam
   MaPhong: number
   MaSoPhong: string
   TenPhong: string
+  /** KHAM_BENH, hoặc loại phòng CLS với ca trực (không có khung giờ) */
+  LoaiPhong: string
   ThoiLuongKhungGio: number
   MaDK: number | null
   TongKhung: number
@@ -195,6 +202,34 @@ export interface DangKyCa {
   TenPhong: string | null
   /** Bác sĩ đã có ca trùng (do quản trị viên xếp trực tiếp) */
   DaCoCa: number
+}
+
+/** UC4.5: bác sĩ xin nghỉ hoặc đổi một ca đã xếp */
+export type LoaiYeuCauDoiCa = 'NGHI' | 'DOI'
+
+export interface YeuCauDoiCa {
+  MaYC: number
+  MaBS: number
+  BacSi: string
+  TenCK: string | null
+  MaCa: number | null
+  Loai: LoaiYeuCauDoiCa
+  NgayLamCu: string
+  CaLamCu: CaLam
+  PhongCu: string
+  NgayLamMoi: string | null
+  CaLamMoi: CaLam | null
+  LyDo: string
+  TrangThai: TrangThaiDangKyCa
+  LyDoTuChoi: string | null
+  KetQua: string | null
+  MaCaMoi: number | null
+  PhongMoi: string | null
+  NguoiDuyet: string | null
+  NgayDuyet: string | null
+  NgayTao: string
+  /** Số lịch hẹn chưa đến của ca cũ (sẽ chuyển bác sĩ hoặc hủy khi duyệt) */
+  SoLichHen: number
 }
 
 export interface KetQuaTaoCa {

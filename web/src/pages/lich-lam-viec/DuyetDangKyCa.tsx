@@ -7,14 +7,22 @@ import dayjs from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
 import { api, LoiApi, type DangKyCa, type PhongKham } from '@/lib/api'
 import BangThichUng from '@/components/BangThichUng'
+import DuyetYeuCauDoiCa from './DuyetYeuCauDoiCa'
 import { CA_LAM, quyTac, soKhungGio, SU_KIEN_SO_DANG_KY_CA, thuNgay, TRANG_THAI_DANG_KY_CA } from '@/lib/hangSo'
 
 const LY_DO_TU_CHOI = ['Đủ bác sĩ trong ca', 'Không còn phòng trống', 'Trùng lịch công tác của bác sĩ']
 
-/** UC4.4: quản trị viên duyệt (xếp phòng, sinh khung giờ) hoặc từ chối đăng ký ca của bác sĩ. */
+/**
+ * UC4.4: quản trị viên duyệt (xếp phòng, sinh khung giờ) hoặc từ chối đăng ký ca của bác sĩ;
+ * UC4.5: duyệt yêu cầu xin nghỉ / đổi ca (tab riêng).
+ */
 export default function DuyetDangKyCa() {
   const { message } = App.useApp()
   const [tab, setTab] = useState('cho')
+  const [nhom, setNhom] = useState('dang-ky')
+  // Badge menu đếm cả đăng ký ca lẫn yêu cầu nghỉ / đổi ca còn duyệt được (khớp soDangKyChoDuyet ở backend)
+  const [soDk, setSoDk] = useState<number | null>(null)
+  const [soYc, setSoYc] = useState<number | null>(null)
   const [dsCho, setDsCho] = useState<DangKyCa[]>([])
   const [dsDaXuLy, setDsDaXuLy] = useState<DangKyCa[]>([])
   const [dangTai, setDangTai] = useState(false)
@@ -37,7 +45,7 @@ export default function DuyetDangKyCa() {
       setDsDaXuLy(xong)
       // Badge menu chỉ đếm đăng ký còn duyệt được (ngày chưa qua), khớp soDangKyChoDuyet ở backend
       const homNay = dayjs().format('YYYY-MM-DD')
-      window.dispatchEvent(new CustomEvent(SU_KIEN_SO_DANG_KY_CA, { detail: cho.filter((d) => d.NgayLam >= homNay).length }))
+      setSoDk(cho.filter((d) => d.NgayLam >= homNay).length)
     } catch (e) {
       message.error(e instanceof LoiApi ? e.message : 'Không tải được đăng ký ca')
     } finally {
@@ -46,6 +54,11 @@ export default function DuyetDangKyCa() {
   }, [message])
 
   useEffect(() => { tai() }, [tai])
+
+  useEffect(() => {
+    if (soDk === null || soYc === null) return
+    window.dispatchEvent(new CustomEvent(SU_KIEN_SO_DANG_KY_CA, { detail: soDk + soYc }))
+  }, [soDk, soYc])
 
   const moDuyet = async (dk: DangKyCa) => {
     formDuyet.resetFields()
@@ -136,11 +149,14 @@ export default function DuyetDangKyCa() {
   return (
     <Card>
       <Flex justify="space-between" align="center" wrap gap={12} style={{ marginBottom: 8 }}>
-        <Typography.Title level={4} style={{ margin: 0 }}>Duyệt đăng ký ca</Typography.Title>
-        <Button icon={<ReloadOutlined />} onClick={tai} loading={dangTai}>Làm mới</Button>
+        <Typography.Title level={4} style={{ margin: 0 }}>Duyệt lịch làm việc</Typography.Title>
+        {nhom === 'dang-ky' && <Button icon={<ReloadOutlined />} onClick={tai} loading={dangTai}>Làm mới</Button>}
       </Flex>
 
-      <Tabs activeKey={tab} onChange={setTab} items={[
+      <Tabs activeKey={nhom} onChange={setNhom} type="card" items={[
+        {
+          key: 'dang-ky', label: <Badge count={soDk ?? 0} offset={[10, -2]} size="small">Đăng ký ca</Badge>,
+          children: <Tabs activeKey={tab} onChange={setTab} items={[
         {
           key: 'cho', label: <Badge count={dsCho.length} offset={[10, -2]} size="small">Chờ duyệt</Badge>,
           children: (
@@ -156,6 +172,12 @@ export default function DuyetDangKyCa() {
               size="middle" pagination={{ pageSize: 20, hideOnSinglePage: true }} scroll={{ x: 'max-content' }}
               locale={{ emptyText: 'Chưa có đăng ký nào' }} />
           ),
+        },
+      ]} />,
+        },
+        {
+          key: 'nghi-doi', label: <Badge count={soYc ?? 0} offset={[10, -2]} size="small">Nghỉ / đổi ca</Badge>,
+          children: <DuyetYeuCauDoiCa onSoCho={setSoYc} />,
         },
       ]} />
 

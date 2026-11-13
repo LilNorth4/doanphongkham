@@ -23,8 +23,10 @@ const gon = new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractio
  * Biểu đồ cột một chuỗi số liệu (SVG thuần, không thêm thư viện): cột ≤ 24px, đầu bo 4px, gốc vuông;
  * lưới mảnh; chỉ ghi số trên cột cao nhất; rê chuột (hoặc chạm) vào cột hiện chú thích chi tiết.
  */
-export default function BieuDoCot({ duLieu, dinhDang = (v) => v.toLocaleString('vi-VN'), cao = 220, tieuDe }: {
+export default function BieuDoCot({ duLieu, dinhDang = (v) => v.toLocaleString('vi-VN'), cao = 220, tieuDe, onBam }: {
   duLieu: Cot[]; dinhDang?: (v: number) => string; cao?: number; tieuDe: string
+  /** Bấm một cột (VD mở danh sách chi tiết của cột đó); không truyền thì bấm chỉ hiện chú thích */
+  onBam?: (i: number) => void
 }) {
   const khung = useRef<HTMLDivElement>(null)
   const [rong, setRong] = useState(600)
@@ -79,7 +81,8 @@ export default function BieuDoCot({ duLieu, dinhDang = (v) => v.toLocaleString('
             )}
             {/* Vùng bắt chuột rộng hơn cột để dễ trỏ trúng */}
             <rect x={trai + i * bang} y={tren} width={bang} height={h} fill="transparent"
-              onMouseEnter={() => setChon(i)} onClick={() => setChon(i)} />
+              style={onBam ? { cursor: 'pointer' } : undefined}
+              onMouseEnter={() => setChon(i)} onClick={() => { setChon(i); onBam?.(i) }} />
           </g>
         ))}
       </svg>

@@ -1,6 +1,6 @@
 // Hàm gọi API: lịch làm việc, danh mục, sơ đồ mặt bằng.
 import { goi, query } from './goi'
-import type { CaLam, CaLamViec, ChiTietCa, DangKyCa, KetQuaTaoCa, PhongKham, TrangThaiDangKyCa } from './kieu-dat-lich'
+import type { CaLam, CaLamViec, ChiTietCa, DangKyCa, KetQuaTaoCa, LoaiYeuCauDoiCa, PhongKham, TrangThaiDangKyCa, YeuCauDoiCa } from './kieu-dat-lich'
 import type { BenhIcd, ChuyenKhoaQuanLy, DichVuQuanLy, DoanDuong, DuongDi, LoaiDiem, LoaiPhong, MauChiSo, PhongQuanLy, SoDoMatBang, ThongTinPhongKham, ThuocQuanLy } from './kieu-quan-tri'
 
 export const apiQuanTri = {
@@ -28,6 +28,16 @@ export const apiQuanTri = {
   duyetDangKyCa: (maDk: number, b: { ma_phong: number; thoi_luong: number }) =>
     goi<{ ma_ca: number }>(`/lich-lam-viec/dang-ky/${maDk}/duyet`, 'POST', b),
   tuChoiDangKyCa: (maDk: number, ly_do: string) => goi(`/lich-lam-viec/dang-ky/${maDk}/tu-choi`, 'POST', { ly_do }),
+  // Xin nghỉ / đổi ca (UC4.5)
+  yeuCauDoiCaCuaToi: () => goi<YeuCauDoiCa[]>('/lich-lam-viec/yeu-cau/cua-toi'),
+  guiYeuCauDoiCa: (b: { ma_ca: number; loai: LoaiYeuCauDoiCa; ngay_moi?: string; ca_moi?: CaLam; ly_do: string }) =>
+    goi<{ ma_yc: number }>('/lich-lam-viec/yeu-cau', 'POST', b),
+  rutYeuCauDoiCa: (maYc: number) => goi(`/lich-lam-viec/yeu-cau/${maYc}/rut`, 'POST'),
+  dsYeuCauDoiCa: (loc: { trang_thai?: TrangThaiDangKyCa[] }) =>
+    goi<YeuCauDoiCa[]>(`/lich-lam-viec/yeu-cau${query(loc)}`),
+  duyetYeuCauDoiCa: (maYc: number) =>
+    goi<{ so_chuyen: number; so_huy: number; ma_ca_moi: number | null }>(`/lich-lam-viec/yeu-cau/${maYc}/duyet`, 'POST'),
+  tuChoiYeuCauDoiCa: (maYc: number, ly_do: string) => goi(`/lich-lam-viec/yeu-cau/${maYc}/tu-choi`, 'POST', { ly_do }),
 
   // Quản trị danh mục (gói 3)
   qlChuyenKhoa: () => goi<ChuyenKhoaQuanLy[]>('/quan-ly/chuyen-khoa'),

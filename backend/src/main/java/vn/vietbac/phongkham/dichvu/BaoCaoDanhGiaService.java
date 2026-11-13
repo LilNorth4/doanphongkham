@@ -1,6 +1,8 @@
 package vn.vietbac.phongkham.dichvu;
 
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -8,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 import vn.vietbac.phongkham.chung.PhanTichAI;
 import vn.vietbac.phongkham.chung.PhanTichCamXuc;
@@ -26,9 +29,11 @@ public class BaoCaoDanhGiaService {
     private final ObjectMapper json;
     private final PhanTichAI ai;
     private final DanhGiaService danhGia;
+    private final TransactionTemplate tx;
 
     public BaoCaoDanhGiaService(ThongBaoService thongBao, TruyVan tv, ObjectMapper json, PhanTichAI ai,
-                                DanhGiaService danhGia) {
+                                DanhGiaService danhGia, TransactionTemplate tx) {
+        this.tx = tx;
         this.thongBao = thongBao;
         this.tv = tv;
         this.json = json;
@@ -39,11 +44,43 @@ public class BaoCaoDanhGiaService {
     /**
      * UC15.8: phân tích các đánh giá và phiếu góp ý chưa phân tích bằng AI (PhanTichAI: Claude hoặc mô hình trên máy
      * chủ); không có AI hoặc gọi lỗi thì dùng luật từ khóa (PhanTichCamXuc). Nội dung tiêu cực mức nghiêm trọng cao được báo cho quản trị viên.
+     * Tác vụ nền mỗi giờ: phân tích hết, không giới hạn thời gian.
      */
-    @Transactional
     public int phanTich() {
+        return phanTich(null).soLuong();
+    }
+
+    /** Bấm "Phân tích ngay": mỗi lần tối đa bấy nhiêu giây để người bấm không phải chờ, phần còn lại để tác vụ nền. */
+    static final Duration NGAN_SACH_PHAN_TICH_NGAY = Duration.ofSeconds(20);
+
+    public record KetQuaPhanTich(int soLuong, long conLai) {
+    }
+
+    /** Thời gian còn lại đến hạn (ít nhất 3 giây cho một lượt gọi AI); không có hạn thì null (chờ mặc định). */
+    private static Duration conLai(LocalDateTime han) {
+        if (han == null) {
+            return null;
+        }
+        Duration d = Duration.between(LocalDateTime.now(), han);
+        return d.compareTo(Duration.ofSeconds(3)) < 0 ? Duration.ofSeconds(3) : d;
+    }
+
+    /** Phân tích ngay theo yêu cầu của quản trị viên, mới nhất trước, trong giới hạn thời gian. */
+    public KetQuaPhanTich phanTichNgay() {
+        return phanTich(NGAN_SACH_PHAN_TICH_NGAY);
+    }
+
+    /**
+     * Không dùng transaction chung: mỗi đánh giá, phiếu ghi kết quả ngay khi phân tích xong, không giữ khóa CSDL trong
+     * lúc chờ AI (mỗi lượt gọi mô hình trên máy chủ có thể mất vài chục giây). nganSach null là không giới hạn.
+     */
+    private KetQuaPhanTich phanTich(Duration nganSach) {
+        LocalDateTime han = nganSach == null ? null : LocalDateTime.now().plus(nganSach);
         int n = 0;
-        for (Map<String, Object> d : tv.ds("SELECT * FROM DanhGia WHERE TrangThaiPhanTich = 'CHUA_PHAN_TICH'")) {
+        for (Map<String, Object> d : tv.ds("SELECT * FROM DanhGia WHERE TrangThaiPhanTich = 'CHUA_PHAN_TICH' ORDER BY ThoiGian DESC")) {
+            if (han != null && LocalDateTime.now().isAfter(han)) {
+                break;
+            }
             List<Integer> sao = new ArrayList<>();
             if (d.get("DiemBacSi") != null) {
                 sao.add(((Number) d.get("DiemBacSi")).intValue());
@@ -56,38 +93,57 @@ public class BaoCaoDanhGiaService {
             Double tb = sao.isEmpty() ? null : sao.stream().mapToInt(Integer::intValue).average().orElse(3);
             String vb = String.join(". ", chuoi(d.get("NhanXetBacSi")), chuoi(d.get("NhanXetDichVu"))).strip();
             // Chỉ chấm sao, không viết nhận xét: số sao đã đủ, không cần gọi AI
-            PhanTichCamXuc.KetQua kq = ai.phanTich(d.get("MaLK") == null ? "Đánh giá tự do" : "Đánh giá sau khám", vb, tb)
+            PhanTichCamXuc.KetQua kq = ai.phanTich(d.get("MaLK") == null ? "Đánh giá tự do" : "Đánh giá sau khám", vb, tb,
+                            conLai(han))
                     .orElseGet(() -> PhanTichCamXuc.phanTich(vb, tb, null));
             List<String> chuDe = new ArrayList<>(kq.chuDe());
             // Tiêu chí bị chấm thấp (≤ 2) hoặc rất cao (5) cũng là chủ đề được nhắc tới
             themChuDeTheoDiem(d, chuDe);
-            tv.capNhat("""
-                    UPDATE DanhGia SET TrangThaiPhanTich = 'DA_PHAN_TICH', CamXuc = ?, ChuDe = CAST(? AS JSON), MucDoNghiemTrong = ?
-                    WHERE MaDG = ?""", kq.camXuc(), viet(chuDe), kq.mucDo(), d.get("MaDG"));
-            if ("CAO".equals(kq.mucDo())) {
-                Map<String, Object> lk = d.get("MaLK") == null ? null : tv.mot("""
-                        SELECT lk.MaLichHen, bs.HoTen FROM LuotKham lk JOIN NhanVien bs ON bs.MaNV = lk.MaBS WHERE lk.MaLK = ?""",
-                        d.get("MaLK"));
-                thongBao.vaiTro("QUAN_TRI", "CANH_BAO", "Đánh giá tiêu cực mức cao",
-                        (lk == null ? "Đánh giá tự do" : "Lượt " + lk.get("MaLichHen") + " (" + lk.get("HoTen") + ")") + ": "
-                                + tomTat(vb), "DANH_GIA_BAO_CAO", (Integer) d.get("MaDG"));
-            }
+            tx.executeWithoutResult(t -> luuDanhGia(d, kq, chuDe, vb));
             n++;
         }
-        for (Map<String, Object> g : tv.ds("SELECT * FROM PhieuGopY WHERE TrangThaiPhanTich = 'CHUA_PHAN_TICH'")) {
+        for (Map<String, Object> g : tv.ds(
+                "SELECT * FROM PhieuGopY WHERE TrangThaiPhanTich = 'CHUA_PHAN_TICH' ORDER BY ThoiDiemGui DESC")) {
+            if (han != null && LocalDateTime.now().isAfter(han)) {
+                break;
+            }
             String vb = g.get("ChuDe") + ". " + g.get("NoiDung");
-            PhanTichCamXuc.KetQua kq = ai.phanTich("KHIEU_NAI".equals(g.get("Loai")) ? "Khiếu nại" : "Góp ý", vb, null)
+            PhanTichCamXuc.KetQua kq = ai.phanTich("KHIEU_NAI".equals(g.get("Loai")) ? "Khiếu nại" : "Góp ý", vb, null,
+                            conLai(han))
                     .orElseGet(() -> PhanTichCamXuc.phanTich(vb, null, "KHIEU_NAI".equals(g.get("Loai")) ? "TIEU_CUC" : null));
-            tv.capNhat("""
-                    UPDATE PhieuGopY SET TrangThaiPhanTich = 'DA_PHAN_TICH', CamXuc = ?, MucDoNghiemTrong = ? WHERE MaPhieu = ?""",
-                    kq.camXuc(), kq.mucDo(), g.get("MaPhieu"));
-            if ("CAO".equals(kq.mucDo())) {
-                thongBao.vaiTro("QUAN_TRI", "CANH_BAO", "Phiếu " + g.get("MaSoPhieu") + " nghiêm trọng mức cao",
-                        g.get("ChuDe") + ": " + tomTat(chuoi(g.get("NoiDung"))), "PHIEU_GOP_Y", (Integer) g.get("MaPhieu"));
-            }
+            tx.executeWithoutResult(t -> luuGopY(g, kq));
             n++;
         }
-        return n;
+        long conLai = tv.dem("""
+                SELECT (SELECT COUNT(*) FROM DanhGia WHERE TrangThaiPhanTich = 'CHUA_PHAN_TICH')
+                     + (SELECT COUNT(*) FROM PhieuGopY WHERE TrangThaiPhanTich = 'CHUA_PHAN_TICH')""");
+        return new KetQuaPhanTich(n, conLai);
+    }
+
+    /** Ghi kết quả phân tích một đánh giá (transaction ngắn riêng); tiêu cực mức cao thì báo quản trị viên. */
+    private void luuDanhGia(Map<String, Object> d, PhanTichCamXuc.KetQua kq, List<String> chuDe, String vb) {
+        tv.capNhat("""
+                UPDATE DanhGia SET TrangThaiPhanTich = 'DA_PHAN_TICH', CamXuc = ?, ChuDe = CAST(? AS JSON), MucDoNghiemTrong = ?
+                WHERE MaDG = ?""", kq.camXuc(), viet(chuDe), kq.mucDo(), d.get("MaDG"));
+        if ("CAO".equals(kq.mucDo())) {
+            Map<String, Object> lk = d.get("MaLK") == null ? null : tv.mot("""
+                    SELECT lk.MaLichHen, bs.HoTen FROM LuotKham lk JOIN NhanVien bs ON bs.MaNV = lk.MaBS WHERE lk.MaLK = ?""",
+                    d.get("MaLK"));
+            thongBao.vaiTro("QUAN_TRI", "CANH_BAO", "Đánh giá tiêu cực mức cao",
+                    (lk == null ? "Đánh giá tự do" : "Lượt " + lk.get("MaLichHen") + " (" + lk.get("HoTen") + ")") + ": "
+                            + tomTat(vb), "DANH_GIA_BAO_CAO", (Integer) d.get("MaDG"));
+        }
+    }
+
+    /** Ghi kết quả phân tích một phiếu góp ý (transaction ngắn riêng); nghiêm trọng mức cao thì báo quản trị viên. */
+    private void luuGopY(Map<String, Object> g, PhanTichCamXuc.KetQua kq) {
+        tv.capNhat("""
+                UPDATE PhieuGopY SET TrangThaiPhanTich = 'DA_PHAN_TICH', CamXuc = ?, MucDoNghiemTrong = ? WHERE MaPhieu = ?""",
+                kq.camXuc(), kq.mucDo(), g.get("MaPhieu"));
+        if ("CAO".equals(kq.mucDo())) {
+            thongBao.vaiTro("QUAN_TRI", "CANH_BAO", "Phiếu " + g.get("MaSoPhieu") + " nghiêm trọng mức cao",
+                    g.get("ChuDe") + ": " + tomTat(chuoi(g.get("NoiDung"))), "PHIEU_GOP_Y", (Integer) g.get("MaPhieu"));
+        }
     }
 
     @Transactional(readOnly = true)

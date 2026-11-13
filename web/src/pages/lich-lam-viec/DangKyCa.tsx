@@ -1,17 +1,22 @@
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
-import { App, Button, Card, Col, Flex, Form, Input, Radio, Row, Space, Tag, Typography, type TableProps } from 'antd'
+import { App, Button, Card, Col, Flex, Form, Input, Radio, Row, Space, Tabs, Tag, Typography, type TableProps } from 'antd'
 import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, LoiApi, type CaLam, type DangKyCa } from '@/lib/api'
 import BangThichUng from '@/components/BangThichUng'
+import YeuCauDoiCaCuaToi from './YeuCauDoiCaCuaToi'
 import { CA_LAM, DS_CA_LAM, thuNgay, TRANG_THAI_DANG_KY_CA } from '@/lib/hangSo'
 
-/** UC4.2: bác sĩ đăng ký thêm ca làm việc, theo dõi kết quả duyệt và rút đăng ký chưa duyệt. */
+/**
+ * UC4.2: bác sĩ đăng ký thêm ca làm việc, theo dõi kết quả duyệt và rút đăng ký chưa duyệt;
+ * UC4.5: xin nghỉ / đổi ca đã xếp (tab ?tab=nghi-doi).
+ */
 export default function DangKyCa() {
   const { message, modal } = App.useApp()
   const navigate = useNavigate()
+  const [thamSo, setThamSo] = useSearchParams()
   const [form] = Form.useForm<{ ngay: Dayjs; ca_lam: CaLam; ghi_chu?: string }>()
   const [ds, setDs] = useState<DangKyCa[]>([])
   const [dangTai, setDangTai] = useState(false)
@@ -90,7 +95,7 @@ export default function DangKyCa() {
     },
   ]
 
-  return (
+  const dangKy = (
     <Row gutter={[16, 16]}>
       <Col xs={24} lg={8}>
         <Card title={<><PlusOutlined /> Đăng ký ca mới</>}>
@@ -129,5 +134,14 @@ export default function DangKyCa() {
         </Card>
       </Col>
     </Row>
+  )
+
+  return (
+    <Tabs activeKey={thamSo.get('tab') === 'nghi-doi' ? 'nghi-doi' : 'dang-ky'} type="card"
+      onChange={(k) => setThamSo(k === 'nghi-doi' ? { tab: k } : {}, { replace: true })}
+      items={[
+        { key: 'dang-ky', label: 'Đăng ký thêm ca', children: dangKy },
+        { key: 'nghi-doi', label: 'Xin nghỉ / đổi ca', children: <YeuCauDoiCaCuaToi /> },
+      ]} />
   )
 }

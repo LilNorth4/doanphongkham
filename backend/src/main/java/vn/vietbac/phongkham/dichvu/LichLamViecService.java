@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import vn.vietbac.phongkham.chung.DongHo;
+import vn.vietbac.phongkham.chung.KhoaBacSi;
 import vn.vietbac.phongkham.chung.KhongTimThay;
 import vn.vietbac.phongkham.chung.LoiNghiepVu;
 import vn.vietbac.phongkham.chung.LoiQuyen;
@@ -33,8 +34,8 @@ public class LichLamViecService {
     public static final Map<String, LocalTime[]> GIO_CA = Map.of(
             "SANG", new LocalTime[] {LocalTime.of(7, 0), LocalTime.of(11, 30)},
             "CHIEU", new LocalTime[] {LocalTime.of(13, 30), LocalTime.of(17, 0)});
-    private static final Map<String, String> TEN_CA = Map.of("SANG", "sáng", "CHIEU", "chiều");
-    private static final int SO_NGAY_TOI_DA = 62;
+    static final Map<String, String> TEN_CA = Map.of("SANG", "sáng", "CHIEU", "chiều");
+    static final int SO_NGAY_TOI_DA = 62;
     private static final List<String> LICH_CHUA_DEN = List.of("CHO_XAC_NHAN", "DA_XAC_NHAN");
     private static final List<String> LICH_DA_DEN = List.of("DA_CHECK_IN", "DANG_KHAM", "CHO_CLS", "DA_CO_KET_QUA",
             "HOAN_THANH");
@@ -77,13 +78,14 @@ public class LichLamViecService {
             ts.add(maCK);
         }
         return tv.ds("""
-                SELECT ca.MaCa, ca.MaBS, bs.HoTen AS BacSi, ck.MaCK, ck.TenCK, ca.NgayLam, ca.CaLam, ca.MaPhong,
-                       p.MaSoPhong, p.TenPhong, ca.ThoiLuongKhungGio, ca.MaDK,
+                SELECT ca.MaCa, ca.MaBS, bs.HoTen AS BacSi, ck.MaCK, COALESCE(ck.TenCK, CASE bs.Khoa WHEN 'XET_NGHIEM' THEN 'Xét nghiệm'
+                           WHEN 'CHAN_DOAN_HINH_ANH' THEN 'Chẩn đoán hình ảnh' WHEN 'NOI_SOI' THEN 'Nội soi' END) AS TenCK, ca.NgayLam, ca.CaLam,
+                       ca.MaPhong, p.MaSoPhong, p.TenPhong, p.LoaiPhong, ca.ThoiLuongKhungGio, ca.MaDK,
                        COUNT(kg.MaKG) AS TongKhung,
                        COALESCE(SUM(kg.TrangThai = 'TRONG' AND TIMESTAMP(kg.NgayKham, kg.GioBatDau) > ?), 0) AS SoTrong,
                        COALESCE(SUM(kg.TrangThai IN ('DA_DAT','DANG_GIU_CHO')), 0) AS SoDaDat,
                        COALESCE(SUM(kg.TrangThai = 'DA_KHOA'), 0) AS SoKhoa
-                FROM CaLamViec ca JOIN NhanVien bs ON bs.MaNV = ca.MaBS JOIN ChuyenKhoa ck ON ck.MaCK = bs.MaCK
+                FROM CaLamViec ca JOIN NhanVien bs ON bs.MaNV = ca.MaBS LEFT JOIN ChuyenKhoa ck ON ck.MaCK = bs.MaCK
                 JOIN Phong p ON p.MaPhong = ca.MaPhong LEFT JOIN KhungGio kg ON kg.MaCa = ca.MaCa
                 WHERE %s
                 GROUP BY ca.MaCa ORDER BY ca.NgayLam, ca.CaLam, bs.HoTen""".formatted(String.join(" AND ", dk)),
@@ -94,9 +96,10 @@ public class LichLamViecService {
     @Transactional(readOnly = true)
     public Map<String, Object> chiTietCa(Integer maCa) {
         Map<String, Object> ca = tv.mot("""
-                SELECT ca.MaCa, ca.MaBS, bs.HoTen AS BacSi, ck.MaCK, ck.TenCK, ca.NgayLam, ca.CaLam, ca.MaPhong, p.MaSoPhong,
-                       p.TenPhong, ca.ThoiLuongKhungGio, ca.MaDK
-                FROM CaLamViec ca JOIN NhanVien bs ON bs.MaNV = ca.MaBS JOIN ChuyenKhoa ck ON ck.MaCK = bs.MaCK
+                SELECT ca.MaCa, ca.MaBS, bs.HoTen AS BacSi, ck.MaCK, COALESCE(ck.TenCK, CASE bs.Khoa WHEN 'XET_NGHIEM' THEN 'Xét nghiệm'
+                           WHEN 'CHAN_DOAN_HINH_ANH' THEN 'Chẩn đoán hình ảnh' WHEN 'NOI_SOI' THEN 'Nội soi' END) AS TenCK, ca.NgayLam, ca.CaLam,
+                       ca.MaPhong, p.MaSoPhong, p.TenPhong, p.LoaiPhong, ca.ThoiLuongKhungGio, ca.MaDK
+                FROM CaLamViec ca JOIN NhanVien bs ON bs.MaNV = ca.MaBS LEFT JOIN ChuyenKhoa ck ON ck.MaCK = bs.MaCK
                 JOIN Phong p ON p.MaPhong = ca.MaPhong WHERE ca.MaCa = ?""", maCa);
         if (ca == null) {
             throw new KhongTimThay("Không tìm thấy ca làm việc");
@@ -119,17 +122,23 @@ public class LichLamViecService {
         return tv.giaTri("SELECT MaCK FROM NhanVien WHERE MaNV = ?", maNV);
     }
 
-    /** Phòng khám bệnh đúng chuyên khoa của bác sĩ; có ngày và ca thì kèm bác sĩ đang dùng phòng lúc đó. */
+    /**
+     * Phòng xếp được cho bác sĩ: bác sĩ khám bệnh dùng phòng khám đúng chuyên khoa, bác sĩ cận lâm sàng dùng phòng
+     * CLS đúng khoa (ca trực). Có ngày và ca thì kèm bác sĩ đang dùng phòng lúc đó.
+     */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> phongChoBacSi(Integer maBS, LocalDate ngay, String caLam) {
         Map<String, Object> bs = bacSi(maBS);
+        List<String> loai = loaiPhong(bs);
+        boolean laCls = !"KHAM_BENH".equals(bs.get("Khoa"));
         return tv.ds("""
                 SELECT p.MaPhong, p.MaSoPhong, p.TenPhong,
                        (SELECT nv.HoTen FROM CaLamViec ca JOIN NhanVien nv ON nv.MaNV = ca.MaBS
                         WHERE ca.MaPhong = p.MaPhong AND ca.NgayLam = ? AND ca.CaLam = ?) AS BacSiDangDung
                 FROM Phong p
-                WHERE p.LoaiPhong = 'KHAM_BENH' AND p.TrangThai = 'HOAT_DONG' AND p.MaCK = ?
-                ORDER BY p.MaSoPhong""", ngay, caLam, bs.get("MaCK"));
+                WHERE p.LoaiPhong IN (?) AND p.TrangThai = 'HOAT_DONG' AND (? OR p.MaCK = ?)
+                ORDER BY p.MaPhong = ? DESC, p.MaSoPhong""", ngay, caLam, loai, laCls, bs.get("MaCK"),
+                bs.get("MaPhongPhuTrach"));
     }
 
     // ================= Tạo ca (UC4.1, UC4.3) =================
@@ -206,7 +215,7 @@ public class LichLamViecService {
     }
 
     /** null nếu tạo được ca; ngược lại là lý do để báo cho người dùng. */
-    private String lyDoKhongTaoDuoc(Integer maBS, Integer maPhong, LocalDate ngay, String ca) {
+    String lyDoKhongTaoDuoc(Integer maBS, Integer maPhong, LocalDate ngay, String ca) {
         if (ngay.getDayOfWeek() == DayOfWeek.SUNDAY) {
             return "Chủ nhật phòng khám nghỉ";
         }
@@ -222,12 +231,18 @@ public class LichLamViecService {
         return nguoiDung == null ? null : "Phòng đã xếp cho " + nguoiDung;
     }
 
-    /** Tạo ca và sinh khung giờ đều nhau trong giờ của ca (UC4.3). Trả về [mã ca, số khung giờ]. */
-    private int[] taoMotCa(Integer maBS, LocalDate ngay, String ca, Integer maPhong, int thoiLuong, Integer maDK) {
+    /**
+     * Tạo ca và sinh khung giờ đều nhau trong giờ của ca (UC4.3). Ca trực phòng cận lâm sàng không nhận đặt lịch
+     * nên không sinh khung giờ. Trả về [mã ca, số khung giờ].
+     */
+    int[] taoMotCa(Integer maBS, LocalDate ngay, String ca, Integer maPhong, int thoiLuong, Integer maDK) {
         tv.capNhat("""
                 INSERT INTO CaLamViec (MaBS, NgayLam, CaLam, MaPhong, ThoiLuongKhungGio, MaDK, NgayTao)
                 VALUES (?, ?, ?, ?, ?, ?, ?)""", maBS, ngay, ca, maPhong, thoiLuong, maDK, dongHo.bayGio());
         int maCa = ((Number) tv.giaTri("SELECT LAST_INSERT_ID()")).intValue();
+        if (!"KHAM_BENH".equals(tv.giaTri("SELECT LoaiPhong FROM Phong WHERE MaPhong = ?", maPhong))) {
+            return new int[] {maCa, 0};
+        }
         LocalTime[] gio = GIO_CA.get(ca);
         List<String> dong = new ArrayList<>();
         List<Object> ts = new ArrayList<>();
@@ -446,12 +461,13 @@ public class LichLamViecService {
         }
         // Đăng ký chờ duyệt xếp theo ngày làm gần nhất; đã xử lý xếp mới nhất trước
         return tv.ds("""
-                SELECT dk.MaDK, dk.MaBS, bs.HoTen AS BacSi, ck.MaCK, ck.TenCK, dk.NgayLam, dk.CaLam, dk.GhiChu,
+                SELECT dk.MaDK, dk.MaBS, bs.HoTen AS BacSi, ck.MaCK, COALESCE(ck.TenCK, CASE bs.Khoa WHEN 'XET_NGHIEM' THEN 'Xét nghiệm'
+                           WHEN 'CHAN_DOAN_HINH_ANH' THEN 'Chẩn đoán hình ảnh' WHEN 'NOI_SOI' THEN 'Nội soi' END) AS TenCK, dk.NgayLam, dk.CaLam, dk.GhiChu,
                        dk.TrangThai, dk.LyDoTuChoi, dk.NgayDuyet, nd.HoTen AS NguoiDuyet, dk.NgayTao,
                        ca.MaCa, p.MaSoPhong, p.TenPhong,
                        (SELECT COUNT(*) FROM CaLamViec c WHERE c.MaBS = dk.MaBS AND c.NgayLam = dk.NgayLam
                           AND c.CaLam = dk.CaLam AND (ca.MaCa IS NULL OR c.MaCa <> ca.MaCa)) AS DaCoCa
-                FROM DangKyCa dk JOIN NhanVien bs ON bs.MaNV = dk.MaBS JOIN ChuyenKhoa ck ON ck.MaCK = bs.MaCK
+                FROM DangKyCa dk JOIN NhanVien bs ON bs.MaNV = dk.MaBS LEFT JOIN ChuyenKhoa ck ON ck.MaCK = bs.MaCK
                 LEFT JOIN NhanVien nd ON nd.MaNV = dk.MaNguoiDuyet
                 LEFT JOIN CaLamViec ca ON ca.MaDK = dk.MaDK LEFT JOIN Phong p ON p.MaPhong = ca.MaPhong
                 WHERE %s
@@ -463,7 +479,11 @@ public class LichLamViecService {
 
     @Transactional(readOnly = true)
     public long soDangKyChoDuyet() {
-        return tv.dem("SELECT COUNT(*) FROM DangKyCa WHERE TrangThai = 'CHO_DUYET' AND NgayLam >= ?", dongHo.homNay());
+        // Badge menu duyệt lịch: đăng ký ca và yêu cầu xin nghỉ / đổi ca (UC4.5) còn duyệt được
+        return tv.dem("""
+                SELECT (SELECT COUNT(*) FROM DangKyCa WHERE TrangThai = 'CHO_DUYET' AND NgayLam >= ?)
+                     + (SELECT COUNT(*) FROM YeuCauDoiCa WHERE TrangThai = 'CHO_DUYET' AND NgayLamCu >= ?)""",
+                dongHo.homNay(), dongHo.homNay());
     }
 
     /** Bác sĩ rút đăng ký chưa được duyệt. */
@@ -520,12 +540,19 @@ public class LichLamViecService {
 
     // ================= Hàm phụ =================
 
-    /** Bác sĩ lâm sàng đang hoạt động (ca làm việc chỉ dành cho bác sĩ khám bệnh). */
-    private Map<String, Object> bacSi(Integer maBS) {
-        Map<String, Object> bs = maBS == null ? null : tv.mot(
-                "SELECT MaNV, HoTen, MaCK, LoaiNhanVien, Khoa, TrangThai FROM NhanVien WHERE MaNV = ?", maBS);
-        if (bs == null || !"BAC_SI".equals(bs.get("LoaiNhanVien")) || !"KHAM_BENH".equals(bs.get("Khoa"))) {
-            throw new LoiNghiepVu("Chỉ xếp ca cho bác sĩ khám bệnh");
+    /** Khoa của bác sĩ -> loại phòng được xếp ca: phòng khám, hoặc phòng CLS đúng khoa (BR11) với ca trực. */
+    private static List<String> loaiPhong(Map<String, Object> bs) {
+        return KhoaBacSi.KHAM_BENH.equals(bs.get("Khoa")) ? List.of("KHAM_BENH")
+                : KhoaBacSi.LOAI_PHONG.get((String) bs.get("Khoa"));
+    }
+
+    /** Bác sĩ đang hoạt động: bác sĩ khám bệnh hoặc bác sĩ cận lâm sàng (ca trực phòng CLS). */
+    Map<String, Object> bacSi(Integer maBS) {
+        Map<String, Object> bs = maBS == null ? null : tv.mot("""
+                SELECT MaNV, HoTen, MaCK, LoaiNhanVien, Khoa, MaPhongPhuTrach, TrangThai FROM NhanVien
+                WHERE MaNV = ?""", maBS);
+        if (bs == null || !"BAC_SI".equals(bs.get("LoaiNhanVien")) || !KhoaBacSi.hopLe((String) bs.get("Khoa"))) {
+            throw new LoiNghiepVu("Chỉ xếp ca cho bác sĩ");
         }
         if (!"HOAT_DONG".equals(bs.get("TrangThai"))) {
             throw new LoiNghiepVu("Bác sĩ đã ngừng hoạt động");
@@ -533,14 +560,16 @@ public class LichLamViecService {
         return bs;
     }
 
-    /** Phòng khám bệnh còn hoạt động, đúng chuyên khoa của bác sĩ. */
+    /** Phòng còn hoạt động, đúng loại theo khoa của bác sĩ; phòng khám bệnh phải đúng chuyên khoa. */
     private void kiemTraPhong(Integer maPhong, Map<String, Object> bs) {
         Map<String, Object> p = maPhong == null ? null
                 : tv.mot("SELECT LoaiPhong, MaCK, TrangThai FROM Phong WHERE MaPhong = ?", maPhong);
-        if (p == null || !"KHAM_BENH".equals(p.get("LoaiPhong")) || !"HOAT_DONG".equals(p.get("TrangThai"))) {
-            throw new LoiNghiepVu("Chọn phòng khám bệnh đang hoạt động");
+        List<String> loai = loaiPhong(bs);
+        if (p == null || !loai.contains(p.get("LoaiPhong")) || !"HOAT_DONG".equals(p.get("TrangThai"))) {
+            throw new LoiNghiepVu("KHAM_BENH".equals(bs.get("Khoa")) ? "Chọn phòng khám bệnh đang hoạt động"
+                    : "Bác sĩ cận lâm sàng chỉ trực phòng cận lâm sàng đúng khoa");
         }
-        if (!bs.get("MaCK").equals(p.get("MaCK"))) {
+        if ("KHAM_BENH".equals(bs.get("Khoa")) && !bs.get("MaCK").equals(p.get("MaCK"))) {
             throw new LoiNghiepVu("Phòng không thuộc chuyên khoa của bác sĩ");
         }
     }
@@ -554,13 +583,14 @@ public class LichLamViecService {
     }
 
     /** Khóa dòng bác sĩ để hai người không tạo trùng ca cho cùng bác sĩ cùng lúc. */
-    private void khoaBacSi(Integer maBS) {
+    void khoaBacSi(Integer maBS) {
         tv.mot("SELECT MaNV FROM NhanVien WHERE MaNV = ? FOR UPDATE", maBS);
     }
 
-    private Map<String, Object> khoaCa(Integer maCa) {
+    Map<String, Object> khoaCa(Integer maCa) {
         Map<String, Object> ca = tv.mot("""
-                SELECT ca.MaCa, ca.MaBS, nv.HoTen AS BacSi, ca.NgayLam, ca.CaLam, ca.MaPhong, ca.MaDK
+                SELECT ca.MaCa, ca.MaBS, nv.HoTen AS BacSi, nv.MaCK, ca.NgayLam, ca.CaLam, ca.MaPhong, ca.MaDK,
+                       ca.ThoiLuongKhungGio
                 FROM CaLamViec ca JOIN NhanVien nv ON nv.MaNV = ca.MaBS WHERE ca.MaCa = ? FOR UPDATE""", maCa);
         if (ca == null) {
             throw new KhongTimThay("Không tìm thấy ca làm việc");
@@ -583,7 +613,7 @@ public class LichLamViecService {
         return dk;
     }
 
-    private void kiemTraChuaKetThuc(Map<String, Object> ca) {
+    void kiemTraChuaKetThuc(Map<String, Object> ca) {
         LocalDateTime ketThuc = LocalDateTime.of((LocalDate) ca.get("NgayLam"), GIO_CA.get((String) ca.get("CaLam"))[1]);
         if (!ketThuc.isAfter(dongHo.bayGio())) {
             throw new LoiNghiepVu("Ca đã kết thúc, không thể thay đổi");
@@ -602,7 +632,7 @@ public class LichLamViecService {
                 .format(GIO_NGAY);
     }
 
-    private static String moTaCa(Map<String, Object> ca) {
+    static String moTaCa(Map<String, Object> ca) {
         return TEN_CA.get(ca.get("CaLam")) + " " + DatLichService.ngay((LocalDate) ca.get("NgayLam"));
     }
 }

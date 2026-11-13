@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import BieuDoChiSo, { danhGia } from '@/components/BieuDoChiSo'
 import ChonNguoiKham, { useNguoiKham } from '@/components/ChonNguoiKham'
 import XemLanKham from '@/components/XemLanKham'
+import BoLocThoiGian, { trongKhoang, type KhoangNgay } from '@/components/BoLocThoiGian'
 import { api, LoiApi, type DayChiSo, type DongHoSoSucKhoe, type LanKham } from '@/lib/api'
 import { usePhien } from '@/lib/auth'
 import { thuNgay } from '@/lib/hangSo'
@@ -84,6 +85,7 @@ export default function HoSoSucKhoe() {
   const dsNguoiKham = useNguoiKham()
   const [maBn, setMaBn] = useState<number | undefined>(thamSo.get('ma_bn') ? Number(thamSo.get('ma_bn')) : undefined)
   const [tab, setTab] = useState('lan-kham')
+  const [khoang, setKhoang] = useState<KhoangNgay>(null)
   const navigate = useNavigate()
   const coTroLy = !!usePhien().nguoiDung?.Quyen.includes('AI.TU_VAN')
 
@@ -121,10 +123,19 @@ export default function HoSoSucKhoe() {
 
   const taiKhamSapToi = ds?.map((d) => d.NgayTaiKham).filter((n): n is string => !!n && !dayjs(n).isBefore(dayjs(), 'day')).sort()[0]
 
+  // Danh sách đã có đủ mọi lần khám nên lọc thời gian ngay trên trình duyệt
+  const dsLoc = ds?.filter((d) => trongKhoang(d.NgayKham, khoang)) ?? null
+  const boLoc = ds && ds.length > 0 && (
+    <Flex justify="space-between" align="center" wrap gap={8} style={{ marginBottom: 8 }}>
+      <BoLocThoiGian macDinh="TAT_CA" onChange={setKhoang} />
+      <Typography.Text type="secondary">{dsLoc?.length ?? 0} lần khám</Typography.Text>
+    </Flex>
+  )
+
   const danhSach = !ds ? <Skeleton active /> : ds.length === 0 ? (
     <Empty description="Chưa có lần khám nào hoàn tất" />
   ) : (
-    <List dataSource={ds} renderItem={(d) => (
+    <>{boLoc}<List dataSource={dsLoc ?? []} locale={{ emptyText: <Empty description="Không có lần khám nào trong khoảng thời gian này" /> }} renderItem={(d) => (
       <List.Item actions={[
         <Button key="xem" type="link" loading={dangMo === d.MaLK} onClick={() => mo(d.MaLK)}>Xem chi tiết</Button>,
       ]}>
@@ -147,7 +158,7 @@ export default function HoSoSucKhoe() {
             </div>
           )} />
       </List.Item>
-    )} />
+    )} /></>
   )
 
   return (

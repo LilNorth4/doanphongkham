@@ -251,6 +251,13 @@ public final class TroLyLuat {
      */
     private static String chuyenKhoaChinh(List<Nhom> thay, String mucDo, String daBoDau) {
         List<Nhom> khanNhat = thay.stream().filter(nh -> nh.mucDo().equals(mucDo)).toList();
+        // Sốt là triệu chứng chung: kèm triệu chứng chỉ ra cơ quan (VD đau họng) thì khám theo cơ quan đó, mức khẩn giữ nguyên
+        if (khanNhat.stream().allMatch(nh -> "SOT".equals(nh.ma()))) {
+            List<Nhom> cuThe = thay.stream().filter(nh -> !"SOT".equals(nh.ma())).toList();
+            if (!cuThe.isEmpty()) {
+                khanNhat = cuThe.stream().filter(nh -> nh.mucDo().equals(cuThe.get(0).mucDo())).toList();
+            }
+        }
         java.util.Map<String, Integer> soNhom = new java.util.LinkedHashMap<>();
         java.util.Map<String, Integer> viTri = new java.util.HashMap<>();
         for (Nhom nh : khanNhat) {

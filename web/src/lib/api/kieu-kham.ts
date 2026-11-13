@@ -45,6 +45,9 @@ export interface HoSoBenhAn {
   ChieuCao: string | null
   TrieuChung: string | null
   KhamLamSang: string | null
+  /** Chẩn đoán sơ bộ bằng chữ (lúc khám, trước khi chỉ định CLS); không cần mã ICD */
+  ChanDoanSoBo?: string | null
+  /** Chẩn đoán xác định: mã ICD chọn khi kết luận, bắt buộc khi hoàn tất */
   MaICD: string | null
   TenBenh: string | null
   ChanDoan: string | null
@@ -141,7 +144,11 @@ export interface PhieuDaXongCls {
   KetLuan: string | null; NhanXet: string | null; PhienBan: number; BacSiThucHien: string | null
 }
 
-export interface HangChoCls { Phong: PhongCls; DangCho: PhieuChoCls[]; DaXong: PhieuDaXongCls[] }
+export interface HangChoCls {
+  Phong: PhongCls; DangCho: PhieuChoCls[]; DaXong: PhieuDaXongCls[]
+  /** Bác sĩ trực phòng ở ca hiện tại (UC4.5); null khi phòng không xếp ca trực ca này */
+  CaTruc: { MaBS: number; HoTen: string; CaLam: 'SANG' | 'CHIEU'; LaToi: boolean } | null
+}
 
 export interface ChiTietPhieuCls {
   MaPCD: number
@@ -294,6 +301,7 @@ export interface LuuHoSoBenhAn {
   chieu_cao?: number | null
   trieu_chung?: string | null
   kham_lam_sang?: string | null
+  chan_doan_so_bo?: string | null
   ma_icd?: string | null
   chan_doan?: string | null
   loi_dan?: string | null

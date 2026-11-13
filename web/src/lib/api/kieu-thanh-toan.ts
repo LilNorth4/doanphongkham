@@ -1,5 +1,5 @@
 // Kiểu dữ liệu API: tạm thu, hóa đơn, momo, tin nhắn đặt lịch, hoàn tiền, thống kê.
-import type { KenhDat, LichHen } from './kieu-dat-lich'
+import type { KenhDat, LichHen, TrangThaiLichHen } from './kieu-dat-lich'
 import type { PhieuChiDinh, TrangThaiPhieuCls } from './kieu-kham'
 
 // ---------- Thu tạm thu (gói 10) ----------
@@ -190,4 +190,40 @@ export interface BienLai {
 export interface DongBienLai {
   MaBL: number; MaSoBienLai: string; MaLK: number; MaLichHen: string; HoTen: string; TongTien: string
   HinhThuc: HinhThucThu; ThoiDiemThu: string; TrangThai: 'DA_THU' | 'DA_HUY'; ThuNgan: string; SoPhieu: number
+}
+
+// ---------- Xem chi tiết một dòng / ô thống kê (UC13.2) ----------
+/** Nhóm trạng thái theo cột của bảng thống kê (khớp ThongKeChiTietService) */
+export type NhomTrangThaiThongKe = 'HOAN_THANH' | 'DANG_XU_LY' | 'CHUA_DEN' | 'DA_HUY' | 'VANG_MAT' | 'CO_BHYT' | 'DA_DEN'
+  | 'CO_THOI_GIAN_CHO'
+
+export type LocLuotThongKe = {
+  tu_ngay: string; den_ngay: string; ma_ck?: number; ma_bs?: number; kenh?: string; ten_ck?: string
+  nhom?: NhomTrangThaiThongKe; gio?: number; thu?: number
+}
+
+export interface LuotThongKe {
+  MaLK: number; MaLichHen: string; NgayKham: string; GioBatDau: string | null; TrangThai: TrangThaiLichHen
+  KenhDat: KenhDat; TrangThaiBHYT: string | null; LyDoKham: string | null; LyDoHuy: string | null; SoThuTu: number | null
+  MaBN: number; BenhNhan: string; SDT: string | null; MaBS: number; BacSi: string; TenCK: string | null
+  PhutCho: number | null; PhutKham: number | null; MaICD: string | null; ChanDoan: string | null
+}
+
+export interface ChiTietLuotThongKe extends LuotThongKe {
+  GioKetThuc: string | null; TrieuChungSoBo: string | null; ThoiDiemHuy: string | null; SoLanDoi: number; NgayTao: string
+  ThoiDiemDuyet: string | null; ThoiDiemCheckIn: string | null; ThoiDiemBatDauKham: string | null
+  ThoiDiemKetThucKham: string | null; MucHuong: number | null; MaThe: string | null
+  NgaySinh: string | null; GioiTinh: 'NAM' | 'NU' | null; MaSoPhong: string | null; TenPhong: string | null
+  NguoiTao: string | null; NguoiDuyet: string | null; NguoiHuy: string | null; LoiDan: string | null; NgayTaiKham: string | null
+  DonThuoc: { TenThuoc: string; HamLuong: string | null; SoLuong: number; DonViTinh: string; LieuDung: string | null; CachDung: string | null }[]
+  ChiDinh: { MaPCD: number; TenDV: string; LoaiDV: string; TrangThai: string; GiaDichVu: string; KetLuan: string | null }[]
+  HoaDon: { MaHD: number; MaSoHoaDon: string; TongTien: string; BHYTChiTra: string; BenhNhanTra: string; TrangThai: string
+    HinhThuc: string | null; NgayThanhToan: string | null }[]
+  DanhGia: { DiemBacSi: number | null; NhanXetBacSi: string | null; NhanXetDichVu: string | null; CamXuc: string | null
+    ThoiGian: string } | null
+}
+
+export interface ThuChiThongKe {
+  Loai: 'TAM_THU' | 'HOA_DON' | 'HOAN_TIEN'; MaSo: string; ThoiDiem: string; SoTien: string; HinhThuc: string | null
+  MaLK: number; MaLichHen: string; BenhNhan: string; BacSi: string; MaHD: number | null
 }

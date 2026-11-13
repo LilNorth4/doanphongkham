@@ -48,8 +48,9 @@ public class TroLyAI {
 
     /** Thực thi công cụ đọc dữ liệu theo tên; trả JSON dạng chuỗi. */
     @FunctionalInterface
+    /** Chạy công cụ ten với tham số Claude truyền vào (rỗng nếu công cụ không có tham số); trả về JSON. */
     public interface CongCu {
-        String goi(String ten);
+        String goi(String ten, Map<String, Object> thamSo);
     }
 
     private static final String HUONG_DAN = """
@@ -76,7 +77,8 @@ public class TroLyAI {
 
             Công cụ: xem_ho_so_suc_khoe (tuổi, giới, dị ứng, chẩn đoán gần đây) khi cần cá nhân hóa lời khuyên; \
             xem_ket_qua_xet_nghiem khi người dùng hỏi về kết quả, chỉ số; danh_sach_chuyen_khoa để gợi ý đúng chuyên khoa \
-            của phòng khám. Mỗi khi đã đủ thông tin để nhận định (người dùng kể triệu chứng hoặc hỏi kết quả), gọi \
+            của phòng khám; lich_hen_sap_toi, tra_lich_trong, danh_sach_bac_si, tra_gia_dich_vu khi người dùng hỏi lịch \
+            hẹn, lịch còn trống, bác sĩ, giá - chỉ nói số liệu lấy từ công cụ, không tự đoán giờ trống hay giá. Mỗi khi đã đủ thông tin để nhận định (người dùng kể triệu chứng hoặc hỏi kết quả), gọi \
             ket_luan_tu_van đúng một lần trước khi trả lời. Không gọi khi chỉ chào hỏi hay đang hỏi thêm thông tin.
 
             Trình bày ngắn gọn, dễ đọc trên điện thoại: đoạn mở đầu 1-2 câu, sau đó các mục in đậm như \
@@ -90,6 +92,22 @@ public class TroLyAI {
                     "Kết quả xét nghiệm, chỉ số sinh hiệu (huyết áp, mạch, nhiệt độ, BMI) và kết luận chẩn đoán hình ảnh, nội soi "
                             + "của các lần khám đã hoàn tất, kèm khoảng tham chiếu và đánh giá cao/thấp/bình thường."),
             congCuKhongThamSo("danh_sach_chuyen_khoa", "Các chuyên khoa đang hoạt động của phòng khám: mã và tên."),
+            congCuKhongThamSo("lich_hen_sap_toi",
+                    "Lịch hẹn chưa khám xong của hồ sơ đang hỏi: mã, ngày, giờ, bác sĩ, chuyên khoa, phòng, trạng thái."),
+            congCuCoThamSo("tra_lich_trong",
+                    "Ngày còn khung giờ trống gần nhất (tối đa 3 ngày) hoặc một ngày cụ thể, kèm vài giờ trống sớm nhất và "
+                            + "bác sĩ; chỉ trong 30 ngày tới, phòng khám nghỉ Chủ nhật.",
+                    Map.of("ma_ck", Map.of("type", List.of("integer", "null"),
+                                    "description", "Mã chuyên khoa từ danh_sach_chuyen_khoa; null là mọi chuyên khoa"),
+                            "ngay", Map.of("type", List.of("string", "null"),
+                                    "description", "Ngày dạng YYYY-MM-DD; null để tìm ngày gần nhất còn trống"))),
+            congCuCoThamSo("danh_sach_bac_si", "Bác sĩ khám bệnh: họ tên, học hàm học vị, số năm kinh nghiệm, chuyên môn.",
+                    Map.of("ma_ck", Map.of("type", List.of("integer", "null"),
+                            "description", "Mã chuyên khoa; null là mọi chuyên khoa"))),
+            congCuCoThamSo("tra_gia_dich_vu",
+                    "Giá dịch vụ (khám, xét nghiệm, chẩn đoán hình ảnh, nội soi) và giá BHYT; tìm theo tên dịch vụ.",
+                    Map.of("tu_khoa", Map.of("type", List.of("string", "null"),
+                            "description", "Một phần tên dịch vụ, VD \"siêu âm\", \"xét nghiệm máu\"; null là phí khám các chuyên khoa"))),
             Tool.builder()
                     .name(KET_LUAN)
                     .description("Ghi nhận phân loại mức khẩn và chuyên khoa gợi ý để giao diện hiện nút gọi 115 hoặc đặt lịch. "
@@ -177,7 +195,9 @@ public class TroLyAI {
 
     private static ContentBlockParam chay(ToolUseBlock g, CongCu congCu) {
         try {
-            return ketQuaCongCu(g.id(), congCu.goi(g.name()), false);
+            @SuppressWarnings("unchecked")
+            Map<String, Object> thamSo = g._input().convert(Map.class);
+            return ketQuaCongCu(g.id(), congCu.goi(g.name(), thamSo == null ? Map.of() : thamSo), false);
         } catch (RuntimeException e) {
             log.warn("Công cụ {} của trợ lý lỗi: {}", g.name(), e.getMessage());
             return ketQuaCongCu(g.id(), "Không đọc được dữ liệu lúc này", true);
@@ -207,6 +227,22 @@ public class TroLyAI {
         return MessageParam.builder()
                 .role(nguoiDung ? MessageParam.Role.USER : MessageParam.Role.ASSISTANT)
                 .content(noiDung)
+                .build();
+    }
+
+    /** Công cụ có tham số (mỗi tham số cho phép null); strict để Claude luôn truyền đúng lược đồ. */
+    private static Tool congCuCoThamSo(String ten, String moTa, Map<String, Map<String, Object>> thamSo) {
+        Tool.InputSchema.Properties.Builder p = Tool.InputSchema.Properties.builder();
+        thamSo.forEach((k, v) -> p.putAdditionalProperty(k, JsonValue.from(v)));
+        return Tool.builder()
+                .name(ten)
+                .description(moTa)
+                .strict(true)
+                .inputSchema(Tool.InputSchema.builder()
+                        .properties(p.build())
+                        .required(List.copyOf(thamSo.keySet()))
+                        .putAdditionalProperty("additionalProperties", JsonValue.from(false))
+                        .build())
                 .build();
     }
 

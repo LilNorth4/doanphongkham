@@ -16,7 +16,10 @@ const KHOANG_HOI_MS = 3000
 export default function KetQuaVNPay() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  const laThuNgan = !!usePhien().nguoiDung?.Quyen.includes('THANH_TOAN.THU')
+  const { nguoiDung } = usePhien()
+  const laThuNgan = !!nguoiDung?.Quyen.includes('THANH_TOAN.THU')
+  // Chưa đăng nhập trên trình duyệt này (VD trả bằng điện thoại): dùng API công khai, máy chủ kiểm chữ ký VNPay
+  const congKhai = !nguoiDung
   const [gd, setGd] = useState<GiaoDichVNPay | null>(null)
   const [loi, setLoi] = useState<string | null>(null)
   const daGui = useRef(false)
@@ -29,8 +32,9 @@ export default function KetQuaVNPay() {
       setLoi('Thiếu thông tin giao dịch VNPay')
       return
     }
-    api.ketQuaVNPay(thamSo).then(setGd).catch((e) => setLoi(e instanceof LoiApi ? e.message : 'Không xác nhận được kết quả'))
-  }, [params])
+    ;(congKhai ? api.ketQuaVNPayCongKhai(thamSo) : api.ketQuaVNPay(thamSo)).then(setGd)
+      .catch((e) => setLoi(e instanceof LoiApi ? e.message : 'Không xác nhận được kết quả'))
+  }, [params, congKhai])
 
   // VNPay chưa xác nhận (IPN chưa tới): hỏi lại vài lần
   useEffect(() => {
@@ -39,7 +43,9 @@ export default function KetQuaVNPay() {
     const id = setInterval(async () => {
       lan++
       try {
-        const moi = await api.trangThaiVNPay(gd.MaThamChieu)
+        const moi = congKhai
+          ? await api.ketQuaVNPayCongKhai(Object.fromEntries([...params.entries()].filter(([k]) => k.startsWith('vnp_'))))
+          : await api.trangThaiVNPay(gd.MaThamChieu)
         if (moi.TrangThai !== 'CHO_THANH_TOAN' || lan >= SO_LAN_HOI_LAI) {
           clearInterval(id)
           setGd(moi)
@@ -47,9 +53,9 @@ export default function KetQuaVNPay() {
       } catch { /* thử lại lần sau */ }
     }, KHOANG_HOI_MS)
     return () => clearInterval(id)
-  }, [gd])
+  }, [gd, congKhai, params])
 
-  const veHoaDon = () => navigate(laThuNgan ? '/le-tan/thanh-toan' : `/hoa-don${gd?.MaHD ? `?hd=${gd.MaHD}` : ''}`)
+  const veHoaDon = () => navigate(congKhai ? '/' : laThuNgan ? '/le-tan/thanh-toan' : `/hoa-don${gd?.MaHD ? `?hd=${gd.MaHD}` : ''}`)
 
   return (
     <Card>

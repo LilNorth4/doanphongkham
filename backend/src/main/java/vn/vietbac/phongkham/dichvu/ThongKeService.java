@@ -190,7 +190,8 @@ public class ThongKeService {
                 + " AND lk.ThoiDiemCheckIn IS NOT NULL AND lk.ThoiDiemBatDauKham IS NOT NULL" + dk;
         kq.put("TheoNgay", duNgay(tv.ds("SELECT lk.NgayKham AS Ngay, " + cot + tu_ + " GROUP BY lk.NgayKham", ts.toArray()),
                 tu, den, List.of("SoLuot", "PhutChoTB", "PhutChoLauNhat")));
-        kq.put("TheoBacSi", tv.ds("SELECT bs.HoTen AS Nhom, " + cot + tu_ + " GROUP BY bs.HoTen ORDER BY PhutChoTB DESC",
+        kq.put("TheoBacSi", tv.ds("SELECT bs.HoTen AS Nhom, bs.MaNV AS MaBS, " + cot + tu_
+                + " GROUP BY bs.MaNV, bs.HoTen ORDER BY PhutChoTB DESC",
                 ts.toArray()));
         kq.put("TongHop", tv.mot("SELECT " + cot + tu_, ts.toArray()));
     }

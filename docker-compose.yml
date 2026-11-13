@@ -59,6 +59,11 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       EMAIL_GUI_TU: ${EMAIL_GUI_TU:-}
       EMAIL_CHUYEN_HUONG: ${EMAIL_CHUYEN_HUONG:-}
+      # SMS thật (OTP liên kết hồ sơ, nhắc lịch): esms | speedsms; chế độ thử (CHE_DO_THU=1) luôn chỉ giả lập
+      SMS_NHA_CUNG_CAP: ${SMS_NHA_CUNG_CAP:-}
+      SMS_API_KEY: ${SMS_API_KEY:-}
+      SMS_SECRET_KEY: ${SMS_SECRET_KEY:-}
+      SMS_BRANDNAME: ${SMS_BRANDNAME:-}
       # Đăng nhập / đăng ký bằng Google (Client ID loại Web application); để trống thì ẩn nút Google
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       # Cổng nhận tin nhắn đặt lịch Zalo / Messenger (header X-Nhan-Tin-Khoa); để trống thì tắt

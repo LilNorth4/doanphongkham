@@ -49,10 +49,35 @@ public class ThongBaoService {
         return luu(maTK, null, loai, tieuDe, noiDung, null, null, true);
     }
 
-    /** Gửi tới bệnh nhân; bệnh nhân chưa có tài khoản (BR23) thì không có email để gửi. */
+    /**
+     * Gửi tới bệnh nhân; bệnh nhân chưa có tài khoản (BR23, lễ tân đặt hộ) thì không có email: thông báo lịch hẹn
+     * gửi qua SMS tới số điện thoại của hồ sơ để họ vẫn biết lịch được xác nhận, đổi, hủy.
+     */
     public Long benhNhan(Integer maBN, String loai, String tieuDe, String noiDung, String doiTuong, Integer maDoiTuong) {
         Integer maTK = tv.giaTri("SELECT MaTK FROM BenhNhan WHERE MaBN = ?", maBN);
-        return luu(maTK, maTK == null ? maBN : null, loai, tieuDe, noiDung, doiTuong, maDoiTuong, maTK != null);
+        Long maTB = luu(maTK, maTK == null ? maBN : null, loai, tieuDe, noiDung, doiTuong, maDoiTuong, maTK != null);
+        if (maTK == null && "LICH_HEN".equals(loai)) {
+            xepSms(maTB, tv.giaTri("SELECT SDT FROM BenhNhan WHERE MaBN = ?", maBN));
+        }
+        return maTB;
+    }
+
+    /**
+     * Gửi tới bệnh nhân như trên và luôn kèm SMS tới số điện thoại của hồ sơ (mã OTP liên kết hồ sơ, nhắc lịch khám).
+     * Chế độ thử chỉ giả lập (GuiSmsService).
+     */
+    public Long benhNhanSms(Integer maBN, String loai, String tieuDe, String noiDung, String doiTuong, Integer maDoiTuong) {
+        Integer maTK = tv.giaTri("SELECT MaTK FROM BenhNhan WHERE MaBN = ?", maBN);
+        Long maTB = luu(maTK, maTK == null ? maBN : null, loai, tieuDe, noiDung, doiTuong, maDoiTuong, maTK != null);
+        xepSms(maTB, tv.giaTri("SELECT SDT FROM BenhNhan WHERE MaBN = ?", maBN));
+        return maTB;
+    }
+
+    /** Xếp một tin SMS cho thông báo vào hàng chờ; hồ sơ không có số điện thoại thì bỏ qua. */
+    private void xepSms(Long maTB, String sdt) {
+        if (sdt != null && !sdt.isBlank()) {
+            tv.capNhat("INSERT INTO GuiThongBao (MaTB, Kenh, SDTNhan) VALUES (?, 'SMS', ?)", maTB, sdt.strip());
+        }
     }
 
     /** Gửi tới mọi tài khoản đang hoạt động của một vai trò (VD: mọi lễ tân). */

@@ -186,6 +186,16 @@ public class ThanhToanController {
     }
 
     /**
+     * Trang kết quả khi người thanh toán chưa đăng nhập trên trình duyệt đó (VD trả bằng điện thoại, quét mã QR thu ngân
+     * đưa): không cần đăng nhập vì tham số vnp_* phải có chữ ký đúng của VNPay; chỉ trả trạng thái giao dịch, hóa đơn
+     * (không có thông tin cá nhân).
+     */
+    @PostMapping("/vnpay/ket-qua-cong-khai")
+    public Map<String, Object> ketQuaVNPayCongKhai(@RequestBody Map<String, Object> thamSo, HttpServletRequest req) {
+        return vnPay.xuLyKetQua(chuoi(thamSo), null, ipMayChu(req));
+    }
+
+    /**
      * IPN: VNPay gọi thẳng máy chủ (GET, tham số trên đường dẫn). Không cần đăng nhập, xác thực bằng chữ ký;
      * luôn trả RspCode để VNPay biết đã nhận, lỗi bất ngờ trả 99 để VNPay gọi lại sau.
      */

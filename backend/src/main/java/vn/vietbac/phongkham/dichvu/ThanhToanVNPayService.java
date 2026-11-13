@@ -137,8 +137,9 @@ public class ThanhToanVNPayService {
     }
 
     /**
-     * Trình duyệt quay về từ VNPay: kiểm chữ ký rồi hỏi lại VNPay (querydr) để chốt. Nếu VNPay chưa tra được mà kết quả
-     * có chữ ký báo không thành công (khách hủy, sai OTP...) thì ghi thất bại; thành công chỉ ghi khi VNPay xác nhận.
+     * Trình duyệt quay về từ VNPay: kiểm chữ ký rồi hỏi lại VNPay (querydr) để chốt. VNPay chưa tra được (IPN chưa tới,
+     * querydr lỗi - môi trường thử của VNPay hay trả mã 99) thì chốt theo chính kết quả có chữ ký HMAC của VNPay: chỉ VNPay
+     * (có khóa bí mật) tạo được chữ ký, số tiền phải khớp, và chốt nhiều lần vẫn chỉ ghi một lần (khóa giao dịch).
      */
     @Transactional
     public Map<String, Object> xuLyKetQua(Map<String, String> p, Integer maBN, String ip) {
@@ -148,10 +149,12 @@ public class ThanhToanVNPayService {
         String maThamChieu = p.get("vnp_TxnRef");
         Map<String, Object> kq = capNhat(maThamChieu, maBN, ip);
         String maPhanHoi = p.get("vnp_ResponseCode");
-        if ("CHO_THANH_TOAN".equals(kq.get("TrangThai")) && maPhanHoi != null && !"00".equals(maPhanHoi)) {
+        if ("CHO_THANH_TOAN".equals(kq.get("TrangThai")) && maPhanHoi != null
+                && vnPay.tmnCode().equals(p.get("vnp_TmnCode"))) {
             Map<String, Object> gd = khoa(maThamChieu);
             if (gd != null && "CHO_THANH_TOAN".equals(gd.get("TrangThai")) && dungSoTien(p.get("vnp_Amount"), gd)) {
-                thatBai(gd, maPhanHoi, p.get("vnp_TransactionStatus"), p.get("vnp_BankCode"));
+                chotKetQua(gd, maPhanHoi, p.get("vnp_TransactionStatus"), p.get("vnp_TransactionNo"),
+                        p.get("vnp_BankCode"));
             }
             return trangThai(maThamChieu);
         }

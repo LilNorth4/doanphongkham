@@ -188,7 +188,7 @@ public class NguoiThanService {
         kq.put("trang_thai", "CHO_OTP");
         kq.put("sdt_an", anSdt(sdtHoSo));
         if (cheDoThu) {
-            kq.put("otp_thu", otp);   // Chế độ thử: không có cổng SMS thật, trả mã để kiểm thử
+            kq.put("otp_thu", otp);   // Chế độ thử: SMS chỉ giả lập, trả mã để kiểm thử
         }
         return kq;
     }
@@ -306,7 +306,7 @@ public class NguoiThanService {
 
     /** OTP qua tin nhắn tới SĐT của hồ sơ (bệnh nhân chưa có tài khoản chỉ nhận qua tin nhắn). */
     private void guiOtp(Integer maBN, String otp) {
-        thongBao.benhNhan(maBN, "TAI_KHOAN", "Mã xác nhận liên kết hồ sơ",
+        thongBao.benhNhanSms(maBN, "TAI_KHOAN", "Mã xác nhận liên kết hồ sơ",
                 "Mã " + otp + " để đồng ý cho tài khoản khác quản lý hồ sơ khám của bạn tại Phòng khám Việt Bắc, hiệu lực 5 phút.",
                 null, null);
     }

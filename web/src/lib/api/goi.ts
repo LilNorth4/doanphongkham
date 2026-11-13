@@ -14,18 +14,20 @@ export class LoiApi extends Error {
 const KHOA_TOKEN = 'phongkham.token'
 export const SU_KIEN_HET_PHIEN = 'phongkham:het-phien'
 
+/** Phiên "ghi nhớ đăng nhập" nằm trong localStorage; không ghi nhớ thì sessionStorage (đóng trình duyệt là hết). */
 export function layToken(): string | null {
   try {
-    return localStorage.getItem(KHOA_TOKEN)
+    return sessionStorage.getItem(KHOA_TOKEN) ?? localStorage.getItem(KHOA_TOKEN)
   } catch {
     return null
   }
 }
 
-export function luuToken(token: string | null) {
+export function luuToken(token: string | null, ghiNho = true) {
   try {
-    if (token) localStorage.setItem(KHOA_TOKEN, token)
-    else localStorage.removeItem(KHOA_TOKEN)
+    localStorage.removeItem(KHOA_TOKEN)
+    sessionStorage.removeItem(KHOA_TOKEN)
+    if (token) (ghiNho ? localStorage : sessionStorage).setItem(KHOA_TOKEN, token)
   } catch {
     /* trình duyệt chặn lưu trữ: phiên chỉ còn trong bộ nhớ đến khi tải lại trang */
   }

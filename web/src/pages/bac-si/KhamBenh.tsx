@@ -26,7 +26,8 @@ const so = (v: string | number | null | undefined) => (v == null ? null : Number
 const PHIEU_CHUA_XONG: string[] = ['CHO_THANH_TOAN', 'CHO_THUC_HIEN', 'DANG_THUC_HIEN']
 
 /**
- * Bác sĩ khám một lượt (UC8.3-8.11): ghi sinh hiệu, chẩn đoán ICD-10, kê đơn, chỉ định cận lâm sàng, hoàn tất.
+ * Bác sĩ khám một lượt (UC8.3-8.11): ghi sinh hiệu, chẩn đoán sơ bộ, chỉ định cận lâm sàng, rồi kết luận
+ * (chẩn đoán xác định có mã ICD-10, bắt buộc khi hoàn tất), kê đơn, hoàn tất.
  * Hồ sơ đã hoàn tất chỉ xem và bổ sung ghi chú; người giám sát (KHAM.XEM) chỉ xem.
  */
 export default function KhamBenh() {
@@ -68,7 +69,8 @@ export default function KhamBenh() {
     form.setFieldsValue({
       mach: hs?.Mach ?? null, huyet_ap: hs?.HuyetAp ?? undefined, nhiet_do: so(hs?.NhietDo), can_nang: so(hs?.CanNang),
       chieu_cao: so(hs?.ChieuCao), trieu_chung: hs?.TrieuChung ?? d.TrieuChungSoBo ?? undefined,
-      kham_lam_sang: hs?.KhamLamSang ?? undefined, ma_icd: hs?.MaICD ?? null, chan_doan: hs?.ChanDoan ?? undefined,
+      kham_lam_sang: hs?.KhamLamSang ?? undefined, chan_doan_so_bo: hs?.ChanDoanSoBo ?? undefined,
+      ma_icd: hs?.MaICD ?? null, chan_doan: hs?.ChanDoan ?? undefined,
       loi_dan: hs?.LoiDan ?? undefined, ngay_tai_kham: hs?.NgayTaiKham ? dayjs(hs.NgayTaiKham) : null,
       don_thuoc: hs?.DonThuoc.map((t) => ({
         ma_thuoc: t.MaThuoc, so_luong: t.SoLuong, lieu_dung: t.LieuDung ?? undefined, cach_dung: t.CachDung ?? undefined,
@@ -133,7 +135,9 @@ export default function KhamBenh() {
   const luu = async (imLang = false) => {
     let v: GiaTriForm
     try {
-      v = await form.validateFields()
+      await form.validateFields()
+      // Lấy cả ô đang ẩn (phần kết luận chỉ hiện khi đến bước kết luận) để không xóa mất dữ liệu đã lưu
+      v = form.getFieldsValue(true)
     } catch {
       message.warning('Vui lòng kiểm tra lại các ô đang báo lỗi')
       return false
@@ -141,6 +145,7 @@ export default function KhamBenh() {
     const b: LuuHoSoBenhAn = {
       mach: v.mach ?? null, huyet_ap: v.huyet_ap || null, nhiet_do: v.nhiet_do ?? null, can_nang: v.can_nang ?? null,
       chieu_cao: v.chieu_cao ?? null, trieu_chung: v.trieu_chung || null, kham_lam_sang: v.kham_lam_sang || null,
+      chan_doan_so_bo: v.chan_doan_so_bo || null,
       ma_icd: v.ma_icd || null, chan_doan: v.chan_doan || null, loi_dan: v.loi_dan || null,
       ngay_tai_kham: v.ngay_tai_kham ? v.ngay_tai_kham.format('YYYY-MM-DD') : null,
     }
@@ -174,9 +179,9 @@ export default function KhamBenh() {
   }
 
   const hoanTatKham = async () => {
-    if (!form.getFieldValue('chan_doan')?.trim()) {
-      form.validateFields(['chan_doan']).catch(() => {})
-      message.warning('Vui lòng ghi chẩn đoán trước khi hoàn tất')
+    if (!form.getFieldValue('ma_icd')) {
+      form.setFields([{ name: 'ma_icd', errors: ['Chọn mã ICD-10 trước khi hoàn tất'] }])
+      message.warning('Vui lòng chọn mã ICD-10 cho chẩn đoán xác định trước khi hoàn tất')
       return
     }
     if (!(await luu(true))) return
@@ -199,19 +204,21 @@ export default function KhamBenh() {
     })
   }
 
-  const moChiDinhCls = async () => { if (await luu(true)) setMoChiDinh(true) }
-
-  /** Đã đọc đủ kết quả CLS và cập nhật chẩn đoán xác định: lưu hồ sơ, xác nhận để mở phần kê đơn. */
-  const xacNhanCls = async () => {
-    if (!form.getFieldValue('chan_doan')?.trim()) {
-      form.validateFields(['chan_doan']).catch(() => {})
-      message.warning('Vui lòng ghi chẩn đoán (kết luận sau khi xem kết quả) trước khi xác nhận')
+  /** Chỉ định CLS chỉ cần chẩn đoán sơ bộ bằng chữ; mã ICD chọn khi kết luận, sau khi có kết quả. */
+  const moChiDinhCls = async () => {
+    if (!form.getFieldValue('chan_doan_so_bo')?.trim()) {
+      message.warning('Vui lòng ghi chẩn đoán sơ bộ trước khi chỉ định cận lâm sàng')
       return
     }
+    if (await luu(true)) setMoChiDinh(true)
+  }
+
+  /** Đã đọc đủ kết quả CLS: lưu hồ sơ, xác nhận để mở phần kết luận (mã ICD) và kê đơn. */
+  const xacNhanCls = async () => {
     if (!(await luu(true))) return
     try {
       await api.xacNhanKetQuaCls(maLk)
-      message.success('Đã xác nhận kết quả cận lâm sàng, bạn có thể kê đơn')
+      message.success('Đã xác nhận kết quả cận lâm sàng, hãy kết luận (chọn mã ICD) và kê đơn')
       tai(true)
     } catch (e) {
       baoLoi(e, 'Không xác nhận được kết quả')
@@ -395,36 +402,48 @@ export default function KhamBenh() {
                   </Row>
                 </Card>
 
-                <Card size="small" title="Khám và chẩn đoán" style={{ marginBottom: 16 }}>
+                <Card size="small" title="Khám và chẩn đoán sơ bộ" style={{ marginBottom: 16 }}>
                   <Form.Item name="trieu_chung" label="Triệu chứng"><Input.TextArea autoSize={{ minRows: 2, maxRows: 6 }} /></Form.Item>
                   <Form.Item name="kham_lam_sang" label="Khám lâm sàng"><Input.TextArea autoSize={{ minRows: 2, maxRows: 6 }} /></Form.Item>
-                  <Row gutter={12}>
-                    <Col xs={24} md={10}>
-                      <Form.Item name="ma_icd" label="Mã ICD-10">
-                        <Select showSearch allowClear filterOption={false} onSearch={timIcd} placeholder="Tìm theo mã hoặc tên bệnh"
-                          options={dsIcd.map((i) => ({ value: i.MaICD, label: `${i.MaICD} – ${i.TenBenh}` }))}
-                          onChange={(ma) => {
-                            const benh = dsIcd.find((i) => i.MaICD === ma)
-                            if (benh && !form.getFieldValue('chan_doan')) form.setFieldValue('chan_doan', benh.TenBenh)
-                          }} />
-                      </Form.Item>
-                    </Col>
-                    <Col xs={24} md={14}>
-                      <Form.Item name="chan_doan" label="Chẩn đoán"><Input placeholder="Bắt buộc khi chỉ định CLS và hoàn tất" /></Form.Item>
-                    </Col>
-                  </Row>
-                  <Form.Item name="loi_dan" label="Lời dặn"><Input.TextArea autoSize={{ minRows: 2, maxRows: 6 }} /></Form.Item>
-                  <Form.Item name="ngay_tai_kham" label="Hẹn tái khám" style={{ marginBottom: 0 }}>
-                    <ONhapNgay disabledDate={(d) => !d.isAfter(dayjs(), 'day')} style={{ width: nho ? '100%' : 200 }} />
+                  <Form.Item name="chan_doan_so_bo" label="Chẩn đoán sơ bộ" style={{ marginBottom: 0 }}
+                    extra="Ghi bằng chữ, chưa cần mã ICD. Bắt buộc trước khi chỉ định cận lâm sàng; mã ICD chọn ở bước kết luận.">
+                    <Input.TextArea autoSize={{ minRows: 1, maxRows: 4 }} placeholder="VD: Theo dõi viêm dạ dày, trầy xước nhẹ cẳng tay" />
                   </Form.Item>
                 </Card>
+
+                {duocKeDonLuc && (
+                  <Card size="small" title="Kết luận" style={{ marginBottom: 16 }}>
+                    <Row gutter={12}>
+                      <Col xs={24} md={10}>
+                        <Form.Item name="ma_icd" label="Mã ICD-10 (chẩn đoán xác định)"
+                          extra="Gõ mã hoặc tên bệnh, không cần dấu. Bệnh nhẹ, chưa rõ bệnh: chọn nhóm tổn thương nông (S…, T14), triệu chứng (R…) hoặc khám / tư vấn (Z…).">
+                          <Select showSearch allowClear filterOption={false} onSearch={timIcd} placeholder="VD: xay xuoc, sot, J00"
+                            options={dsIcd.map((i) => ({ value: i.MaICD, label: `${i.MaICD} – ${i.TenBenh}` }))}
+                            onChange={(ma) => {
+                              const benh = dsIcd.find((i) => i.MaICD === ma)
+                              if (benh && !form.getFieldValue('chan_doan')) form.setFieldValue('chan_doan', benh.TenBenh)
+                            }} />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={14}>
+                        <Form.Item name="chan_doan" label="Diễn giải chẩn đoán">
+                          <Input placeholder="Để trống thì lấy theo tên bệnh của mã ICD" />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                    <Form.Item name="loi_dan" label="Lời dặn"><Input.TextArea autoSize={{ minRows: 2, maxRows: 6 }} /></Form.Item>
+                    <Form.Item name="ngay_tai_kham" label="Hẹn tái khám" style={{ marginBottom: 0 }}>
+                      <ONhapNgay disabledDate={(d) => !d.isAfter(dayjs(), 'day')} style={{ width: nho ? '100%' : 200 }} />
+                    </Form.Item>
+                  </Card>
+                )}
 
                 {!duocKeDonLuc && (
                   <Card size="small" title="Hướng xử trí">
                     {coCls ? (
                       <Flex vertical gap={12}>
                         <Alert type="success" showIcon title="Đã có đủ kết quả cận lâm sàng"
-                          description="Xem kết quả và ảnh phim phòng cận lâm sàng gửi về ở mục Chỉ định cận lâm sàng phía trên, cập nhật chẩn đoán xác định rồi xác nhận để kê đơn." />
+                          description="Xem kết quả và ảnh phim phòng cận lâm sàng gửi về ở mục Chỉ định cận lâm sàng phía trên, rồi xác nhận để kết luận (chọn mã ICD) và kê đơn." />
                         <Button type="primary" icon={<CheckCircleOutlined />} onClick={xacNhanCls} style={{ alignSelf: 'flex-start' }}>
                           Xác nhận kết quả, kết luận và kê đơn
                         </Button>
@@ -432,12 +451,12 @@ export default function KhamBenh() {
                     ) : (
                       <Flex vertical gap={12}>
                         <Typography.Text type="secondary">
-                          Khám và ghi chẩn đoán xong, chọn: chỉ định cận lâm sàng (kê đơn sau khi có kết quả) hoặc kê đơn ngay.
+                          Khám và ghi chẩn đoán sơ bộ xong, chọn: chỉ định cận lâm sàng (kết luận, kê đơn sau khi có kết quả) hoặc kết luận và kê đơn ngay.
                         </Typography.Text>
                         <Flex gap={8} wrap>
                           {duocChiDinh && <Button icon={<ExperimentOutlined />} onClick={moChiDinhCls}>Cần cận lâm sàng</Button>}
                           <Button type="primary" icon={<MedicineBoxOutlined />} onClick={() => setKhongCanCls(true)}>
-                            Không cần cận lâm sàng, kê đơn
+                            Không cần cận lâm sàng, kết luận
                           </Button>
                         </Flex>
                       </Flex>
