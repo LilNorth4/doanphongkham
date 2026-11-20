@@ -5,10 +5,14 @@ export type MucDoKhan = 'CAP_CUU' | 'KHAM_SOM' | 'THEO_DOI' | 'TU_CHAM_SOC'
 /** AI = Claude, LLM = mô hình mở chạy trên máy chủ (Ollama), LUAT = luật + kho kiến thức. */
 export type NguonTraLoi = 'AI' | 'LLM' | 'LUAT' | 'THONG_TIN' | 'TRA_CUU'
 
-/** Phân loại kèm theo câu trả lời của trợ lý; ThamKhao: các mục kho kiến thức đã dùng. */
+/**
+ * Phân loại kèm theo câu trả lời của trợ lý. ThamKhao: các mục kho kiến thức đã dùng, PhuHop là độ tương đồng (%) khi
+ * tìm theo nghĩa (vector). HoaDon: hóa đơn chưa thanh toán khi hỏi về hóa đơn, để hiện nút thanh toán ngay trong chat.
+ */
 export interface GoiYTroLy {
   Nguon: NguonTraLoi
-  ThamKhao?: { MaKT: number; TieuDe: string }[]
+  ThamKhao?: { MaKT: number; TieuDe: string; PhuHop?: number }[]
+  HoaDon?: { MaHD: number; MaSoHoaDon: string; ConPhaiThu: number | string }[]
   MucDo?: MucDoKhan
   LyDo?: string | null
   MaCK?: number

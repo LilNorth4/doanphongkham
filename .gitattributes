@@ -1,0 +1,15 @@
+# Thống nhất xuống dòng LF trong repo và thư mục làm việc (tránh cảnh báo "LF will be replaced by CRLF" trên Windows)
+* text=auto eol=lf
+
+# Script Windows cần CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Tệp nhị phân
+*.docx binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.pdf binary
+*.jar binary

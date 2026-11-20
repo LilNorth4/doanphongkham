@@ -1,4 +1,5 @@
 // Kiểu dữ liệu API: đặt lịch, lịch hẹn, bệnh nhân, thẻ bhyt, thông báo, lịch làm việc.
+import type { DuongDi, SoDoMatBang } from './kieu-quan-tri'
 
 // ---------- Đặt lịch ----------
 export type TrangThaiLichHen = 'CHO_XAC_NHAN' | 'DA_XAC_NHAN' | 'DA_CHECK_IN' | 'DANG_KHAM' | 'CHO_CLS'
@@ -251,6 +252,29 @@ export interface LuotHomNay {
   SoThuTu: number | null; SoDangKham: number | null; SoNguoiTruoc: number | null
   ThoiGianChoDuKien: number | null; GioDuKienVaoKham: string | null; GioBatDau: string
   MaSoPhong: string; TenPhong: string; LoTrinhCls: PhieuLoTrinh[]
+}
+
+/** Một điểm dừng của tuyến đi gợi ý: tạm thu, phòng cận lâm sàng, quay lại phòng khám, thu ngân. */
+export interface BuocTuyen {
+  Loai: 'TAM_THU' | 'CLS' | 'KHAM' | 'THU_NGAN'
+  Ten: string; MaPCD: number | null; MaSoPhong: string | null; TenPhong: string | null; MaDiem: number | null
+  DiChuyenGiay: number; ChoGiay: number; ThucHienGiay: number; SoNguoiCho: number; DenLuc: string
+  TraKetQuaGiay?: number; PhongKhongHoatDong?: boolean; ChoKetQuaGiay?: number
+  Duong: DuongDi | null
+}
+
+/** Phòng cận lâm sàng bệnh nhân có thể chọn đi tiếp theo, kèm tuyến tốt nhất nếu chọn phòng đó. */
+export interface LuaChonTuyen {
+  MaPCD: number; TenDV: string; MaSoPhong: string; SoNguoiCho: number; ChoGiay: number
+  HopLe: boolean; LyDo: string | null; LuuY: string | null; TongGiay: number | null; ChamHonGiay: number | null
+}
+
+export interface TuyenDi {
+  MaLK: number; TrangThai: LuotHomNay['TrangThai'] | string; XuatPhat: number | null; TranhCauThang: boolean
+  SoDo: SoDoMatBang; ThongBao?: string
+  BayGio?: string; TongGiay?: number; TongDiBoGiay?: number; ChoKetQuaGiay?: number; GioDuKienXong?: string
+  GoiY?: number | null; DaChon?: number | null; ChamHonGiay?: number
+  Buoc: BuocTuyen[]; LuaChon: LuaChonTuyen[]
 }
 
 /** Số thứ tự và tên viết tắt (BR38) */

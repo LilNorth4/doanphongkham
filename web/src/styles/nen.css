@@ -1,0 +1,36 @@
+/* Bảng màu trùng với styles/theme.ts */
+:root {
+  --chinh: #1565d8;
+  --chinh-dam: #0d4fb0;
+  --chinh-nhat: #e8f1fd;
+  --nhan: #19b5c9;
+  --cam: #f26b1d;
+  --toi: #0b2a5b;
+  --toi-vien: #2a4a80;
+  --toi-chu: #d3e0f5;
+  --toi-phu: #a7bde0;
+  --nen: #f4f7fb;
+  --vien: #dfe6f0;
+  --chu: #0f1b2d;
+  --chu-phu: #526075;
+  /* Dải gradient đầu trang, hero: xanh navy → xanh dương → xanh ngọc */
+  --gradient: linear-gradient(100deg, #0b2a5b 0%, #1565d8 55%, #19b5c9 100%);
+  --bong: 0 1px 2px rgba(15, 27, 45, 0.04), 0 4px 16px rgba(15, 27, 45, 0.06);
+  --bong-noi: 0 8px 28px rgba(21, 101, 216, 0.14);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Row có gutter của antd dùng lề âm, trên màn hẹp làm cả trang cuộn ngang; bảng rộng vẫn tự cuộn bên trong */
+html,
+body {
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+  background: var(--nen);
+  color: var(--chu);
+}

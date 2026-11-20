@@ -6,6 +6,7 @@ import {
 import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTaiDinhKy } from '@/hooks/useTaiDinhKy'
 import { useSearchParams } from 'react-router-dom'
 import BangThichUng from '@/components/BangThichUng'
 import LapPhieuHoan from '@/components/LapPhieuHoan'
@@ -78,10 +79,7 @@ export default function ThuTamThu() {
   }, [tuKhoa, ngay, message, params])
 
   useEffect(() => { tai() }, [tai])
-  useEffect(() => {
-    const id = setInterval(tai, 30_000)
-    return () => clearInterval(id)
-  }, [tai])
+  useTaiDinhKy(tai, 30_000)
 
   const xemBienLai = async (maBl: number) => {
     try {

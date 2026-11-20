@@ -2,8 +2,10 @@
 -- V1: TAO BANG, VIEW, CHU THICH, DU LIEU DANH MUC (MySQL 8.0.16+)
 -- Flyway chay tu dong khi backend khoi dong. Da chay roi thi KHONG sua file nay:
 -- muon doi cau truc thi them file moi V4__..., V5__...
--- Ban gop (11/2026): V1 gom ca cac thay doi V4-V27 cu (MoMo, hoan tien, BHYT 15 ky tu, nguoi than,
--- danh gia tu do, tro ly suc khoe, gop vai tro bac si, goi so, dang nhap Google, Zalo/Messenger...).
+-- Ban gop (11/2026): V1 gom ca cac thay doi V4-V39 cu (MoMo, VNPay, hoan tien, BHYT 15 ky tu, nguoi than,
+-- danh gia tu do, tro ly suc khoe, gop vai tro bac si, goi so, dang nhap Google, Zalo/Messenger, xin nghi / doi ca,
+-- chan doan so bo, gui SMS, ten phong kham Azumedica...). Chi con 3 file: V1 bang + danh muc, V2 du lieu thu
+-- (db/demo), V3 trigger.
 -- Thiet ke theo tai lieu "He thong quan ly phong kham" (Chuong 2: 14 goi chuc nang, BR01-BR27)
 -- =====================================================
 
@@ -120,7 +122,7 @@ CREATE TABLE ThongTinPhongKham (               -- UC3.6, chi 1 dong
   GioLamViec  VARCHAR(255) NOT NULL,
   Hotline     VARCHAR(15)  NOT NULL,
   Email       VARCHAR(100),
-  LinkZalo    VARCHAR(255) NULL,               -- dat lich qua Zalo, Messenger (UC13.11)
+  LinkZalo    VARCHAR(255) NULL,               -- link Zalo, Messenger: benh nhan nhan cho phong kham, le tan dat lich ho
   LinkMessenger VARCHAR(255) NULL,
   HinhAnh     VARCHAR(255),
   MaNganHang  VARCHAR(20),                     -- thong tin nhan VietQR (BR26)
@@ -422,6 +424,39 @@ CREATE TABLE KhungGio (                          -- UC4.3 sinh khung gio
   CHECK (GioKetThuc > GioBatDau)
 ) ENGINE=InnoDB;
 
+-- UC4.5: bac si (kham benh va can lam sang) gui yeu cau xin nghi hoac doi mot ca da xep; quan tri vien duyet.
+-- Duyet nghi: lich hen chua den chuyen sang bac si cung chuyen khoa con trong dung gio, khong ai trong thi huy va bao
+-- benh nhan; sau do huy ca. Duyet doi: tao ca moi (ngay, ca moi) roi xu ly ca cu nhu xin nghi.
+-- Ca cu co the bi xoa khi huy (ca chua tung co lich hen) nen luu kem ngay, ca cu va dat MaCa = NULL khi xoa.
+CREATE TABLE YeuCauDoiCa (
+  MaYC          INT AUTO_INCREMENT PRIMARY KEY,
+  MaBS          INT NOT NULL,
+  MaCa          INT NULL COMMENT 'Ca xin nghi / doi; NULL khi ca da bi xoa sau khi duyet',
+  Loai          ENUM('NGHI','DOI') NOT NULL,
+  NgayLamCu     DATE NOT NULL,
+  CaLamCu       ENUM('SANG','CHIEU') NOT NULL,
+  MaPhongCu     INT NOT NULL,
+  NgayLamMoi    DATE NULL COMMENT 'Chi co khi Loai = DOI',
+  CaLamMoi      ENUM('SANG','CHIEU') NULL,
+  LyDo          VARCHAR(255) NOT NULL,
+  TrangThai     ENUM('CHO_DUYET','DA_DUYET','TU_CHOI','DA_HUY') NOT NULL DEFAULT 'CHO_DUYET',
+  LyDoTuChoi    VARCHAR(255) NULL,
+  KetQua        VARCHAR(500) NULL COMMENT 'Tom tat khi duyet: so lich hen chuyen bac si, so lich hen huy, ca moi',
+  MaCaMoi       INT NULL COMMENT 'Ca tao ra khi duyet yeu cau doi ca',
+  MaNguoiDuyet  INT NULL,
+  NgayDuyet     DATETIME NULL,
+  NgayTao       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_yeucaudoica_mabs FOREIGN KEY (MaBS) REFERENCES NhanVien (MaNV),
+  CONSTRAINT fk_yeucaudoica_maca FOREIGN KEY (MaCa) REFERENCES CaLamViec (MaCa) ON DELETE SET NULL,
+  CONSTRAINT fk_yeucaudoica_maphongcu FOREIGN KEY (MaPhongCu) REFERENCES Phong (MaPhong),
+  CONSTRAINT fk_yeucaudoica_macamoi FOREIGN KEY (MaCaMoi) REFERENCES CaLamViec (MaCa) ON DELETE SET NULL,
+  CONSTRAINT fk_yeucaudoica_manguoiduyet FOREIGN KEY (MaNguoiDuyet) REFERENCES NhanVien (MaNV),
+  CONSTRAINT chk_yeucaudoica_doi_co_ca_moi CHECK (Loai = 'NGHI' OR (NgayLamMoi IS NOT NULL AND CaLamMoi IS NOT NULL)),
+  CONSTRAINT chk_yeucaudoica_tu_choi_co_ly_do CHECK (TrangThai <> 'TU_CHOI' OR LyDoTuChoi IS NOT NULL),
+  INDEX idx_yeucaudoica_trangthai (TrangThai, NgayLamCu),
+  INDEX idx_yeucaudoica_mabs (MaBS, NgayTao)
+) ENGINE = InnoDB COMMENT = 'Yêu cầu xin nghỉ / đổi ca làm việc của bác sĩ (UC4.5)';
+
 -- =====================================================
 -- 5. LUOT KHAM = LICH HEN (goi 6, 7, 8)
 -- Vong doi: CHO_XAC_NHAN -> DA_XAC_NHAN -> DA_CHECK_IN -> DANG_KHAM -> CHO_CLS
@@ -513,6 +548,7 @@ CREATE TABLE HoSoBenhAn (                        -- UC8.3; BR06: hoan tat thi kh
   ChieuCao   DECIMAL(4,1),
   TrieuChung TEXT,
   KhamLamSang TEXT,
+  ChanDoanSoBo TEXT NULL COMMENT 'Chan doan so bo, chu tu do, khong can ma ICD (UC8.3)',
   MaICD      VARCHAR(10) NULL,
   ChanDoan   TEXT,
   LoiDan     TEXT,
@@ -723,8 +759,8 @@ CREATE TABLE HoaDon (                            -- UC10.1-10.5, BR09, BR26, BR2
   NgayHoanBHYT DATETIME NULL,
   GhiChuBHYT   VARCHAR(255) NULL,                 -- ly do BHYT tra 100% (duoi 15% luong co so, mien cung chi tra)
   TrangThai    ENUM('CHUA_THANH_TOAN','DA_THANH_TOAN','DA_HUY') NOT NULL DEFAULT 'CHUA_THANH_TOAN',
-  MaThuNgan    INT NULL,                          -- NULL khi benh nhan tu thanh toan MoMo
-  HinhThuc     ENUM('TIEN_MAT','CHUYEN_KHOAN','MOMO') NULL,
+  MaThuNgan    INT NULL,                          -- NULL khi benh nhan tu thanh toan MoMo / VNPay
+  HinhThuc     ENUM('TIEN_MAT','CHUYEN_KHOAN','MOMO','VNPAY') NULL,
   TienKhachDua DECIMAL(12,0) NULL,
   NgayThanhToan DATETIME NULL,
   LyDoHuy      VARCHAR(255),
@@ -743,7 +779,7 @@ CREATE TABLE HoaDon (                            -- UC10.1-10.5, BR09, BR26, BR2
   CHECK (TrangThai <> 'DA_HUY' OR LyDoHuy IS NOT NULL),
   CHECK (SoTienHoanBHYT IS NULL OR (ChoHoanBHYT AND SoTienHoanBHYT BETWEEN 0 AND TongTien AND NgayHoanBHYT IS NOT NULL)),
   CONSTRAINT chk_hd_da_thanh_toan CHECK (TrangThai <> 'DA_THANH_TOAN'
-    OR (HinhThuc IS NOT NULL AND NgayThanhToan IS NOT NULL AND (MaThuNgan IS NOT NULL OR HinhThuc = 'MOMO')))
+    OR (HinhThuc IS NOT NULL AND NgayThanhToan IS NOT NULL AND (MaThuNgan IS NOT NULL OR HinhThuc IN ('MOMO', 'VNPAY'))))
 ) ENGINE=InnoDB;
 
 CREATE TABLE ChiTietHoaDon (
@@ -788,6 +824,32 @@ CREATE TABLE GiaoDichMoMo (
   FOREIGN KEY (MaNguoiTao) REFERENCES TaiKhoan(MaTK),
   INDEX idx_gd_hd (MaHD, TrangThai),
   CHECK (SoTien >= 1000)
+) ENGINE=InnoDB;
+
+-- UC10.2 mo rong: thanh toan qua cong VNPay (the ATM, QR ngan hang, the quoc te), song song voi vi MoMo.
+-- Luong: tao URL co chu ky HMAC-SHA512 -> nguoi dung tra tren trang VNPay -> VNPay goi IPN (server-server) va dua
+-- trinh duyet ve trang ket qua. Chi IPN hoac tra cuu querydr (server-server) moi ghi nhan da thanh toan.
+CREATE TABLE GiaoDichVNPay (
+  MaGD            INT AUTO_INCREMENT PRIMARY KEY,
+  MaThamChieu     VARCHAR(50)   NOT NULL UNIQUE,      -- vnp_TxnRef gửi VNPay, duy nhất để IPN gọi lại nhiều lần vẫn an toàn
+  MaHD            INT           NOT NULL,
+  SoTien          DECIMAL(12,0) NOT NULL,             -- VND (VNPay nhận vnp_Amount = SoTien x 100)
+  TrangThai       ENUM('CHO_THANH_TOAN','THANH_CONG','THAT_BAI') NOT NULL DEFAULT 'CHO_THANH_TOAN',
+  DuongDanThanhToan VARCHAR(2000),                    -- URL trang thanh toán VNPay (đã ký)
+  NgayTaoVNPay    CHAR(14)      NOT NULL,             -- vnp_CreateDate yyyyMMddHHmmss (GMT+7), dùng lại khi tra cứu querydr
+  HetHan          DATETIME      NOT NULL,             -- vnp_ExpireDate
+  MaGiaoDichVNPay VARCHAR(20)   NULL,                 -- vnp_TransactionNo để đối soát
+  MaNganHang      VARCHAR(20)   NULL,                 -- vnp_BankCode
+  MaPhanHoi       VARCHAR(4)    NULL,                 -- vnp_ResponseCode
+  TrangThaiVNPay  VARCHAR(4)    NULL,                 -- vnp_TransactionStatus (00 = thành công)
+  ThongDiep       VARCHAR(255),
+  MaNguoiTao      INT NULL,                           -- thu ngân hoặc bệnh nhân bấm thanh toán
+  ThoiDiemTao     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  ThoiDiemCapNhat DATETIME      NULL,
+  FOREIGN KEY (MaHD)       REFERENCES HoaDon(MaHD),
+  FOREIGN KEY (MaNguoiTao) REFERENCES TaiKhoan(MaTK),
+  INDEX idx_gdvnp_hd (MaHD, TrangThai),
+  CHECK (SoTien >= 5000)
 ) ENGINE=InnoDB;
 
 -- UC10.4 hoan tien (BR31), UC10.5 huy hoa don va lap hoa don thay the
@@ -878,16 +940,22 @@ CREATE TABLE ThongBao (
   CHECK (MaTKNhan IS NOT NULL OR MaBN IS NOT NULL)
 ) ENGINE=InnoDB;
 
-CREATE TABLE GuiThongBao (                       -- hang cho email (GuiEmailService), thu lai toi da 3 lan
+-- Gui email (SMTP) va SMS that: OTP lien ket ho so nguoi than (UC1.7), nhac lich kham (UC13.2), thong bao lich hen cho
+-- benh nhan chua co tai khoan (BR23). So dien thoai lay luc xep hang. Che do thu (CHE_DO_THU=1) chi gia lap: tin danh
+-- dau GiaLap, xem o hop thu SMS gia lap, khong gui that.
+CREATE TABLE GuiThongBao (                       -- hang cho email / SMS, thu lai toi da 3 lan
   MaGui     BIGINT AUTO_INCREMENT PRIMARY KEY,
   MaTB      BIGINT NOT NULL,
-  Kenh      ENUM('EMAIL') NOT NULL,
+  Kenh      ENUM('EMAIL','SMS') NOT NULL,
   TrangThai ENUM('CHO_GUI','DA_GUI','THAT_BAI') NOT NULL DEFAULT 'CHO_GUI',
   SoLanThu  TINYINT NOT NULL DEFAULT 0,
   LoiCuoi   VARCHAR(500),
   ThoiDiemGui DATETIME NULL,
+  SDTNhan   VARCHAR(15) NULL COMMENT 'So dien thoai nhan (kenh SMS), lay tai thoi diem xep hang',
+  GiaLap    BOOLEAN NOT NULL DEFAULT FALSE COMMENT 'Che do thu: tin chi ghi nhan, khong gui qua nha cung cap',
   FOREIGN KEY (MaTB) REFERENCES ThongBao(MaTB) ON DELETE CASCADE,
-  CHECK (SoLanThu BETWEEN 0 AND 3)
+  CHECK (SoLanThu BETWEEN 0 AND 3),
+  CONSTRAINT chk_guithongbao_sms_co_sdt CHECK (Kenh <> 'SMS' OR SDTNhan IS NOT NULL)
 ) ENGINE=InnoDB;
 
 -- =====================================================
@@ -1007,26 +1075,22 @@ CREATE TABLE TepDinhKem (
 ) ENGINE=InnoDB;
 
 -- =====================================================
--- 12. TRO LY AI, NHAN TIN (goi 12, UC13.11)
+-- 12. TRO LY AI (goi 12)
 -- =====================================================
 CREATE TABLE HoiThoai (
   MaHT       INT AUTO_INCREMENT PRIMARY KEY,
-  LoaiHoiThoai ENUM('CHATBOT','TU_VAN_SAU_KHAM','NHAN_TIN') NOT NULL,
+  LoaiHoiThoai ENUM('CHATBOT','TU_VAN_SAU_KHAM') NOT NULL,
   MaTK       INT NULL,                            -- NULL: khach chua dang nhap
   MaLK       INT NULL,                            -- hoi thoai tu van sau kham gan voi luot kham
   MaBN       INT NULL,                            -- UC14.1: ho so dang duoc hoi (cua minh hoac nguoi than, BR34)
-  KenhNhanTin ENUM('MESSENGER','ZALO') NULL,
-  MaNguoiDungNenTang VARCHAR(100) NULL,           -- PSID / Zalo user id
   TenHienThi VARCHAR(100),
   ThoiDiemBatDau DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CapNhatCuoi DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (MaTK) REFERENCES TaiKhoan(MaTK),
   FOREIGN KEY (MaLK) REFERENCES LuotKham(MaLK),
   CONSTRAINT fk_ht_bn FOREIGN KEY (MaBN) REFERENCES BenhNhan(MaBN),
-  UNIQUE (KenhNhanTin, MaNguoiDungNenTang),
   INDEX idx_ht_tk_loai (MaTK, LoaiHoiThoai, CapNhatCuoi),
-  CHECK (LoaiHoiThoai <> 'TU_VAN_SAU_KHAM' OR MaLK IS NOT NULL),
-  CHECK (LoaiHoiThoai <> 'NHAN_TIN' OR KenhNhanTin IS NOT NULL)
+  CHECK (LoaiHoiThoai <> 'TU_VAN_SAU_KHAM' OR MaLK IS NOT NULL)
 ) ENGINE=InnoDB;
 
 CREATE TABLE TinNhan (
@@ -1038,27 +1102,6 @@ CREATE TABLE TinNhan (
   ThoiGian DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (MaHT) REFERENCES HoiThoai(MaHT) ON DELETE CASCADE,
   INDEX idx_tn_ht (MaHT, ThoiGian)
-) ENGINE=InnoDB;
-
-CREATE TABLE YeuCauDatLich (                     -- UC13.11 -> UC7.14 hop thu dat lich
-  MaYC       INT AUTO_INCREMENT PRIMARY KEY,
-  MaHT       INT NOT NULL,
-  HoTen      VARCHAR(100),
-  SDT        VARCHAR(15),
-  MaCK       INT NULL,
-  TrieuChung VARCHAR(500),
-  NgayMongMuon DATE NULL,
-  TrangThai  ENUM('CHO_XU_LY','DA_XU_LY') NOT NULL DEFAULT 'CHO_XU_LY',
-  MaLK       INT NULL UNIQUE,
-  MaLeTanXuLy INT NULL,
-  ThoiDiemTao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  ThoiDiemXuLy DATETIME NULL,
-  GhiChuXuLy VARCHAR(255) NULL,                   -- ly do dong yeu cau ma khong dat lich
-  FOREIGN KEY (MaHT) REFERENCES HoiThoai(MaHT),
-  FOREIGN KEY (MaCK) REFERENCES ChuyenKhoa(MaCK),
-  FOREIGN KEY (MaLK) REFERENCES LuotKham(MaLK),
-  FOREIGN KEY (MaLeTanXuLy) REFERENCES NhanVien(MaNV),
-  INDEX idx_yc_tt (TrangThai, ThoiDiemTao)
 ) ENGINE=InnoDB;
 
 -- UC14.1, UC12.6: kho kien thuc cho tro ly suc khoe (RAG). Moi muc la mot doan kien thuc ngan; backend tinh vector
@@ -1137,14 +1180,13 @@ ALTER TABLE GiaoDichMoMo      COMMENT = 'Giao dịch thanh toán hóa đơn qua 
 ALTER TABLE PhieuHoanTien     COMMENT = 'Phiếu hoàn tiền gắn biên lai hoặc hóa đơn gốc (UC10.4, BR31)';
 ALTER TABLE DangKyCho         COMMENT = 'Danh sách chờ khi hết khung giờ (UC6.8, BR21)';
 ALTER TABLE ThongBao          COMMENT = 'Thông báo trong hệ thống (UC1.8, UC13.1)';
-ALTER TABLE GuiThongBao       COMMENT = 'Hàng chờ gửi email thông báo qua SMTP, thử lại tối đa 3 lần';
+ALTER TABLE GuiThongBao       COMMENT = 'Hàng chờ gửi thông báo qua email (SMTP) và SMS, thử lại tối đa 3 lần';
 ALTER TABLE DanhGia           COMMENT = 'Đánh giá bác sĩ và 6 tiêu chí dịch vụ, kết quả phân tích AI (UC9.9, BR24)';
 ALTER TABLE PhieuGopY         COMMENT = 'Góp ý, khiếu nại; phản hồi trong 48 giờ (UC9.10, BR25)';
 ALTER TABLE TraoDoiGopY       COMMENT = 'Phản hồi, bổ sung, ghi chú nội bộ của phiếu góp ý';
 ALTER TABLE TepDinhKem        COMMENT = 'Tệp JPG/PNG/PDF gắn với hồ sơ, kết quả CLS, đánh giá, góp ý';
-ALTER TABLE HoiThoai          COMMENT = 'Phiên hội thoại chatbot, tư vấn sau khám, nhắn tin Messenger/Zalo';
+ALTER TABLE HoiThoai          COMMENT = 'Phiên hội thoại chatbot, tư vấn sau khám';
 ALTER TABLE TinNhan           COMMENT = 'Tin nhắn trong hội thoại';
-ALTER TABLE YeuCauDatLich     COMMENT = 'Yêu cầu đặt lịch qua tin nhắn chờ lễ tân xử lý (UC13.11, UC7.14)';
 
 -- =====================================================
 -- DU LIEU DANH MUC
@@ -1193,7 +1235,7 @@ INSERT INTO Quyen (MaQuyen, MaCode, TenQuyen, NhomChucNang) VALUES
 INSERT INTO VaiTroQuyen (MaVaiTro, MaQuyen) VALUES
   (1,10),(1,17),(1,18),(1,24),
   (2,9),(2,11),(2,12),(2,13),(2,19),(2,28),(2,30),
-  (3,7),(3,8),(3,9),(3,14),(3,15),(3,16),(3,25),(3,30);
+  (3,7),(3,8),(3,9),(3,14),(3,15),(3,16),(3,25);   -- bac si khong dat lich ho benh nhan (le tan, quan tri vien lam)
 
 INSERT INTO VaiTroNhomChucNang (MaVaiTro, NhomChucNang) VALUES
   (1, 'Đặt lịch khám'), (1, 'Hồ sơ sức khỏe cá nhân'), (1, 'Trợ lý AI'),
@@ -1206,10 +1248,10 @@ INSERT INTO VaiTroNhomChucNang (MaVaiTro, NhomChucNang) SELECT DISTINCT 7, NhomC
 INSERT INTO VaiTroQuyen (MaVaiTro, MaQuyen) SELECT 7, MaQuyen FROM Quyen;
 
 INSERT INTO ThongTinPhongKham (Id, TenPhongKham, GioiThieu, DiaChi, GioLamViec, Hotline, Email, MaNganHang, SoTaiKhoan, TenTaiKhoan) VALUES
-  (1, 'Phòng khám Đa khoa Việt Bắc',
+  (1, 'Azumedica',
    'Phòng khám đa khoa với các chuyên khoa Nội, Nhi, Tai Mũi Họng, Da liễu, Tiêu hóa; có xét nghiệm, X-quang, siêu âm và nội soi.',
    '238 đường Việt Bắc, P. Phan Đình Phùng, TP. Thái Nguyên', 'Thứ 2 - Thứ 7: 7h00-11h30, 13h30-17h00',
-   '19001234', 'lienhe@vietbac.vn', '970436', '0041000123456', 'PHONG KHAM DA KHOA VIET BAC');
+   '0867871340', 'phongkhamvietbac@gmail.com', '970436', '0041000123456', 'AZUMEDICA');
 
 -- Gia kham sat thuc te phong kham da khoa tu nhan o Thai Nguyen (benh nhan tu tra):
 -- kham thuong 120.000 d, chuyen khoa can dung cu soi / chuyen sau 150.000 d.
@@ -1285,7 +1327,10 @@ INSERT INTO DichVu (MaDV, TenDV, LoaiDV, MaCK, MaPhong, GiaDichVu, GiaBHYT, YeuC
   (9,  'X-quang ngực thẳng',              'CDHA',       NULL, 4, 130000, 73300,  FALSE, 10, 30,   'Mô tả phim:\nKết luận:'),
   (10, 'Siêu âm ổ bụng tổng quát',        'CDHA',       NULL, 7, 180000, 58600,  TRUE,  20, 15,   'Gan:\nMật:\nTụy:\nLách:\nThận:\nKết luận:'),
   (11, 'Nội soi dạ dày tá tràng',         'NOI_SOI',    NULL, 8, 650000, 244000, TRUE,  30, 30,   'Thực quản:\nDạ dày:\nTá tràng:\nKết luận:'),
-  (12, 'Xét nghiệm HbA1c',                'XET_NGHIEM', NULL, 3, 140000, 105300, FALSE, 5,  120,  NULL);
+  (12, 'Xét nghiệm HbA1c',                'XET_NGHIEM', NULL, 3, 140000, 105300, FALSE, 5,  120,  NULL),
+  -- Noi soi tai mui hong tai phong noi soi P204, khong can nhin an, tra ket qua kem anh noi soi
+  (13, 'Nội soi tai mũi họng',            'NOI_SOI',    NULL, 8, 250000, 104000, FALSE, 15, 15,
+       'Tai phải:\nTai trái:\nHốc mũi, vách ngăn:\nVòm họng:\nHọng, thanh quản:\nKết luận:');
 
 -- Nhin an: lam xet nghiem duong huyet truoc khi noi soi (BR18 muc 1)
 INSERT INTO RangBuocDichVu (MaDV, MaDVTruoc) VALUES (11, 7), (11, 10);
@@ -1429,7 +1474,41 @@ INSERT INTO BenhICD (MaICD, TenBenh) VALUES
   ('L21.9', 'Viêm da dầu, không đặc hiệu'),
   ('L23.9', 'Viêm da tiếp xúc dị ứng, không xác định nguyên nhân'),
   ('L50.9', 'Mày đay, không đặc hiệu'),
-  ('L70.0', 'Trứng cá thông thường');
+  ('L70.0', 'Trứng cá thông thường'),
+  -- Truong hop nhe hay gap ngoai tru (xay xuoc, bong gan, trieu chung chua ro benh, kham / tu van khong co benh)
+  -- de bac si luon ket luan duoc ma ICD
+  ('S00.9', 'Tổn thương nông của đầu (trầy xước, bầm tím), phần không xác định'),
+  ('S10.9', 'Tổn thương nông của cổ, phần không xác định'),
+  ('S20.8', 'Tổn thương nông của phần khác và không xác định của ngực'),
+  ('S30.9', 'Tổn thương nông của bụng, lưng dưới và chậu, phần không xác định'),
+  ('S40.9', 'Tổn thương nông của vai và cánh tay, không xác định'),
+  ('S50.9', 'Tổn thương nông của cẳng tay, không xác định'),
+  ('S60.9', 'Tổn thương nông của cổ tay và bàn tay, không xác định'),
+  ('S70.9', 'Tổn thương nông của háng và đùi, không xác định'),
+  ('S80.9', 'Tổn thương nông của cẳng chân, không xác định'),
+  ('S90.9', 'Tổn thương nông của cổ chân và bàn chân, không xác định'),
+  ('S93.4', 'Bong gân và căng dây chằng cổ chân'),
+  ('T14.0', 'Tổn thương nông (trầy xước, xây xước, xây xát, bầm tím) vùng cơ thể không xác định'),
+  ('T14.1', 'Vết thương hở vùng cơ thể không xác định'),
+  ('T14.3', 'Sai khớp, bong gân, căng dây chằng vùng cơ thể không xác định'),
+  ('T30.1', 'Bỏng độ một, vùng cơ thể không xác định'),
+  ('T78.4', 'Dị ứng, không đặc hiệu'),
+  ('B34.9', 'Nhiễm virus, không đặc hiệu'),
+  ('H10.9', 'Viêm kết mạc, không đặc hiệu'),
+  ('K12.0', 'Loét áp-tơ miệng tái phát'),
+  ('G47.0', 'Mất ngủ'),
+  ('R05', 'Ho'),
+  ('R10.4', 'Đau bụng khác và không xác định'),
+  ('R11', 'Buồn nôn và nôn'),
+  ('R21', 'Ban và phát ban da không đặc hiệu'),
+  ('R42', 'Chóng mặt'),
+  ('R53', 'Khó ở và mệt mỏi'),
+  ('R63.0', 'Chán ăn'),
+  ('Z00.0', 'Khám sức khỏe tổng quát'),
+  ('Z03.9', 'Theo dõi nghi ngờ bệnh, không xác định'),
+  ('Z09.9', 'Khám theo dõi sau điều trị, không xác định'),
+  ('Z71.1', 'Người lo lắng về sức khỏe nhưng không có bệnh được chẩn đoán'),
+  ('Z71.9', 'Tư vấn, không đặc hiệu');
 
 INSERT INTO CauHoiThuongGap (ChuDe, CauHoi, TraLoi) VALUES
   ('Giờ làm việc', 'Phòng khám làm việc giờ nào?', 'Phòng khám làm việc từ thứ 2 đến thứ 7, sáng 7h00-11h30, chiều 13h30-17h00.'),

@@ -5,6 +5,7 @@ import {
 } from 'antd'
 import dayjs from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
+import { useTaiDinhKy } from '@/hooks/useTaiDinhKy'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, LoiApi, type DangKyCho, type KhungGio, type LichHen } from '@/lib/api'
 import ChonKhungGio from '@/components/ChonKhungGio'
@@ -162,11 +163,8 @@ export default function LichHenCuaToi() {
     }
   }, [message])
 
-  useEffect(() => {
-    tai()
-    const id = setInterval(tai, 30_000) // lời mời giữ chỗ có thể đến bất kỳ lúc nào
-    return () => clearInterval(id)
-  }, [tai])
+  useEffect(() => { tai() }, [tai])
+  useTaiDinhKy(tai, 30_000) // lời mời giữ chỗ có thể đến bất kỳ lúc nào
 
   const dangMoi = cho.some((d) => d.TrangThai === 'DANG_DUOC_MOI')
   useEffect(() => {

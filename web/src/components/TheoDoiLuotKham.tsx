@@ -1,8 +1,9 @@
-import { EnvironmentOutlined, FieldTimeOutlined, TeamOutlined } from '@ant-design/icons'
-import { Alert, Card, Col, Flex, Row, Statistic, Steps, Tag, Typography } from 'antd'
+import { CompassOutlined, EnvironmentOutlined, FieldTimeOutlined, TeamOutlined } from '@ant-design/icons'
+import { Alert, Button, Card, Col, Flex, Row, Statistic, Steps, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { useEffect, useState } from 'react'
 import { api, type LuotHomNay, type PhieuLoTrinh } from '@/lib/api'
+import TuyenDiGoiY from './tuyen-di/TuyenDiGoiY'
 
 /** Chu kỳ tự tải lại (giây): hàng chờ đổi khi bác sĩ gọi số, phòng CLS trả kết quả. */
 const CHU_KY = 15
@@ -43,8 +44,13 @@ function LoTrinh({ ds }: { ds: PhieuLoTrinh[] }) {
 function TheLuot({ lk }: { lk: LuotHomNay }) {
   const tt = TRANG_THAI[lk.TrangThai]
   const choKham = lk.TrangThai === 'DA_CHECK_IN' || lk.TrangThai === 'DA_CO_KET_QUA'
+  const [moTuyen, setMoTuyen] = useState(false)
   return (
-    <Card size="small" title={<Flex gap={8} wrap align="center">Lượt khám hôm nay · {lk.HoTen}<Tag color={tt.mau}>{tt.ten}</Tag></Flex>}>
+    <Card size="small" title={<Flex gap={8} wrap align="center">Lượt khám hôm nay · {lk.HoTen}<Tag color={tt.mau}>{tt.ten}</Tag></Flex>}
+      extra={lk.TrangThai !== 'DANG_KHAM' && (
+        <Button type="primary" ghost size="small" icon={<CompassOutlined />} onClick={() => setMoTuyen(true)}>Chỉ đường</Button>
+      )}>
+      <TuyenDiGoiY maLk={lk.MaLK} open={moTuyen} onClose={() => setMoTuyen(false)} />
       <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
         <EnvironmentOutlined /> Phòng {lk.MaSoPhong} – {lk.TenPhong} · {lk.BacSi} · Mã {lk.MaLichHen}
       </Typography.Paragraph>
@@ -79,7 +85,7 @@ export default function TheoDoiLuotKham() {
     let huy = false
     const tai = () => api.luotHomNay().then((d) => { if (!huy) setDs(d) }).catch(() => { /* giữ dữ liệu cũ, lần sau tải lại */ })
     tai()
-    const id = setInterval(tai, CHU_KY * 1000)
+    const id = setInterval(() => { if (document.visibilityState === 'visible') tai() }, CHU_KY * 1000) // tab ẩn thì nghỉ
     return () => { huy = true; clearInterval(id) }
   }, [])
 

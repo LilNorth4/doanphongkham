@@ -106,9 +106,12 @@ BEGIN
   END IF;
 END$$
 
+-- Quan tri vien xoa tai khoan benh nhan kem toan bo du lieu kham (XoaDuLieuBenhNhanService): cho phep khi phien dang
+-- chay dung thao tac xoa do (bien phien @xoa_du_lieu_benh_nhan = 1); moi thao tac khac van bi chan.
 CREATE TRIGGER trg_DonThuoc_bd BEFORE DELETE ON DonThuoc FOR EACH ROW
 BEGIN
-  IF (SELECT TrangThai FROM HoSoBenhAn WHERE MaHSBA = OLD.MaHSBA) = 'HOAN_TAT' THEN
+  IF @xoa_du_lieu_benh_nhan IS NULL
+     AND (SELECT TrangThai FROM HoSoBenhAn WHERE MaHSBA = OLD.MaHSBA) = 'HOAN_TAT' THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'BR06: khong sua don thuoc cua ho so da hoan tat';
   END IF;
 END$$

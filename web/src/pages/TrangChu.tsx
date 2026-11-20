@@ -19,6 +19,7 @@ function loiChao() {
 const LOI_TAT = [
   { quyen: 'LICH_HEN.DAT', duong: '/dat-lich', icon: <CalendarOutlined />, ten: 'Đặt lịch khám', moTa: 'Chọn chuyên khoa, bác sĩ, giờ khám' },
   { quyen: 'LICH_HEN.DAT', duong: '/lich-hen-cua-toi', icon: <ScheduleOutlined />, ten: 'Lịch hẹn của tôi', moTa: 'Xem, đổi, hủy lịch và danh sách chờ' },
+  { quyen: 'LICH_HEN.DAT', duong: '/so-do-phong-kham', icon: <ClusterOutlined />, ten: 'Sơ đồ phòng khám', moTa: 'Vị trí các phòng, chỉ đường trong ngày khám' },
   { quyen: 'HO_SO.XEM_CUA_MINH', duong: '/ho-so-suc-khoe', icon: <FileProtectOutlined />, ten: 'Hồ sơ sức khỏe', moTa: 'Chẩn đoán, đơn thuốc, kết quả xét nghiệm' },
   { quyen: 'LICH_HEN.DUYET', duong: '/le-tan/lich-hen', icon: <SolutionOutlined />, ten: 'Quản lý lịch hẹn', moTa: 'Duyệt lịch, check-in bệnh nhân' },
   { quyen: 'LICH_HEN.DUYET', duong: '/le-tan/dat-lich', icon: <PhoneOutlined />, ten: 'Đặt lịch hộ', moTa: 'Điện thoại, tin nhắn, vãng lai' },
@@ -93,7 +94,7 @@ export default function TrangChu() {
       ))}
       {laBenhNhan && (
         <Col span={24}>
-          <Card title="Vì sao chọn Phòng khám Việt Bắc">
+          <Card title="Vì sao chọn Azumedica">
             <Row gutter={[16, 24]}>
               {LY_DO.map((l) => (
                 <Col xs={12} lg={6} key={l.ten} className="ly-do">

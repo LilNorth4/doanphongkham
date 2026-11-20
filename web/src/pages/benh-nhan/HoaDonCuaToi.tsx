@@ -3,6 +3,7 @@ import { App, Button, Card, Drawer, Empty, Flex, List, Skeleton, Tag, Typography
 import dayjs from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import ChonNganHangVNPay from '@/components/ChonNganHangVNPay'
 import XemHoaDon, { inHoaDon, TRANG_THAI_HOA_DON } from '@/components/XemHoaDon'
 import { useManHinhNho } from '@/hooks/manHinh'
 import { api, LoiApi, type DongHoaDon, type HoaDon } from '@/lib/api'
@@ -31,6 +32,8 @@ export default function HoaDonCuaToi() {
   const [xem, setXem] = useState<HoaDon | null>(null)
   const [dangTra, setDangTra] = useState<string | null>(null)
   const [coVNPay, setCoVNPay] = useState(false)
+  /** Hóa đơn đang chọn ngân hàng trước khi sang VNPay */
+  const [chonVNPay, setChonVNPay] = useState<{ maHd: number; soTien: number } | null>(null)
   useEffect(() => { api.cauHinh().then((c) => setCoVNPay(!!c.vnpay)).catch(() => setCoVNPay(false)) }, [])
 
   const tai = useCallback(() => {
@@ -52,11 +55,11 @@ export default function HoaDonCuaToi() {
     if (ma) moXem(ma)
   }, [params, moXem])
 
-  /** Tạo lệnh ở cổng đã chọn rồi chuyển trình duyệt sang trang thanh toán của cổng. */
-  const tra = async (maHd: number, cong: 'MOMO' | 'VNPAY') => {
+  /** Tạo lệnh ở cổng đã chọn rồi chuyển trình duyệt sang trang thanh toán của cổng (VNPay kèm ngân hàng đã chọn). */
+  const tra = async (maHd: number, cong: 'MOMO' | 'VNPAY', nganHang?: string) => {
     setDangTra(`${cong}${maHd}`)
     try {
-      const lenh = cong === 'MOMO' ? await api.momoCuaToi(maHd) : await api.vnpayCuaToi(maHd)
+      const lenh = cong === 'MOMO' ? await api.momoCuaToi(maHd) : await api.vnpayCuaToi(maHd, nganHang)
       window.location.href = lenh.pay_url
     } catch (e) {
       message.error(e instanceof LoiApi ? e.message : `Không tạo được lệnh thanh toán ${cong === 'MOMO' ? 'MoMo' : 'VNPay'}`)
@@ -68,7 +71,7 @@ export default function HoaDonCuaToi() {
     <>
       {coVNPay && conLai >= VNPAY_TOI_THIEU && (
         <Button type="primary" size={lon ? 'large' : undefined} block={lon} style={{ ...NUT_VNPAY, ...(nho && !lon ? { flex: 2 } : {}) }}
-          loading={dangTra === `VNPAY${maHd}`} onClick={() => tra(maHd, 'VNPAY')}>
+          loading={dangTra === `VNPAY${maHd}`} onClick={() => setChonVNPay({ maHd, soTien: conLai })}>
           {lon ? `Thanh toán ${tien(conLai)} qua VNPay` : 'Thanh toán VNPay'}
         </Button>
       )}
@@ -125,6 +128,9 @@ export default function HoaDonCuaToi() {
         Có thể thanh toán tại quầy thu ngân (tiền mặt, chuyển khoản, quét mã MoMo) hoặc tự thanh toán bằng ví MoMo
         {coVNPay && ', thẻ ATM / QR ngân hàng qua VNPay'} tại đây.
       </Typography.Paragraph>
+
+      <ChonNganHangVNPay open={!!chonVNPay} soTien={chonVNPay?.soTien ?? 0} dangTao={!!chonVNPay && dangTra === `VNPAY${chonVNPay.maHd}`}
+        onDong={() => setChonVNPay(null)} onChon={(ma) => chonVNPay && tra(chonVNPay.maHd, 'VNPAY', ma)} />
 
       <Drawer open={!!xem} onClose={() => setXem(null)} size={nho ? '100%' : 640} title={xem ? `Hóa đơn ${xem.MaSoHoaDon}` : ''}
         extra={xem && <Button icon={<PrinterOutlined />} onClick={() => inHoaDon(xem)}>In</Button>}>

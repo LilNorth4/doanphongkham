@@ -1,4 +1,4 @@
-import { AlertOutlined, CalendarOutlined, CloseOutlined, PhoneOutlined, PlusOutlined, RobotOutlined, SendOutlined } from '@ant-design/icons'
+import { AlertOutlined, CalendarOutlined, CloseOutlined, CreditCardOutlined, PhoneOutlined, PlusOutlined, RobotOutlined, SendOutlined } from '@ant-design/icons'
 import { Alert, App, Button, Flex, Input, Select, Skeleton, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -6,12 +6,14 @@ import { useNavigate } from 'react-router-dom'
 import { api, LoiApi, type GoiYTroLy, type HoiThoaiTroLy, type MucDoKhan, type TinNhanTroLy } from '@/lib/api'
 import { dangGhepChu } from '@/lib/boGo'
 import { useManHinhNho } from '@/hooks/manHinh'
+import { tien } from '@/lib/hangSo'
 
 const CAU_MAU = [
   'Con tôi sốt 38,5 độ từ tối qua, ho nhiều',
   'Đọc kết quả xét nghiệm của tôi',
   'Bị bỏng nước sôi ở mu bàn tay, sơ cứu thế nào?',
   'Đau bụng, tiêu chảy từ sáng, buồn nôn',
+  'Tôi còn hóa đơn nào chưa thanh toán?',
 ]
 
 const MUC_DO: Record<MucDoKhan, { ten: string; mau: string }> = {
@@ -50,6 +52,24 @@ function DinhDang({ noiDung }: { noiDung: string }) {
     </div>
   )
 }
+
+/** Hóa đơn chưa thanh toán trong câu trả lời: mỗi hóa đơn một nút mở trang hóa đơn (chọn MoMo / VNPay ở đó). */
+function NutHoaDon({ hoaDon, onDiTiep }: { hoaDon: NonNullable<GoiYTroLy['HoaDon']>; onDiTiep?: () => void }) {
+  const navigate = useNavigate()
+  return (
+    <Flex gap={8} wrap style={{ marginTop: 10 }}>
+      {hoaDon.map((h) => (
+        <Button key={h.MaHD} size="small" type="primary" icon={<CreditCardOutlined />}
+          onClick={() => { onDiTiep?.(); navigate(`/hoa-don?hd=${h.MaHD}`) }}>
+          Thanh toán {h.MaSoHoaDon} · {tien(h.ConPhaiThu)}
+        </Button>
+      ))}
+    </Flex>
+  )
+}
+
+/** "Tên mục (92%)" khi có độ phù hợp theo vector, để người dùng thấy câu trả lời dựa vào tài liệu nào và mức độ khớp. */
+const tenNguon = (k: NonNullable<GoiYTroLy['ThamKhao']>[number]) => (k.PhuHop != null ? `${k.TieuDe} (${k.PhuHop}%)` : k.TieuDe)
 
 function HanhDong({ goiY, maBn, onDiTiep }: { goiY: GoiYTroLy; maBn: number; onDiTiep?: () => void }) {
   const navigate = useNavigate()
@@ -201,9 +221,10 @@ export default function KhungChatTroLy({ gon, onDong, luotGiaiThich }: Props) {
           <div key={t.MaTN} className={t.NguoiGui === 'NGUOI_DUNG' ? 'tro-ly-tin tro-ly-toi' : 'tro-ly-tin tro-ly-ban'}>
             {t.NguoiGui === 'NGUOI_DUNG' ? <div style={{ whiteSpace: 'pre-wrap' }}>{t.NoiDung}</div> : <DinhDang noiDung={t.NoiDung} />}
             {t.DuLieu && maBn && <HanhDong goiY={t.DuLieu} maBn={maBn} onDiTiep={onDong} />}
+            {t.DuLieu?.HoaDon && t.DuLieu.HoaDon.length > 0 && <NutHoaDon hoaDon={t.DuLieu.HoaDon} onDiTiep={onDong} />}
             {t.DuLieu?.ThamKhao && t.DuLieu.ThamKhao.length > 0 && (
               <div className="tro-ly-nguon">
-                Tham khảo: {t.DuLieu.ThamKhao.map((k) => k.TieuDe).join(' · ')}
+                Tham khảo: {t.DuLieu.ThamKhao.map(tenNguon).join(' · ')}
               </div>
             )}
             <div className="tro-ly-gio">{dayjs(t.ThoiGian).format('HH:mm')}</div>

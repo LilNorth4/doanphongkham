@@ -26,7 +26,7 @@ function useSoDem(bat: boolean, tai: () => Promise<{ so_luong: number }>, suKien
     if (!bat) return
     const lay = () => tai().then((r) => setSo(r.so_luong)).catch(() => {})
     lay()
-    const id = setInterval(lay, chuKy)
+    const id = setInterval(() => { if (document.visibilityState === 'visible') lay() }, chuKy) // tab ẩn thì nghỉ
     const capNhat = (e: Event) => setSo((e as CustomEvent<number>).detail)
     window.addEventListener(suKien, capNhat)
     return () => {
@@ -211,6 +211,7 @@ export default function AppLayout() {
       { khoa: 'lich-hen', ten: 'Lịch hẹn', moTa: '', icon: <ScheduleOutlined />, cot: [{ muc: loc([
         co('LICH_HEN.DAT') && { den: '/lich-hen-cua-toi', ten: 'Lịch hẹn của tôi', moTa: 'Xem, đổi, hủy lịch và danh sách chờ', icon: <ScheduleOutlined /> },
         co('LICH_HEN.DAT') && { den: '/nguoi-than', ten: 'Người thân', moTa: 'Đặt lịch, xem hồ sơ cho con, bố mẹ', icon: <TeamOutlined /> },
+        co('LICH_HEN.DAT') && { den: '/so-do-phong-kham', ten: 'Sơ đồ phòng khám', moTa: 'Vị trí các phòng, chỉ đường trong ngày khám', icon: <ClusterOutlined /> },
       ]) }] },
       // Hồ sơ sức khỏe và hóa đơn gộp một mục để thanh ngang không tràn ở màn 1280-1366px (mục cuối bị đẩy khuất)
       { khoa: 'ho-so-suc-khoe', ten: 'Hồ sơ', moTa: 'Kết quả khám và chi phí', icon: <FileProtectOutlined />, cot: [{ muc: loc([

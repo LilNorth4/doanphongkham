@@ -2,7 +2,7 @@
 import { goi, query } from './goi'
 import type { BaoCaoDanhGia, BieuMauDanhGia, BieuMauTuDo, CamXuc, CotTieuChi, DanhGia, DongGopY, LoaiGopY, LuotChoDanhGia, MucDoNghiemTrong, PhieuGopY, TrangThaiGopY } from './kieu-danh-gia'
 import type { LichHen } from './kieu-dat-lich'
-import type { ChiTietLuotThongKe, DongHoaDon, DongPhieuHoan, GiaoDichMoMo, GiaoDichVNPay, HinhThucThu, HoaDon, HoaDonChoXacMinh, KetQuaThongKe, LenhMoMo, LocLuotThongKe, LoaiThongKe, LuotThongKe, LyDoHoan, PhieuHoan, ThuChiThongKe, TongQuan } from './kieu-thanh-toan'
+import type { ChiTietLuotThongKe, DongHoaDon, DongPhieuHoan, GiaoDichMoMo, GiaoDichVNPay, HinhThucThu, HoaDon, HoaDonChoXacMinh, KetQuaThongKe, LenhMoMo, LuaChonVNPay, LocLuotThongKe, LoaiThongKe, LuotThongKe, LyDoHoan, PhieuHoan, ThuChiThongKe, TongQuan } from './kieu-thanh-toan'
 
 export const apiThanhToan = {
   // Hóa đơn, thanh toán MoMo
@@ -19,7 +19,10 @@ export const apiThanhToan = {
   trangThaiMoMo: (maDon: string) => goi<GiaoDichMoMo>(`/thanh-toan/momo/${encodeURIComponent(maDon)}`),
   ketQuaMoMo: (thamSo: Record<string, string>) => goi<GiaoDichMoMo>('/thanh-toan/momo/ket-qua', 'POST', thamSo),
   vnpayTaiQuay: (maHd: number) => goi<LenhMoMo>(`/thanh-toan/hoa-don/${maHd}/vnpay`, 'POST'),
-  vnpayCuaToi: (maHd: number) => goi<LenhMoMo>(`/thanh-toan/cua-toi/${maHd}/vnpay`, 'POST'),
+  /** nganHang: mã chọn trong hộp chọn ngân hàng; bỏ trống thì chọn trên trang VNPay */
+  vnpayCuaToi: (maHd: number, nganHang?: string | null) =>
+    goi<LenhMoMo>(`/thanh-toan/cua-toi/${maHd}/vnpay`, 'POST', { ngan_hang: nganHang ?? null }),
+  luaChonVNPay: () => goi<LuaChonVNPay>('/thanh-toan/vnpay/ngan-hang'),
   trangThaiVNPay: (ma: string) => goi<GiaoDichVNPay>(`/thanh-toan/vnpay/${encodeURIComponent(ma)}`),
   ketQuaVNPay: (thamSo: Record<string, string>) => goi<GiaoDichVNPay>('/thanh-toan/vnpay/ket-qua', 'POST', thamSo),
   /** Trang kết quả khi chưa đăng nhập: máy chủ kiểm chữ ký VNPay, không cần phiên */

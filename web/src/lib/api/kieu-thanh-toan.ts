@@ -45,17 +45,6 @@ export interface GiaoDichVNPay {
   ThoiDiemCapNhat?: string | null; MaSoHoaDon?: string; TrangThaiHoaDon?: DongHoaDon['TrangThai']
 }
 
-export type KenhNhanTin = 'ZALO' | 'MESSENGER'
-export type TrangThaiYeuCau = 'CHO_XU_LY' | 'DA_XU_LY'
-export interface TinNhan { MaTN: number; NguoiGui: 'NGUOI_DUNG' | 'TRO_LY' | 'LE_TAN' | 'HE_THONG'; NoiDung: string; ThoiGian: string }
-/** Yêu cầu đặt lịch bóc từ tin nhắn Zalo / Messenger, chờ lễ tân xử lý (UC7.14) */
-export interface YeuCauDatLich {
-  MaYC: number; HoTen: string | null; SDT: string | null; MaCK: number | null; TenCK: string | null; TrieuChung: string | null
-  NgayMongMuon: string | null; TrangThai: TrangThaiYeuCau; ThoiDiemTao: string; ThoiDiemXuLy: string | null
-  GhiChuXuLy: string | null; MaLK: number | null; MaLichHen: string | null; LeTan: string | null
-  KenhNhanTin: KenhNhanTin; TenHienThi: string | null; CapNhatCuoi?: string; TinCuoi?: string | null
-}
-
 /** BR27: hóa đơn của lượt có thẻ BHYT chờ xác minh */
 export interface HoaDonChoXacMinh {
   MaHD: number; MaSoHoaDon: string; MaLK: number; MaLichHen: string; NgayKham: string; SoTheChoXacMinh: string | null
@@ -97,6 +86,13 @@ export interface HoaDon extends DongHoaDon {
 }
 
 export interface LenhMoMo { ma_don: string; pay_url: string; so_tien: string | number }
+
+/** Lựa chọn trước khi sang VNPay: 3 phương thức chung (mã -> mô tả) và ngân hàng / thẻ VNPay đang nhận. */
+export interface LuaChonVNPay {
+  MoiTruongThu: boolean
+  PhuongThuc: Record<'VNPAYQR' | 'VNBANK' | 'INTCARD', string>
+  NganHang: { ma: string; ten: string; logo: string | null; loai: 'NOI_DIA' | 'QUOC_TE' }[]
+}
 
 // ---------- Hoàn tiền (UC10.4, BR31) ----------
 export type LyDoHoan = 'HUY_PHIEU_CLS' | 'BHYT_XAC_MINH' | 'HOA_DON_THAY_THE' | 'CHUYEN_KHOAN_THUA' | 'KHAC'

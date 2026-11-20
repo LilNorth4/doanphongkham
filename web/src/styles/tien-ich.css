@@ -1,0 +1,263 @@
+/* ---------- Màn hình gọi số ở sảnh (UC7.9): nền tối, chữ lớn đọc từ xa ---------- */
+.goi-so {
+  min-height: calc(100vh - 120px);
+  background: var(--toi);
+  color: var(--toi-chu);
+  border-radius: 12px;
+  overflow: hidden;
+}
+:fullscreen .goi-so,
+.goi-so:fullscreen {
+  min-height: 100vh;
+  border-radius: 0;
+}
+.goi-so-dau {
+  padding: 16px 24px;
+  background: var(--gradient);
+  color: #fff;
+}
+.goi-so-than {
+  display: flex;
+  gap: 20px;
+  padding: 20px 24px;
+  align-items: flex-start;
+}
+.goi-so-luoi {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+.goi-so-phong {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--toi-vien);
+  border-radius: 12px;
+  padding: 16px;
+  text-align: center;
+  transition: transform 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
+}
+.goi-so-noi-bat {
+  background: var(--cam);
+  border-color: var(--cam);
+  color: #fff;
+  transform: scale(1.03);
+  box-shadow: 0 0 0 4px rgba(242, 107, 29, 0.35);
+  animation: goi-so-nhay 1s ease-in-out 3;
+}
+@keyframes goi-so-nhay {
+  50% { opacity: 0.75; }
+}
+.goi-so-tat {
+  opacity: 0.45;
+}
+.goi-so-ten {
+  font-weight: 600;
+  font-size: 18px;
+}
+.goi-so-so {
+  font-size: clamp(56px, 7vw, 96px);
+  font-weight: 700;
+  line-height: 1.1;
+  color: #fff;
+}
+.goi-so-viet-tat {
+  font-size: 22px;
+  letter-spacing: 2px;
+}
+.goi-so-ke {
+  margin-top: 8px;
+  color: var(--toi-phu);
+}
+.goi-so-noi-bat .goi-so-ke {
+  color: #fff;
+}
+@media (max-width: 768px) {
+  .goi-so-than {
+    flex-direction: column;
+    padding: 16px;
+  }
+}
+
+/* Thống kê giờ đông khách: bảng nhiệt thứ × giờ */
+.bang-nhiet { border-collapse: separate; border-spacing: 3px; width: 100%; min-width: 560px; font-size: 12px; }
+.bang-nhiet th { font-weight: 500; color: #52615d; white-space: nowrap; padding: 2px 6px; text-align: center; }
+.bang-nhiet tbody th { text-align: left; }
+.bang-nhiet td { height: 30px; min-width: 34px; text-align: center; border-radius: 4px; background: #f4f6f5; font-variant-numeric: tabular-nums; }
+
+/* Ô tìm tài khoản có gợi ý (OTimTaiKhoan) */
+.o-tim-tk {
+  position: relative;
+}
+
+.o-tim-tk-ds {
+  position: absolute;
+  z-index: 1050;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--vien);
+  border-radius: 10px;
+  box-shadow: 0 8px 28px rgba(15, 27, 45, 0.14);
+}
+
+.o-tim-tk-dong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.o-tim-tk-dong.dang-chon {
+  background: var(--chinh-nhat);
+}
+
+.o-tim-tk-icon {
+  color: var(--chu-phu);
+  flex-shrink: 0;
+}
+
+.o-tim-tk-noi-dung {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.o-tim-tk-trong {
+  padding: 12px;
+  text-align: center;
+  color: var(--chu-phu);
+}
+
+/* Ô OTP (OtpSo): một ô nhập thật trong suốt phủ lên 6 ô hiển thị */
+.otp-so-o-that {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 16px; /* >= 16px: iOS không tự phóng to trang khi chạm vào */
+  letter-spacing: 0;
+  cursor: text;
+}
+
+.otp-so-o-that::selection {
+  background: transparent;
+}
+
+.otp-so-con-tro {
+  width: 2px;
+  height: 45%;
+  background: currentColor;
+  animation: otp-nhay 1s steps(1) infinite;
+}
+
+@keyframes otp-nhay {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .otp-so-con-tro {
+    animation: none;
+  }
+}
+
+/* Trang có thanh nút dính đáy (điện thoại, VD đặt lịch): nâng bong bóng trợ lý lên trên thanh để không che nút Tiếp tục */
+body:has(.thanh-duoi-mobile) .bong-bong-nut {
+  bottom: calc(84px + env(safe-area-inset-bottom));
+}
+
+/* Dòng bảng bấm được để xem chi tiết (VD tháng trong báo cáo đánh giá) */
+.dong-bam-duoc {
+  cursor: pointer;
+}
+
+/* ---------- Trang trợ lý sức khỏe: vừa khít màn hình mọi cỡ ----------
+   Chiều cao = màn hình trừ thanh đầu trang (đo thật, biến --cao-dau-trang) và lề trên/dưới của vùng nội dung.
+   Khung tin nhắn giãn phần còn lại, ô nhập luôn ở đáy; màn quá thấp thì giữ tối thiểu 420px và cuộn trang. */
+.trang-tro-ly {
+  --le-noi-dung: 24px;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--cao-dau-trang, 64px) - 2 * var(--le-noi-dung));
+  min-height: 420px;
+  overflow: hidden;
+}
+.trang-tro-ly > .ant-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.trang-tro-ly .tro-ly {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.trang-tro-ly .tro-ly-khung {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+/* Trang trợ lý bỏ lề dưới 40px của vùng nội dung để khung khít đáy màn hình */
+.noi-dung:has(> .ant-config-provider > .trang-tro-ly),
+.noi-dung:has(.trang-tro-ly) {
+  padding-bottom: 24px;
+}
+
+@media (max-width: 991.98px) {
+  .trang-tro-ly {
+    --le-noi-dung: 12px;
+  }
+  .noi-dung:has(.trang-tro-ly) {
+    padding-bottom: 12px;
+  }
+  /* Đầu khung chat một hàng: tiêu đề co lại (dòng phụ cắt bớt), chọn hồ sơ và nút không xuống dòng */
+  .trang-tro-ly .tro-ly-dau {
+    flex-wrap: nowrap !important;
+  }
+  .trang-tro-ly .tro-ly-dau > .ant-flex:first-child {
+    min-width: 0;
+  }
+  .trang-tro-ly .tro-ly-dau > .ant-flex:first-child > div {
+    min-width: 0;
+  }
+  .trang-tro-ly .tro-ly-dau .ant-typography-secondary {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .trang-tro-ly .tro-ly-dau > .ant-flex:last-child {
+    flex-wrap: nowrap !important;
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .trang-tro-ly .tro-ly-bieu-tuong {
+    width: 34px;
+    height: 34px;
+    font-size: 17px;
+  }
+  .trang-tro-ly .tro-ly-dau h4 {
+    font-size: 17px;
+  }
+  .trang-tro-ly .tro-ly-nhap {
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  }
+}

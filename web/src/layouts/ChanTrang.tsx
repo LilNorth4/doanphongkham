@@ -28,6 +28,7 @@ export default function ChanTrang() {
   const truyCap: DuongDan[] = [
     laBenhNhan && { ten: 'Đặt lịch khám', den: '/dat-lich' },
     laBenhNhan && { ten: 'Lịch hẹn của tôi', den: '/lich-hen-cua-toi' },
+    laBenhNhan && { ten: 'Sơ đồ phòng khám', den: '/so-do-phong-kham' },
     co('HO_SO.XEM_CUA_MINH') && { ten: 'Hồ sơ sức khỏe', den: '/ho-so-suc-khoe' },
     co('HO_SO.XEM_CUA_MINH') && { ten: 'Hóa đơn', den: '/hoa-don' },
     co('LICH_HEN.DUYET') && { ten: 'Quản lý lịch hẹn', den: '/le-tan/lich-hen' },

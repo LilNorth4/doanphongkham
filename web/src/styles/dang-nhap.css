@@ -1,0 +1,454 @@
+/* ---------- Trang đăng nhập / đăng ký ---------- */
+/* Ảnh sảnh phòng khám phủ toàn màn hình, lớp màu xanh nhạt để thẻ trắng ở giữa nổi bật */
+.auth-trang {
+  min-height: 100vh;
+  min-height: 100dvh; /* điện thoại: không tính phần thanh địa chỉ co giãn */
+  background: linear-gradient(160deg, rgba(232, 242, 255, 0.55) 0%, rgba(21, 101, 216, 0.35) 100%),
+    var(--anh-nen, none) center / cover no-repeat fixed, var(--nen);
+}
+
+.auth-noi-dung {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: inherit;
+  padding: calc(32px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+}
+
+.auth-the {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  padding: 28px 36px 32px;
+  background: rgba(255, 255, 255, 0.97);
+  border-radius: 24px;
+  box-shadow: 0 24px 60px rgba(11, 42, 91, 0.22);
+}
+
+.auth-the-rong {
+  max-width: 620px;
+}
+
+.auth-ve-gioi-thieu {
+  position: absolute;
+  top: 16px;
+  left: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--chu-phu);
+}
+
+/* Logo hai dòng căn giữa, gạch mảnh ngăn với tiêu đề */
+.auth-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 12px 0 18px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--vien, #e6ebf2);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.auth-logo-o {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin-bottom: 8px;
+  color: #fff;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #1565d8 0%, #19b5c9 100%);
+  box-shadow: 0 8px 20px rgba(21, 101, 216, 0.3);
+}
+
+.auth-logo-dong1 {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #0b2a5b;
+}
+
+.auth-logo-dong2 {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #0b2a5b;
+}
+
+.auth-tieu-de {
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.auth-tieu-de h1 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #0b2a5b;
+}
+
+.auth-tieu-de p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--chu-phu);
+}
+
+.auth-chan {
+  font-size: 13px;
+  color: #0b2a5b;
+  text-align: center;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8);
+}
+
+/* Điện thoại: thẻ chiếm gần hết bề ngang, lề 16px, chữ nhỏ hơn */
+@media (max-width: 575.98px) {
+  .auth-trang {
+    background-attachment: scroll;
+  }
+
+  .auth-the,
+  .auth-the-rong {
+    padding: 24px 20px 28px;
+    border-radius: 20px;
+  }
+
+  .auth-logo-o {
+    width: 50px;
+    height: 50px;
+  }
+
+  .auth-logo-dong2 {
+    font-size: 26px;
+  }
+
+  .auth-tieu-de h1 {
+    font-size: 24px;
+  }
+}
+
+/* ---------- Riêng trang đăng nhập (AuthLayout dangNhap) ---------- */
+/*
+ * Nền ghép từ ảnh thiết kế: ảnh mờ phủ toàn trang, mảng khẩu hiệu dán sát mép trái, quầy tiếp đón dán sát mép phải.
+ * Mảng trái tự thu nhỏ khi màn hình hẹp để khẩu hiệu không bị thẻ đăng nhập che (khẩu hiệu rộng ~50% chiều cao ảnh).
+ */
+.dn-trang {
+  position: relative;
+  overflow: hidden;
+  color: #0f2747;
+  background: var(--dn-mo, none) center / cover no-repeat, #dbe8f7;
+}
+
+.dn-trang::before,
+.dn-trang::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  aspect-ratio: 570 / 853;
+  transform: translateY(-50%);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.dn-trang::before {
+  left: 0;
+  height: min(100%, calc((50vw - 270px) / 0.52));
+  background-image: var(--dn-trai, none);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 6%, #000 94%, transparent), linear-gradient(to left, transparent, #000 10%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent, #000 6%, #000 94%, transparent), linear-gradient(to left, transparent, #000 10%);
+  mask-composite: intersect;
+}
+
+.dn-trang::after {
+  right: 0;
+  height: 100%;
+  aspect-ratio: 566 / 853;
+  background-image: var(--dn-phai, none);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 12%);
+  mask-image: linear-gradient(to right, transparent, #000 12%);
+}
+
+.dn-trang .auth-noi-dung {
+  position: relative;
+  z-index: 1;
+  gap: 12px;
+  padding-top: calc(14px + env(safe-area-inset-top));
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+}
+
+.dn-the {
+  max-width: 500px;
+  padding: 22px 44px 20px;
+  background: #fff;
+  border-radius: 24px;
+  box-shadow: 0 30px 70px rgba(10, 52, 120, 0.22), 0 2px 8px rgba(10, 52, 120, 0.08);
+}
+
+/* Logo xếp dọc như mẫu: biểu tượng trên, tên thương hiệu và dòng phụ bên dưới, gạch ngăn có điểm nhấn giữa */
+.dn-logo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e3eaf3;
+  text-align: center;
+}
+
+.dn-logo::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  width: 36px;
+  height: 3px;
+  border-radius: 3px;
+  background: #0f2747;
+  transform: translateX(-50%);
+  opacity: 0.6;
+}
+
+.dn-logo-hinh {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  filter: drop-shadow(0 6px 12px rgba(8, 102, 198, 0.22));
+}
+
+.dn-logo-chu {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.dn-logo-ten {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #0f2747;
+}
+
+.dn-logo-ten b {
+  font-weight: 800;
+  color: #0866c6;
+}
+
+.dn-logo-phu {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #46607f;
+  text-transform: uppercase;
+}
+
+.dn-the .auth-tieu-de {
+  margin-bottom: 14px;
+}
+
+.dn-the .auth-tieu-de h1 {
+  font-size: 34px;
+  color: #0f2747;
+}
+
+.dn-the .auth-tieu-de p {
+  margin-top: 6px;
+  font-size: 15px;
+  color: #5b6b82;
+}
+
+.dn-the .ant-form-item-label {
+  padding-bottom: 6px !important;
+}
+
+.dn-the .ant-form-item-label > label {
+  height: auto !important;
+  font-weight: 600;
+}
+
+.dn-the .ant-input-affix-wrapper .anticon {
+  color: #7d8ca3;
+}
+
+/* Trình duyệt tự điền: giữ nền ô nhập đồng màu với khung thay vì mảng xanh của Chrome */
+.dn-the input:-webkit-autofill,
+.dn-the input:-webkit-autofill:hover,
+.dn-the input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #0f2747;
+  box-shadow: 0 0 0 1000px #f8fafc inset;
+  transition: background-color 9999s;
+}
+
+.dn-the .ant-btn-primary {
+  height: 52px;
+  font-size: 17px;
+  font-weight: 700;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0759b8 0%, #0866c6 45%, #1f86e4 100%);
+  box-shadow: 0 10px 22px rgba(8, 102, 198, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: filter 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+
+.dn-the .ant-btn-primary:not(:disabled):hover {
+  background: linear-gradient(90deg, #0759b8 0%, #0866c6 45%, #1f86e4 100%);
+  filter: brightness(1.08);
+  box-shadow: 0 14px 26px rgba(8, 102, 198, 0.38);
+  transform: translateY(-1px);
+}
+
+.dn-the .ant-btn-primary:not(:disabled):active {
+  filter: brightness(0.95);
+  transform: none;
+}
+
+/* Nút Google (khung của Google) căn giữa, rộng bằng ô nhập */
+.dn-the iframe {
+  margin: 0 auto !important;
+}
+
+.dn-the .ant-btn-primary:disabled {
+  color: #fff;
+  background: #9fbfe3;
+  border-color: transparent;
+}
+
+.dn-the .ant-checkbox-wrapper,
+.dn-the .ant-typography {
+  color: #0f2747;
+}
+
+.dn-the .ant-divider {
+  margin: 14px 0 !important;
+}
+
+.dn-the a {
+  color: #0866c6;
+}
+
+.dn-the a:hover {
+  color: #16b8d5;
+}
+
+.dn-the .auth-ve-gioi-thieu {
+  color: #5b6b82;
+}
+
+.dn-chan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 24px;
+  max-width: calc(100% - 8px);
+  padding: 12px 32px;
+  font-size: 15px;
+  color: #0f2747;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 999px;
+  box-shadow: 0 10px 30px rgba(10, 52, 120, 0.14);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.dn-chan .anticon {
+  margin-right: 6px;
+  font-size: 18px;
+  color: #0866c6;
+  vertical-align: -3px;
+}
+
+.dn-chan-hotline {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0b4fa0;
+}
+
+.dn-chan-gach {
+  width: 1px;
+  height: 20px;
+  background: #9fb4cf;
+}
+
+.dn-trang .auth-chan {
+  font-weight: 500;
+  color: #0f2747;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.9);
+}
+
+/* Màn hình chưa đủ rộng cho khẩu hiệu: bỏ mảng trái, quầy tiếp đón phủ cả trang dưới lớp màu nhạt */
+@media (max-width: 1199.98px) {
+  .dn-trang::before {
+    display: none;
+  }
+
+  .dn-trang::after {
+    inset: 0;
+    height: auto;
+    aspect-ratio: auto;
+    transform: none;
+    background-image: linear-gradient(180deg, rgba(232, 242, 255, 0.25) 0%, rgba(8, 102, 198, 0.35) 100%), var(--dn-phai, none);
+    background-position: center, 60% center;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .dn-the {
+    padding: 24px 20px 22px;
+  }
+
+  .dn-logo {
+    margin-top: 16px;
+  }
+
+  .dn-logo-hinh {
+    width: 46px;
+    height: 46px;
+  }
+
+  .dn-logo-ten {
+    font-size: 22px;
+  }
+
+  .dn-logo-phu {
+    font-size: 12px;
+  }
+
+  .dn-the .auth-tieu-de h1 {
+    font-size: 26px;
+  }
+
+  .dn-the .auth-tieu-de p {
+    font-size: 14px;
+  }
+
+  .dn-chan {
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 20px;
+    font-size: 13px;
+    text-align: center;
+    border-radius: 18px;
+  }
+
+  .dn-chan-hotline {
+    font-size: 15px;
+  }
+
+  .dn-chan-gach {
+    display: none;
+  }
+}

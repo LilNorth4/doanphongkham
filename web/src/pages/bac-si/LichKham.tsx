@@ -3,6 +3,7 @@ import { App, Button, Card, Col, Flex, Row, Select, Space, Statistic, Tag, Typog
 import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
+import { useTaiDinhKy } from '@/hooks/useTaiDinhKy'
 import { useNavigate } from 'react-router-dom'
 import BangThichUng from '@/components/BangThichUng'
 import { useManHinhNho } from '@/hooks/manHinh'
@@ -53,10 +54,7 @@ export default function LichKham() {
   }, [ngay, maBs, laBacSi, message])
 
   useEffect(() => { tai() }, [tai])
-  useEffect(() => {
-    const id = setInterval(tai, 60_000)
-    return () => clearInterval(id)
-  }, [tai])
+  useTaiDinhKy(tai, 60_000)
 
   // Bác sĩ thao tác trên hàng chờ của chính mình trong ngày hôm nay; người giám sát chỉ mở xem hồ sơ
   const thaoTac = laBacSi && !maBs && ngay.isSame(dayjs(), 'day')

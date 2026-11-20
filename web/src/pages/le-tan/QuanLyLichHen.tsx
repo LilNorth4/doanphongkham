@@ -6,6 +6,7 @@ import {
 import ONhapNgay from '@/components/ONhapNgay'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useTaiDinhKy } from '@/hooks/useTaiDinhKy'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import BangThichUng from '@/components/BangThichUng'
 import { NutTheBhyt, tachThe } from '@/components/TheBhyt'
@@ -79,10 +80,7 @@ export default function QuanLyLichHen() {
   }, [ngay, maBs, tuKhoa, message])
 
   useEffect(() => { tai() }, [tai])
-  useEffect(() => {
-    const id = setInterval(tai, 30_000)
-    return () => clearInterval(id)
-  }, [tai])
+  useTaiDinhKy(tai, 30_000)
   useEffect(() => { api.dsBacSi().then(setDsBs).catch(() => {}) }, [])
 
   const chay = async (viec: () => Promise<unknown>, thanhCong?: string) => {

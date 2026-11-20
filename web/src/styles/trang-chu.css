@@ -1,0 +1,356 @@
+/* ---------- Lịch chọn ngày khám ---------- */
+/* Bỏ nền xám kéo dài của các ngày không chọn được, chỉ làm mờ số ngày */
+.ant-picker-calendar .ant-picker-cell-disabled::before {
+  background: transparent !important;
+}
+
+/* ---------- Điện thoại: thanh nút dính đáy màn hình (VD Quay lại / Tiếp tục khi đặt lịch) ---------- */
+.thanh-duoi-mobile {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 24px -16px -16px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  background: #fff;
+  border-top: 1px solid var(--vien);
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.06);
+}
+
+/* Nhãn viên thuốc kính mờ trên nền ảnh/gradient, như "Nền tảng HIS điện toán đám mây" của mẫu */
+.nhan-kinh {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  padding: 6px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(6px);
+}
+
+/* Nút trắng chữ xanh và nút viền trong suốt trên nền gradient */
+.ant-btn.nut-trang {
+  border: 0;
+  color: var(--chinh);
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(11, 42, 91, 0.2);
+}
+
+.ant-btn.nut-trang:hover {
+  color: var(--chinh-dam) !important;
+  background: #f1f6fd !important;
+}
+
+.ant-btn.nut-vien-trang {
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ant-btn.nut-vien-trang:hover {
+  color: #fff !important;
+  border-color: #fff !important;
+  background: rgba(255, 255, 255, 0.18) !important;
+}
+
+/* Trang chủ: banner ảnh phủ gradient xanh bên trái để chữ trắng dễ đọc */
+.banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 320px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--toi);
+}
+
+/* Các ảnh xếp chồng, ảnh đang hiện mờ dần lên */
+.banner-anh {
+  position: absolute;
+  inset: 0;
+  background: center / cover no-repeat;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+
+.banner-anh.hien {
+  opacity: 1;
+}
+
+.banner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, rgba(11, 42, 91, 0.94) 0%, rgba(21, 101, 216, 0.78) 48%, rgba(25, 181, 201, 0.1) 100%);
+}
+
+.banner-chu {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  max-width: 660px;
+  padding: 44px 72px 52px;
+  color: #fff;
+}
+
+.banner h2 {
+  margin: 0;
+  font-size: 36px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.banner p {
+  margin: 0 0 8px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--toi-chu);
+}
+
+/* Mũi tên tròn kính mờ hai bên và chấm chỉ vị trí ảnh */
+.banner-mui-ten {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(4px);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background 0.2s;
+}
+
+.banner-mui-ten:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.banner-mui-ten.trai {
+  left: 12px;
+}
+
+.banner-mui-ten.phai {
+  right: 12px;
+}
+
+.banner-cham {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  gap: 6px;
+  transform: translateX(-50%);
+}
+
+.banner-cham button {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  transition: width 0.3s, background 0.3s;
+}
+
+.banner-cham button.hien {
+  width: 24px;
+  background: #fff;
+}
+
+/* Thẻ "Vì sao chọn chúng tôi": ảnh tròn viền màu nhấn, chú thích bên dưới */
+.ly-do {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.ly-do img {
+  width: 132px;
+  height: 132px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  border: 4px solid var(--chinh-nhat);
+  outline: 2px solid var(--nhan);
+  object-fit: cover;
+  background: var(--chinh-nhat);
+}
+
+.lien-he {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px 28px;
+  border-radius: 20px;
+  color: var(--toi-chu);
+  background: var(--gradient);
+}
+
+.lien-he strong {
+  font-size: 16px;
+  color: #fff;
+}
+
+/* Ảnh đầu thẻ chuyên khoa */
+.the-anh {
+  height: 150px;
+  object-fit: cover;
+}
+
+@media (max-width: 767px) {
+  .banner {
+    min-height: 0;
+  }
+
+  .banner::before {
+    background: linear-gradient(180deg, rgba(11, 42, 91, 0.55) 0%, rgba(11, 42, 91, 0.95) 70%);
+  }
+
+  .banner-chu {
+    padding: 132px 20px 40px;
+  }
+
+  /* Điện thoại: mũi tên lên vùng ảnh phía trên để không đè chữ */
+  .banner-mui-ten {
+    top: 56px;
+    width: 36px;
+    height: 36px;
+  }
+
+  .banner h2 {
+    font-size: 26px;
+  }
+
+  .ly-do img {
+    width: 96px;
+    height: 96px;
+  }
+
+  .lien-he {
+    padding: 20px;
+  }
+}
+
+/* ---------- Chân trang chung (theo mẫu: khối giới thiệu + cột liên kết, dải bản quyền) ---------- */
+.chan-trang {
+  margin-top: auto;
+  background: #fff;
+  border-top: 1px solid var(--vien);
+  color: #344155;
+}
+.chan-trang-tren {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr));
+  gap: 32px;
+  padding: 36px 28px 28px;
+}
+.chan-trang-thuong-hieu {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--chinh);
+  text-decoration: none;
+}
+.chan-trang-thuong-hieu strong {
+  display: block;
+  font-size: 20px;
+  line-height: 1.25;
+  color: var(--chinh);
+}
+.chan-trang-thuong-hieu small {
+  display: block;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--nhan);
+}
+.chan-trang-mo-ta {
+  margin: 14px 0 10px;
+  max-width: 520px;
+  line-height: 1.6;
+}
+.chan-trang-lien-he,
+.chan-trang nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.chan-trang-lien-he li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin-top: 6px;
+  line-height: 1.5;
+}
+.chan-trang-lien-he .anticon {
+  color: var(--chinh);
+}
+.chan-trang-lien-he b {
+  color: var(--chu);
+}
+.chan-trang h3 {
+  margin: 4px 0 12px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--chu);
+}
+.chan-trang nav li {
+  margin-bottom: 8px;
+}
+.chan-trang a {
+  color: #344155;
+  text-decoration: none;
+}
+.chan-trang nav a:hover,
+.chan-trang-lien-he a:hover {
+  color: var(--chinh);
+  text-decoration: underline;
+}
+.chan-trang-duoi {
+  background: var(--chinh);
+  color: var(--chinh-nhat);
+  text-align: center;
+  padding: 14px 28px;
+  font-size: 13px;
+}
+.chan-trang-duoi p {
+  margin: 0;
+}
+.chan-trang-luu-y {
+  margin-top: 4px !important;
+  font-style: italic;
+  color: var(--toi-phu);
+}
+
+@media (max-width: 991.98px) {
+  .chan-trang-tren {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 24px;
+    padding: 24px 16px 20px;
+  }
+  .chan-trang-gioi-thieu {
+    grid-column: 1 / -1;
+  }
+  .chan-trang-thuong-hieu strong {
+    font-size: 17px;
+  }
+  .chan-trang-duoi {
+    padding: 12px 16px;
+  }
+}

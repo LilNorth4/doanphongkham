@@ -5,7 +5,7 @@ import type {
   TrangThaiPhieuCls, TrangThaiTaiKhoan, VaiTro, VaiTroNhanVien, KhoaBacSi, CamXuc, CotTieuChi, LoaiGopY, MucDoNghiemTrong, TrangThaiGopY,
 } from '@/lib/api'
 
-export const TEN_PHONG_KHAM = 'Phòng khám Đa khoa Việt Bắc'
+export const TEN_PHONG_KHAM = 'Azumedica'
 
 export const TEN_VAI_TRO: Record<VaiTro, string> = {
   BENH_NHAN: 'Bệnh nhân',

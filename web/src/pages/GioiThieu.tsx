@@ -143,7 +143,7 @@ export default function GioiThieu() {
               </svg>
             </span>
             <span>
-              <strong>PK VIỆT BẮC</strong>
+              <strong>AZUMEDICA</strong>
               <small>Khám chữa bệnh tận tâm</small>
             </span>
           </a>

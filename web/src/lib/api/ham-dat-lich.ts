@@ -1,8 +1,8 @@
 // Hàm gọi API: tin nhắn đặt lịch, tra cứu lịch, bệnh nhân, lễ tân, bác sĩ, người thân, tạm thu, cls.
 import { goi, query } from './goi'
-import type { BacSi, BenhNhan, DangKyCho, KhungGio, LichHen, LuotHomNay, ManHinhGoiSo, NgayTrong, NhapTheBhyt, TheBHYT, TraCuuBhyt, TrangThaiLichHen } from './kieu-dat-lich'
+import type { BacSi, BenhNhan, DangKyCho, KhungGio, LichHen, LuotHomNay, ManHinhGoiSo, NgayTrong, NhapTheBhyt, TheBHYT, TraCuuBhyt, TrangThaiLichHen, TuyenDi } from './kieu-dat-lich'
 import type { CanhBaoThuoc, ChiTietPhieuCls, DayChiSo, DichVuCls, DongHoSoSucKhoe, HangChoCls, KetQuaThemNguoiThan, LanKham, LienKetChoLeTan, LuotChoKham, LuotDaKham, LuotKhamChiTiet, LuuHoSoBenhAn, NguoiThan, NhapKetQuaCls, TepKetQua, ThuocDanhMuc } from './kieu-kham'
-import type { ThongTinPhongKham } from './kieu-quan-tri'
+import type { DuongDi, SoDoMatBang, ThongTinPhongKham } from './kieu-quan-tri'
 import type { BienLai, DongBienLai, HinhThucThu, LuotChoTamThu } from './kieu-thanh-toan'
 
 export const apiDatLich = {
@@ -18,6 +18,11 @@ export const apiDatLich = {
     goi<{ ma_lk: number }>('/lich-hen', 'POST', b),
   lichHenCuaToi: () => goi<LichHen[]>('/lich-hen/cua-toi'),
   luotHomNay: () => goi<LuotHomNay[]>('/lich-hen/hom-nay'),
+  soDoPhongKham: () => goi<SoDoMatBang>('/so-do-phong-kham'),
+  chiDuongBenhNhan: (tu: number, den: number, tranh_cau_thang?: boolean) =>
+    goi<DuongDi>(`/so-do-phong-kham/chi-duong${query({ tu, den, tranh_cau_thang })}`),
+  tuyenDi: (maLk: number, tuy: { tiep_theo?: number; tu?: number; tranh_cau_thang?: boolean }) =>
+    goi<TuyenDi>(`/lich-hen/hom-nay/${maLk}/tuyen-di${query(tuy)}`),
   dsTangGoiSo: () => goi<ManHinhGoiSo['Tang'][]>('/man-hinh-goi-so/tang'),
   manHinhGoiSo: (tang: number, sau?: number) => goi<ManHinhGoiSo>(`/man-hinh-goi-so${query({ tang, sau })}`),
   manHinhGoiSoPhongCuaToi: (sau?: number) => goi<ManHinhGoiSo>(`/man-hinh-goi-so/phong-cua-toi${query({ sau })}`),
@@ -93,7 +98,6 @@ export const apiDatLich = {
 
   // Thu tạm thu cận lâm sàng
   dsChoTamThu: (tu_khoa?: string) => goi<LuotChoTamThu[]>(`/thu-ngan/tam-thu${query({ tu_khoa })}`),
-  soChoTamThu: () => goi<{ so_luong: number }>('/thu-ngan/tam-thu/so-cho'),
   tamThu: (b: { ma_lk: number; ma_pcd: number[]; hinh_thuc: HinhThucThu; tien_khach_dua?: number | null }) =>
     goi<BienLai>('/thu-ngan/tam-thu', 'POST', b),
   dsBienLai: (ngay?: string) => goi<DongBienLai[]>(`/thu-ngan/bien-lai${query({ ngay })}`),

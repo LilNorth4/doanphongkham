@@ -2,6 +2,7 @@ import { EditOutlined, PauseCircleOutlined, ReloadOutlined, SoundOutlined } from
 import { Alert, App, Badge, Button, Card, Flex, Result, Space, Tabs, Tag, Tooltip, Typography, type TableProps } from 'antd'
 import dayjs from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
+import { useTaiDinhKy } from '@/hooks/useTaiDinhKy'
 import BangThichUng from '@/components/BangThichUng'
 import { api, LoiApi, type HangChoCls as DuLieuHangCho, type PhieuChoCls, type PhieuDaXongCls } from '@/lib/api'
 import { SU_KIEN_SO_CLS, TRANG_THAI_LICH_HEN } from '@/lib/hangSo'
@@ -39,10 +40,7 @@ export default function HangChoCls() {
   }, [])
 
   useEffect(() => { tai() }, [tai])
-  useEffect(() => {
-    const id = setInterval(tai, 20_000)
-    return () => clearInterval(id)
-  }, [tai])
+  useTaiDinhKy(tai, 20_000)
 
   const batDau = async (p: PhieuChoCls) => {
     try {

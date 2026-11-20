@@ -8,6 +8,7 @@ import {
 import ONhapNgay from '@/components/ONhapNgay'
 import dayjs from 'dayjs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTaiDinhKy } from '@/hooks/useTaiDinhKy'
 import { useNavigate, useParams } from 'react-router-dom'
 import XemLanKham, { BangDonThuoc, DsGhiChu, DsKetQuaCls, ThongTinHoSo } from '@/components/XemLanKham'
 import { useManHinhNho } from '@/hooks/manHinh'
@@ -100,11 +101,7 @@ export default function KhamBenh() {
   }, [coGuiMoi, laBacSiDieuTri, maLk])
   // Bệnh nhân đang đi làm CLS: tự tải lại để thấy kết quả phòng CLS vừa trả
   const choCls = lk?.TrangThai === 'CHO_CLS'
-  useEffect(() => {
-    if (!choCls) return
-    const id = setInterval(() => tai(), 30_000)
-    return () => clearInterval(id)
-  }, [choCls, tai])
+  useTaiDinhKy(tai, 30_000, choCls)
   useEffect(() => {
     if (dangKham && duocKeDon && dsThuoc.length === 0) api.dsThuoc().then(setDsThuoc).catch(() => {})
   }, [dangKham, duocKeDon, dsThuoc.length])

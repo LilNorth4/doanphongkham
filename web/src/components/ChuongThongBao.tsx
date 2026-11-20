@@ -3,6 +3,7 @@ import { Badge, Button, Empty, Flex, Popover, Typography, theme } from 'antd'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import { useCallback, useEffect, useState } from 'react'
+import { useTaiDinhKy } from '@/hooks/useTaiDinhKy'
 import { useNavigate } from 'react-router-dom'
 import { api, type ThongBao } from '@/lib/api'
 import { usePhien } from '@/lib/auth'
@@ -22,11 +23,8 @@ export default function ChuongThongBao() {
     api.thongBao().then((r) => { setDs(r.ds); setChuaDoc(r.chua_doc) }).catch(() => {})
   }, [])
 
-  useEffect(() => {
-    tai()
-    const id = setInterval(tai, 30_000)
-    return () => clearInterval(id)
-  }, [tai])
+  useEffect(() => { tai() }, [tai])
+  useTaiDinhKy(tai, 30_000)
 
   const duongDan = (tb: ThongBao) => {
     const laBenhNhan = nguoiDung?.VaiTro === 'BENH_NHAN'

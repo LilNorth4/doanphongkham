@@ -1,0 +1,111 @@
+/* ---------- Thành phần antd theo mẫu ---------- */
+/* Nhãn trạng thái dạng viên thuốc, không viền */
+.ant-tag {
+  border: 0;
+  border-radius: 999px;
+  padding-inline: 9px;
+  font-weight: 600;
+}
+
+/* Nhãn trạng thái dùng đúng bảng màu nhãn của mẫu */
+.ant-tag.ant-tag-success {
+  background: #e6f4ec;
+  color: #1e5e3e;
+}
+
+.ant-tag.ant-tag-warning {
+  background: #fef3e2;
+  color: #8a3d06;
+}
+
+.ant-tag.ant-tag-error {
+  background: #fdecea;
+  color: #9b1c12;
+}
+
+.ant-tag.ant-tag-processing {
+  background: var(--chinh-nhat);
+  color: var(--chinh-dam);
+}
+
+.ant-card {
+  border-color: transparent;
+  box-shadow: var(--bong);
+}
+
+.ant-card.ant-card-hoverable {
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.ant-card.ant-card-hoverable:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--bong-noi);
+}
+
+.ant-card .ant-card-head {
+  border-bottom-color: var(--vien);
+}
+
+.ant-table-thead > tr > th {
+  font-size: 12px;
+  font-weight: 700 !important;
+  border-bottom-color: var(--vien) !important;
+}
+
+.ant-typography h4,
+h4.ant-typography {
+  font-weight: 700;
+}
+
+/* ---------- Hộp chọn ngân hàng VNPay ---------- */
+.luoi-ngan-hang {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.chon-ngan-hang {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 76px;
+  padding: 8px 6px;
+  border: 1px solid var(--vien);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--chu);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+
+.chon-ngan-hang img {
+  width: 72px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.chon-ngan-hang:hover {
+  border-color: var(--chinh);
+  transform: translateY(-1px);
+}
+
+.chon-ngan-hang:focus-visible {
+  outline: 2px solid var(--chinh);
+  outline-offset: 2px;
+}
+
+.chon-ngan-hang.dang-chon {
+  border-color: var(--chinh);
+  background: var(--chinh-nhat);
+  box-shadow: 0 0 0 1px var(--chinh) inset;
+  font-weight: 600;
+}

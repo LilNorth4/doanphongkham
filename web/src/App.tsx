@@ -16,6 +16,7 @@ const XacThucEmail = lazy(() => import('@/pages/xac-thuc/XacThucEmail'))
 // Bệnh nhân
 const DatLich = lazy(() => import('@/pages/benh-nhan/DatLich'))
 const LichHenCuaToi = lazy(() => import('@/pages/benh-nhan/LichHenCuaToi'))
+const SoDoPhongKham = lazy(() => import('@/pages/benh-nhan/SoDoPhongKham'))
 const HoSoSucKhoe = lazy(() => import('@/pages/benh-nhan/HoSoSucKhoe'))
 const NguoiThan = lazy(() => import('@/pages/benh-nhan/NguoiThan'))
 const HoaDonCuaToi = lazy(() => import('@/pages/benh-nhan/HoaDonCuaToi'))
@@ -65,7 +66,6 @@ const publicRoutes: RouteItem[] = [
   // VNPay đưa người dùng về đây (vnp_ReturnUrl = phongkham.dia-chi-web + /thanh-toan/vnpay). Không bắt đăng nhập:
   // người trả có thể dùng điện thoại chưa đăng nhập (quét mã QR thu ngân đưa); máy chủ kiểm chữ ký VNPay
   { path: '/thanh-toan/vnpay', element: <div style={{ maxWidth: 720, margin: '48px auto', padding: '0 16px' }}><KetQuaVNPay /></div> },
-  // Chế độ thử: đóng vai khách nhắn tin đặt lịch qua Zalo / Messenger
   { path: '/dang-nhap', element: <ChiKhach><DangNhap /></ChiKhach> },
   { path: '/dang-ky', element: <ChiKhach><DangKy /></ChiKhach> },
   { path: '/xac-thuc-email', element: <ChiKhach><XacThucEmail /></ChiKhach> },
@@ -78,6 +78,7 @@ const privateRoutes: RouteItem[] = [
   { path: '/ho-so', element: <HoSo /> },
   { path: '/dat-lich', element: <CanDangNhap quyen="LICH_HEN.DAT"><DatLich /></CanDangNhap> },
   { path: '/lich-hen-cua-toi', element: <CanDangNhap quyen="LICH_HEN.DAT"><LichHenCuaToi /></CanDangNhap> },
+  { path: '/so-do-phong-kham', element: <CanDangNhap quyen="LICH_HEN.DAT"><SoDoPhongKham /></CanDangNhap> },
   { path: '/ho-so-suc-khoe', element: <CanDangNhap quyen="HO_SO.XEM_CUA_MINH"><HoSoSucKhoe /></CanDangNhap> },
   { path: '/nguoi-than', element: <CanDangNhap quyen="LICH_HEN.DAT"><NguoiThan /></CanDangNhap> },
   { path: '/hoa-don', element: <CanDangNhap quyen="HO_SO.XEM_CUA_MINH"><HoaDonCuaToi /></CanDangNhap> },

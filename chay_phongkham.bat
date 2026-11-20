@@ -1,5 +1,5 @@
 @echo off
-rem Mo phong kham bang Docker (MySQL + backend + Nginx) tai http://localhost.
+rem Mo phong kham bang Docker (MySQL + backend + Apache) tai http://localhost.
 rem   chay_phongkham.bat            bat he thong (Docker Desktop chua chay thi tu mo) roi mo trinh duyet
 rem   chay_phongkham.bat /capnhat   build lai sau khi sua code (docker compose up -d --build)
 rem   chay_phongkham.bat /tat       tat cac container (du lieu van giu trong volume db_data)
