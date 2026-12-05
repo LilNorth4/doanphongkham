@@ -5,7 +5,7 @@ import type {
   TrangThaiPhieuCls, TrangThaiTaiKhoan, VaiTro, VaiTroNhanVien, KhoaBacSi, CamXuc, CotTieuChi, LoaiGopY, MucDoNghiemTrong, TrangThaiGopY,
 } from '@/lib/api'
 
-export const TEN_PHONG_KHAM = 'Azumedica'
+export const TEN_PHONG_KHAM = 'MediFlow'
 
 export const TEN_VAI_TRO: Record<VaiTro, string> = {
   BENH_NHAN: 'Bệnh nhân',
@@ -113,6 +113,8 @@ export const TRANG_THAI_LICH_HEN: Record<TrangThaiLichHen, { ten: string; mau: s
   HOAN_THANH: { ten: 'Hoàn thành', mau: 'green' },
   DA_HUY: { ten: 'Đã hủy', mau: 'default' },
   VANG_MAT: { ten: 'Vắng mặt', mau: 'red' },
+  // Đã đến nhưng hết ngày khám vẫn chưa xong: hệ thống tự đóng (không còn tính vào 3 lịch chưa hoàn thành)
+  KHONG_HOAN_TAT: { ten: 'Không hoàn tất', mau: 'volcano' },
 }
 
 // Lịch còn hiệu lực, tính vào giới hạn 3 lịch hẹn (BR03)

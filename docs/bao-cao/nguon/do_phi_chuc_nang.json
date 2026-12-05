@@ -1,0 +1,67 @@
+{
+  "ngay": "25/11/2026",
+  "may": {
+    "cpu": "12th Gen Intel(R) Core(TM) i5-12500H",
+    "luong": 16,
+    "ram_gb": 16,
+    "hdh": "Microsoft Windows 11 Pro",
+    "docker": "29.9.2"
+  },
+  "bam_mat_khau": {
+    "tong": 74,
+    "pbkdf2_100000": 74
+  },
+  "token": {
+    "luu_dang_ro": 0
+  },
+  "khoa_tai_khoan": {
+    "sai_5_lan": [
+      401,
+      401,
+      401,
+      401,
+      401
+    ],
+    "lan_6_dung_mat_khau": 403,
+    "khoa_den": "2026-11-25 18:24:48",
+    "sau_mo_khoa": 200
+  },
+  "thoi_gian": {
+    "Khung giờ trống (GET /api/dat-lich/khung-gio)": {
+      "p50": 0.01,
+      "p95": 0.026,
+      "max": 0.034
+    },
+    "Lịch hẹn của tôi (GET /api/lich-hen/cua-toi)": {
+      "p50": 0.012,
+      "p95": 0.032,
+      "max": 0.034
+    },
+    "Danh sách lịch hẹn lễ tân (GET /api/le-tan/lich-hen)": {
+      "p50": 0.026,
+      "p95": 0.04,
+      "max": 0.046
+    },
+    "Hàng chờ bác sĩ (GET /api/kham/hang-cho)": {
+      "p50": 0.007,
+      "p95": 0.025,
+      "max": 0.035
+    },
+    "Dashboard tổng quan (GET /api/thong-ke/tong-quan)": {
+      "p50": 0.01,
+      "p95": 0.02,
+      "max": 0.025
+    },
+    "Sơ đồ phòng khám (GET /api/so-do-phong-kham)": {
+      "p50": 0.009,
+      "p95": 0.03,
+      "max": 0.031
+    }
+  },
+  "cong": [
+    "backend 8080/tcp",
+    "db 127.0.0.1:3307->3306/tcp",
+    "ollama 127.0.0.1:11434->11434/tcp",
+    "web 0.0.0.0:80->80/tcp, [::]:80->80/tcp"
+  ]
+}

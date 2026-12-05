@@ -1,7 +1,7 @@
 import { AlertOutlined, CalendarOutlined, CloseOutlined, CreditCardOutlined, PhoneOutlined, PlusOutlined, RobotOutlined, SendOutlined } from '@ant-design/icons'
 import { Alert, App, Button, Flex, Input, Select, Skeleton, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, LoiApi, type GoiYTroLy, type HoiThoaiTroLy, type MucDoKhan, type TinNhanTroLy } from '@/lib/api'
 import { dangGhepChu } from '@/lib/boGo'
@@ -147,7 +147,56 @@ export default function KhungChatTroLy({ gon, onDong, luotGiaiThich }: Props) {
       .catch((e) => message.error(e instanceof LoiApi ? e.message : 'Không giải thích được kết quả lần khám'))
       .finally(() => { setDangGui(false); tai(luotGiaiThich.maBn) })
   }, [tai, luotGiaiThich, message])
-  useEffect(() => { cuoi.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }) }, [ht?.TinNhan.length, dangGui])
+  // Phần câu trả lời mô hình đang viết dở (hiện dần); xong thì thay bằng tin đã hoàn chỉnh
+  const [dangViet, setDangViet] = useState('')
+  const [dangTaiTinCu, setDangTaiTinCu] = useState(false)
+  const khungTin = () => cuoi.current?.parentElement ?? null
+
+  const cuocDangMo = ht ? `${ht.MaBN}-${ht.MaHT}` : null
+  // Theo tin cuối chứ không theo số tin: chèn tin cũ lên đầu thì không bị kéo xuống cuối
+  const tinCuoi = ht?.TinNhan.at(-1)?.MaTN
+  const daCuonToi = useRef<string | null>(null)
+  useEffect(() => {
+    const khung = khungTin()
+    if (!khung || !cuocDangMo) return
+    // Mở cuộc trò chuyện (lần đầu, đổi hồ sơ, cuộc mới): nhảy thẳng xuống cuối, không cuộn mượt qua cả lịch sử
+    if (daCuonToi.current !== cuocDangMo) {
+      daCuonToi.current = cuocDangMo
+      khung.scrollTop = khung.scrollHeight
+      return
+    }
+    cuoi.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
+  }, [cuocDangMo, tinCuoi, dangGui])
+  useEffect(() => {
+    // Chữ đang hiện dần: bám theo cuối khung nếu người dùng đang ở gần cuối (không giật khi họ cuộn lên đọc tin cũ)
+    const khung = khungTin()
+    if (khung && dangViet && khung.scrollHeight - khung.scrollTop - khung.clientHeight < 160) {
+      khung.scrollTop = khung.scrollHeight
+    }
+  }, [dangViet])
+
+  // Giữ nguyên chỗ đang đọc sau khi chèn tin cũ ở trên: bù phần chiều cao vừa thêm, trước khi trình duyệt vẽ
+  const caoTruocKhiMoThem = useRef<number | null>(null)
+  const tinDau = ht?.TinNhan[0]?.MaTN
+  useLayoutEffect(() => {
+    const khung = khungTin()
+    if (!khung || caoTruocKhiMoThem.current == null) return
+    khung.scrollTop += khung.scrollHeight - caoTruocKhiMoThem.current
+    caoTruocKhiMoThem.current = null
+  }, [tinDau])
+  const xemTinCu = async () => {
+    if (!ht?.MaHT || tinDau == null || dangTaiTinCu) return
+    setDangTaiTinCu(true)
+    try {
+      const r = await api.tinCuTroLy(ht.MaHT, tinDau)
+      caoTruocKhiMoThem.current = khungTin()?.scrollHeight ?? null
+      setHt((h) => h && { ...h, ConTinCu: r.ConTinCu, TinNhan: [...r.TinNhan, ...h.TinNhan] })
+    } catch (e) {
+      message.error(e instanceof LoiApi ? e.message : 'Không tải được tin nhắn cũ')
+    } finally {
+      setDangTaiTinCu(false)
+    }
+  }
 
   const gui = async (noiDung: string) => {
     const nd = noiDung.trim()
@@ -157,13 +206,14 @@ export default function KhungChatTroLy({ gon, onDong, luotGiaiThich }: Props) {
     setCau('')
     setDangGui(true)
     try {
-      const r = await api.guiTroLy(nd, maBn)
+      const r = await api.guiTroLyLuong(nd, maBn, (doan) => setDangViet((v) => v + doan))
       setHt((h) => h && { ...h, MaHT: r.MaHT, TinNhan: [...h.TinNhan, r.TinNhan] })
     } catch (e) {
       message.error(e instanceof LoiApi ? e.message : 'Không gửi được câu hỏi')
       setHt((h) => h && { ...h, TinNhan: h.TinNhan.filter((t) => t.MaTN !== tam.MaTN) })
       setCau(nd)
     } finally {
+      setDangViet('')
       setDangGui(false)
     }
   }
@@ -217,6 +267,11 @@ export default function KhungChatTroLy({ gon, onDong, luotGiaiThich }: Props) {
             </Flex>
           </Flex>
         )}
+        {ht.ConTinCu && (
+          <Button type="link" size="small" onClick={xemTinCu} loading={dangTaiTinCu} style={{ alignSelf: 'center' }}>
+            Xem tin cũ hơn
+          </Button>
+        )}
         {ht.TinNhan.map((t) => (
           <div key={t.MaTN} className={t.NguoiGui === 'NGUOI_DUNG' ? 'tro-ly-tin tro-ly-toi' : 'tro-ly-tin tro-ly-ban'}>
             {t.NguoiGui === 'NGUOI_DUNG' ? <div style={{ whiteSpace: 'pre-wrap' }}>{t.NoiDung}</div> : <DinhDang noiDung={t.NoiDung} />}
@@ -230,7 +285,10 @@ export default function KhungChatTroLy({ gon, onDong, luotGiaiThich }: Props) {
             <div className="tro-ly-gio">{dayjs(t.ThoiGian).format('HH:mm')}</div>
           </div>
         ))}
-        {dangGui && <div className="tro-ly-tin tro-ly-ban tro-ly-dang-go" aria-label="Trợ lý đang trả lời"><span /><span /><span /></div>}
+        {dangGui && (dangViet
+          // aria-busy: trình đọc màn hình chờ câu trả lời hoàn chỉnh mới đọc, không đọc từng mẩu chữ
+          ? <div className="tro-ly-tin tro-ly-ban" aria-busy="true"><DinhDang noiDung={dangViet} /></div>
+          : <div className="tro-ly-tin tro-ly-ban tro-ly-dang-go" aria-label="Trợ lý đang trả lời"><span /><span /><span /></div>)}
         <div ref={cuoi} />
       </div>
 

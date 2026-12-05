@@ -444,8 +444,8 @@ public class HoaDonService {
             throw new LoiNghiepVu("Lý do hủy tối đa 255 ký tự");
         }
         Map<String, Object> hd = tv.mot("""
-                SELECT MaHD, MaSoHoaDon, MaLK, TrangThai, ConPhaiThu, HinhThuc, MaThuNgan, TienKhachDua FROM HoaDon
-                WHERE MaHD = ? FOR UPDATE""", maHD);
+                SELECT MaHD, MaSoHoaDon, MaLK, TrangThai, ConPhaiThu, HinhThuc, MaThuNgan, TienKhachDua, NgayThanhToan
+                FROM HoaDon WHERE MaHD = ? FOR UPDATE""", maHD);
         if (hd == null) {
             throw new KhongTimThay("Không tìm thấy hóa đơn");
         }
@@ -464,10 +464,12 @@ public class HoaDonService {
                 throw new LoiNghiepVu("Hóa đơn thay thế (" + tien(phaiThuMoi) + ") lớn hơn số đã thu (" + tien(daThuCu)
                         + "), không hủy được");
             }
+            // Giữ ngày thanh toán gốc: tiền thu từ hôm đó, hủy vào ngày khác thì doanh thu theo ngày không bị dời sang
+            // ngày hủy (phần thừa hoàn lại ghi theo ngày chi trên phiếu hoàn tiền)
             tv.capNhat("""
                     UPDATE HoaDon SET TrangThai = 'DA_THANH_TOAN', HinhThuc = ?, MaThuNgan = ?, TienKhachDua = ?, NgayThanhToan = ?
                     WHERE MaHD = ?""", hd.get("HinhThuc"), hd.get("MaThuNgan") != null ? hd.get("MaThuNgan") : maNV,
-                    "TIEN_MAT".equals(hd.get("HinhThuc")) ? phaiThuMoi : null, dongHo.bayGio(), maMoi);
+                    "TIEN_MAT".equals(hd.get("HinhThuc")) ? phaiThuMoi : null, hd.get("NgayThanhToan"), maMoi);
             BigDecimal thua = daThuCu.subtract(phaiThuMoi);
             if (thua.signum() > 0) {
                 hoanTien.taoDeNghi(null, maHD, null, "HOA_DON_THAY_THE", "Hóa đơn thay thế " + moi.get("MaSoHoaDon"), thua, maTK);

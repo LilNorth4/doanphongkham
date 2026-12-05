@@ -99,6 +99,7 @@ class BaoCao:
         self.dem_bang = 0
         self.dau_chuong = True
         self.ds_hinh = []                  # (số hình, tên file, chú thích) để chép ra thư mục Sơ đồ
+        self.so_hieu = {}                  # 'H:tên-file' / 'B:mã' -> số, để giải {H:...} {B:...} trong văn bản
 
     # ---- chèn phần tử trước sectPr cuối
     def _them(self, el):
@@ -108,6 +109,14 @@ class BaoCao:
     def _p(self, style=None):
         p = self.d.add_paragraph(style=style)  # python-docx tự chèn trước sectPr
         return p
+
+    @staticmethod
+    def _van_xuoi(chu):
+        """Văn bản trong đoạn: không in đậm, bỏ số trích dẫn [n] và mã tham chiếu trong ngoặc (QT-01, UC5.3...)."""
+        chu = chu.replace('**', '')
+        chu = re.sub(r'\s?\[\d+(?:\s?[,–-]\s?\d+)*\]', '', chu)
+        chu = re.sub(r'\s?\((?:QT|UC|PCN|VĐ|CN|MH)[-\s]?[\dA-Z][^()]*\)', '', chu)
+        return chu
 
     def _chu_dinh_dang(self, p, chu):
         """**đậm** và *nghiêng* trong chuỗi."""
@@ -154,7 +163,7 @@ class BaoCao:
 
     # ---- văn bản
     def doan(self, chu):
-        self._chu_dinh_dang(self._p('0_TEXT_c1'), chu)
+        self._chu_dinh_dang(self._p('0_TEXT_c1'), self._van_xuoi(chu))
 
     def gach(self, ds):
         for chu in ds:
@@ -164,7 +173,7 @@ class BaoCao:
             pf.first_line_indent = Cm(-0.5)
             pf.space_before = Pt(2)
             pf.space_after = Pt(2)
-            self._chu_dinh_dang(p, '– ' + chu)
+            self._chu_dinh_dang(p, '– ' + self._van_xuoi(chu))
 
     def so_thu_tu(self, ds):
         for i, chu in enumerate(ds, 1):
@@ -174,7 +183,7 @@ class BaoCao:
             pf.first_line_indent = Cm(-0.6)
             pf.space_before = Pt(2)
             pf.space_after = Pt(2)
-            self._chu_dinh_dang(p, f'{i}. ' + chu)
+            self._chu_dinh_dang(p, f'{i}. ' + self._van_xuoi(chu))
 
     # ---- trang ngang cho hình rộng
     def _sect(self, ngang, giu_bat_dau):
@@ -230,12 +239,20 @@ class BaoCao:
         so = f'{self.chuong}.{self.dem_hinh}'
         self._p('4_Figures_c6').add_run(f'Hình {so}. {chu_thich}')
         self.ds_hinh.append((so, ten_file, chu_thich))
+        self.so_hieu['H:' + os.path.splitext(ten_file)[0].removeprefix('sd-').removeprefix('gd-')] = so
         return so
 
     # ---- bảng
-    def bang(self, chu_thich, cot, hang, ti_le=None, can_giua=()):
+    def _dang_ky_bang(self, ma):
         self.dem_bang += 1
         so = f'{self.chuong}.{self.dem_bang}'
+        if ma:
+            assert 'B:' + ma not in self.so_hieu, 'Trùng mã bảng ' + ma
+            self.so_hieu['B:' + ma] = so
+        return so
+
+    def bang(self, chu_thich, cot, hang, ti_le=None, can_giua=(), ma=None):
+        so = self._dang_ky_bang(ma)
         cap = self._p('5_Tables_c7')
         cap.paragraph_format.keep_with_next = True
         cap.add_run(f'Bảng {so}. {chu_thich}')
@@ -266,12 +283,6 @@ class BaoCao:
             for j, o in enumerate(r.cells):
                 o.width = Cm(rong[j] / 567)
                 tcpr = o._tc.get_or_add_tcPr()
-                if la_dau:
-                    shd = OxmlElement('w:shd')
-                    shd.set(qn('w:val'), 'clear')
-                    shd.set(qn('w:color'), 'auto')
-                    shd.set(qn('w:fill'), '92D050')
-                    tcpr.append(shd)
                 va = OxmlElement('w:vAlign')
                 va.set(qn('w:val'), 'center')
                 tcpr.append(va)
@@ -292,7 +303,7 @@ class BaoCao:
                         run.bold = True
                         run.font.size = Pt(13)
                     else:
-                        self._chu_dinh_dang(p, chu)
+                        self._chu_dinh_dang(p, re.sub(r'\s?\[\d+(?:\s?[,–-]\s?\d+)*\]', '', chu))
                         for run in p.runs:
                             run.font.size = Pt(13)
         # đoạn trống nhỏ sau bảng
@@ -301,10 +312,9 @@ class BaoCao:
         p.paragraph_format.line_spacing = 1.0
         return t
 
-    def dac_ta(self, chu_thich, dong):
+    def dac_ta(self, chu_thich, dong, ma=None):
         """Bảng đặc tả 2 cột không có hàng tiêu đề màu: dòng đầu là tên use case."""
-        self.dem_bang += 1
-        so = f'{self.chuong}.{self.dem_bang}'
+        so = self._dang_ky_bang(ma)
         cap = self._p('5_Tables_c7')
         cap.paragraph_format.keep_with_next = True
         cap.add_run(f'Bảng {so}. {chu_thich}')
@@ -379,6 +389,7 @@ class BaoCao:
                 else:
                     dat_chu(p, gia_tri)
         # trang lời cảm ơn: con[2] tiêu đề, con[3..6] đoạn, con[7] bảng chữ ký
+        self.tieu_de_cam_on = con[2]       # lời cam đoan chèn trước tiêu đề này
         doan = [e for e in con[3:7]]
         mau = doan[0]
         for chu in loi_cam_on['doan']:
@@ -401,7 +412,100 @@ class BaoCao:
                     dat_chu(trong, '')
                     p_sv.addnext(trong)
 
+    # ---- lời cam đoan, tiêu đề phụ, từ viết tắt, nhận xét GVHD
+    def _doan_giua(self, chu, dam=False, nghieng=False, co=13, sau=0):
+        p = self._p('0_TEXT_c1')
+        pf = p.paragraph_format
+        pf.first_line_indent = Cm(0)
+        pf.space_after = Pt(sau)
+        p.alignment = 1
+        r = p.add_run(chu)
+        r.bold, r.italic, r.font.size = dam, nghieng, Pt(co)
+        return p
+
+    def loi_cam_doan(self, ho_ten, nam):
+        """Trang lời cam đoan theo mẫu kiểm tra mức độ tương đồng của trường, đặt trước lời cảm ơn."""
+        bat_dau = len(self.than)
+        t = self.d.add_table(rows=1, cols=2)
+        for o, dong in zip(t.rows[0].cells, (('ĐẠI HỌC THÁI NGUYÊN', 'TRƯỜNG ĐẠI HỌC CÔNG NGHỆ', 'THÔNG TIN VÀ TRUYỀN THÔNG'),
+                                            ('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', 'Độc lập - Tự do - Hạnh phúc'))):
+            for k, chu in enumerate(dong):
+                p = o.paragraphs[0] if k == 0 else o.add_paragraph()
+                p.alignment = 1
+                r = p.add_run(chu)
+                r.bold = k > 0 or len(dong) == 2
+                r.font.size = Pt(12)
+        self._doan_giua('')
+        self._doan_giua('LỜI CAM ĐOAN', dam=True, co=14, sau=0)
+        self._doan_giua(f'(kèm theo Thông báo số: ……/TB-ĐH CNTT&TT ngày …… tháng …… năm {nam}', nghieng=True)
+        self._doan_giua('của Hiệu trưởng Trường ĐH CNTT&TT)', nghieng=True, sau=12)
+        for chu in ('Em xin cam đoan đã thực hiện việc kiểm tra mức độ tương đồng nội dung (ĐA/KLTN) qua phần mềm '
+                    'Turnitin một cách trung thực và đạt kết quả mức độ tương đồng ………… %. Bản đề tài (ĐA/KLTN) kiểm '
+                    'tra qua phần mềm là bản cứng đã nộp để bảo vệ trước hội đồng.',
+                    'Nếu sai em xin hoàn toàn chịu trách nhiệm.', 'Xin chân thành cảm ơn./.'):
+            self.doan(chu)
+        for chu, dam, nghieng in ((f'Thái Nguyên, ngày …… tháng …… năm {nam}', False, True),
+                                  ('TÁC GIẢ CỦA SẢN PHẨM', True, False), ('(Ký và ghi rõ họ tên)', False, True),
+                                  ('', False, False), ('', False, False), ('', False, False), (ho_ten, True, False)):
+            p = self._p('0_TEXT_c1')
+            p.paragraph_format.first_line_indent = Cm(0)
+            p.paragraph_format.left_indent = Cm(5.5)
+            p.alignment = 1
+            r = p.add_run(chu)
+            r.bold, r.italic = dam, nghieng
+        ngat = self._p()
+        ngat.add_run().add_break(WD_BREAK.PAGE)
+        moi = list(self.than)[bat_dau - 1:-1]
+        for e in moi:
+            self.tieu_de_cam_on.addprevious(e)
+
+    def tieu_de_phu(self, chu):
+        """Tiêu đề không đánh số, không vào mục lục (dùng trong MỞ ĐẦU, KẾT LUẬN)."""
+        p = self._p('0_TEXT_c1')
+        pf = p.paragraph_format
+        pf.first_line_indent = Cm(0)
+        pf.keep_with_next = True
+        pf.space_before = Pt(6)
+        p.add_run(chu).bold = True
+        return p
+
+    def tu_viet_tat(self, ds):
+        self.tieu_de_khong_so('DANH MỤC TỪ VIẾT TẮT')
+        self._bang_tho(['Từ viết tắt', 'Diễn giải'], sorted(ds, key=lambda x: x[0].upper()), [1.2, 4])
+
+    def nhan_xet_gvhd(self, nam):
+        self.tieu_de_khong_so('NHẬN XÉT CỦA GIÁO VIÊN HƯỚNG DẪN')
+        for _ in range(16):
+            p = self._p('0_TEXT_c1')
+            p.paragraph_format.first_line_indent = Cm(0)
+            p.add_run('.' * 118)
+        for chu, dam, nghieng in ((f'Thái Nguyên, ngày …… tháng …… năm {nam}', False, True),
+                                  ('GIÁO VIÊN HƯỚNG DẪN', True, False), ('(Ký và ghi rõ họ tên)', False, True)):
+            p = self._p('0_TEXT_c1')
+            p.paragraph_format.first_line_indent = Cm(0)
+            p.paragraph_format.left_indent = Cm(5.5)
+            p.alignment = 1
+            r = p.add_run(chu)
+            r.bold, r.italic = dam, nghieng
+
+    def _giai_tham_chieu(self):
+        """Thay {H:tên-hình} -> 'Hình x.y', {B:mã} -> 'Bảng x.y' trong mọi run (văn bản và bảng)."""
+        thieu = set()
+
+        def thay(m):
+            khoa = m.group(1) + ':' + m.group(2)
+            if khoa not in self.so_hieu:
+                thieu.add(khoa)
+                return m.group(0)
+            return ('Hình ' if m.group(1) == 'H' else 'Bảng ') + self.so_hieu[khoa]
+        for t in self.than.iter(qn('w:t')):
+            if t.text and '{' in t.text:
+                t.text = re.sub(r'\{([HB]):([\w.-]+)\}', thay, t.text)
+        if thieu:
+            raise SystemExit('Tham chiếu chưa có hình/bảng: ' + ', '.join(sorted(thieu)))
+
     def luu(self):
+        self._giai_tham_chieu()
         if getattr(self, 'da_xoay', False):
             pg = self.sect_cuoi.find(qn('w:pgNumType'))
             if pg is not None and pg.get(qn('w:start')) is not None:
@@ -423,7 +527,8 @@ LOAI_HINH = (  # (tiền tố tên file, thư mục con)
     ('sd-trien-khai', '3. Kiến trúc và triển khai'),
     ('sd-lop', '4. Lớp và cơ sở dữ liệu'),
     ('sd-erd', '4. Lớp và cơ sở dữ liệu'),
-    ('sd-tt', '5. Tuần tự'),
+    ('sd-tt', '5. Tuần tự và trạng thái'),
+    ('sd-trang-thai', '5. Tuần tự và trạng thái'),
     ('gd-', '6. Giao diện'),
 )
 

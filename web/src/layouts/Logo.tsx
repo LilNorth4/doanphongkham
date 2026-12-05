@@ -19,7 +19,7 @@ export default function Logo({ phu, lon, den, onClick }: Props) {
         </svg>
       </span>
       <span className="logo-chu">
-        <strong style={{ fontSize: lon ? 17 : 15 }}>{lon ? TEN_PHONG_KHAM : 'Azumedica'}</strong>
+        <strong style={{ fontSize: lon ? 17 : 15 }}>{TEN_PHONG_KHAM}</strong>
         {phu && <small>{phu}</small>}
       </span>
     </>

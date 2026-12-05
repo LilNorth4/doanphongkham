@@ -4,7 +4,8 @@
 -- muon doi cau truc thi them file moi V4__..., V5__...
 -- Ban gop (11/2026): V1 gom ca cac thay doi V4-V39 cu (MoMo, VNPay, hoan tien, BHYT 15 ky tu, nguoi than,
 -- danh gia tu do, tro ly suc khoe, gop vai tro bac si, goi so, dang nhap Google, Zalo/Messenger, xin nghi / doi ca,
--- chan doan so bo, gui SMS, ten phong kham Azumedica...). Chi con 3 file: V1 bang + danh muc, V2 du lieu thu
+-- chan doan so bo, gui SMS...). Ban gop (12/2026) them V4-V7: bo dat lich qua tin nhan, trang thai KHONG_HOAN_TAT,
+-- doi ten phong kham sang MediFlow, 90 ho so benh nhan tai quay. Chi con 3 file: V1 bang + danh muc, V2 du lieu thu
 -- (db/demo), V3 trigger.
 -- Thiet ke theo tai lieu "He thong quan ly phong kham" (Chuong 2: 14 goi chuc nang, BR01-BR27)
 -- =====================================================
@@ -473,7 +474,7 @@ CREATE TABLE LuotKham (
   LyDoKham    VARCHAR(500),
   TrieuChungSoBo VARCHAR(500),
   TrangThai   ENUM('CHO_XAC_NHAN','DA_XAC_NHAN','DA_CHECK_IN','DANG_KHAM','CHO_CLS',
-                   'DA_CO_KET_QUA','HOAN_THANH','DA_HUY','VANG_MAT') NOT NULL DEFAULT 'CHO_XAC_NHAN',
+                   'DA_CO_KET_QUA','HOAN_THANH','DA_HUY','VANG_MAT','KHONG_HOAN_TAT') NOT NULL DEFAULT 'CHO_XAC_NHAN',
   SoLanDoi    TINYINT NOT NULL DEFAULT 0,        -- BR04: toi da 2 lan
   MaNguoiTao  INT NULL,                          -- tai khoan tao (benh nhan hoac le tan)
   MaNguoiDuyet INT NULL,
@@ -1248,10 +1249,10 @@ INSERT INTO VaiTroNhomChucNang (MaVaiTro, NhomChucNang) SELECT DISTINCT 7, NhomC
 INSERT INTO VaiTroQuyen (MaVaiTro, MaQuyen) SELECT 7, MaQuyen FROM Quyen;
 
 INSERT INTO ThongTinPhongKham (Id, TenPhongKham, GioiThieu, DiaChi, GioLamViec, Hotline, Email, MaNganHang, SoTaiKhoan, TenTaiKhoan) VALUES
-  (1, 'Azumedica',
+  (1, 'MediFlow',
    'Phòng khám đa khoa với các chuyên khoa Nội, Nhi, Tai Mũi Họng, Da liễu, Tiêu hóa; có xét nghiệm, X-quang, siêu âm và nội soi.',
    '238 đường Việt Bắc, P. Phan Đình Phùng, TP. Thái Nguyên', 'Thứ 2 - Thứ 7: 7h00-11h30, 13h30-17h00',
-   '0867871340', 'phongkhamvietbac@gmail.com', '970436', '0041000123456', 'AZUMEDICA');
+   '0867871340', 'phongkhamvietbac@gmail.com', '970436', '0041000123456', 'MEDIFLOW');
 
 -- Gia kham sat thuc te phong kham da khoa tu nhan o Thai Nguyen (benh nhan tu tra):
 -- kham thuong 120.000 d, chuyen khoa can dung cu soi / chuyen sau 150.000 d.

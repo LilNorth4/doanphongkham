@@ -1,4 +1,4 @@
-import { DatePicker, Flex, Segmented } from 'antd'
+import { DatePicker, Flex, Segmented, Select } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useState } from 'react'
 import { useManHinhNho } from '@/hooks/manHinh'
@@ -53,9 +53,11 @@ export default function BoLocThoiGian({ macDinh, onChange }: { macDinh: CheDoLoc
 
   return (
     <Flex wrap gap={8} align="center" style={{ maxWidth: '100%' }}>
-      <div style={{ maxWidth: '100%', overflowX: 'auto' }}>
-        <Segmented<CheDoLoc> value={cheDo} onChange={doiCheDo} options={LUA_CHON} aria-label="Lọc theo thời gian" />
-      </div>
+      {/* Màn hình hẹp: 6 lựa chọn không vừa một hàng, dùng danh sách thả xuống thay vì để khuất bên phải */}
+      {nho
+        ? <Select<CheDoLoc> value={cheDo} onChange={doiCheDo} options={LUA_CHON} style={{ width: '100%' }}
+            aria-label="Lọc theo thời gian" />
+        : <Segmented<CheDoLoc> value={cheDo} onChange={doiCheDo} options={LUA_CHON} aria-label="Lọc theo thời gian" />}
       {cheDo === 'TUY_CHON' && (
         <DatePicker.RangePicker value={tuyChon} format="DD/MM/YYYY" placeholder={['Từ ngày', 'Đến ngày']}
           style={{ width: nho ? '100%' : 260 }}

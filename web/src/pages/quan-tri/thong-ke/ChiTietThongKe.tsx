@@ -175,7 +175,7 @@ export function ChiTietLuot({ maLk, onClose }: { maLk: number | null; onClose: (
       .catch((e) => { message.error(e instanceof LoiApi ? e.message : 'Không tải được lượt khám'); dong.current() })
   }, [maLk, message])
 
-  const coHoSo = !!ct && (ct.ChanDoan != null || ['DANG_KHAM', 'CHO_CLS', 'DA_CO_KET_QUA', 'HOAN_THANH'].includes(ct.TrangThai))
+  const coHoSo = !!ct && (ct.ChanDoan != null || ['DANG_KHAM', 'CHO_CLS', 'DA_CO_KET_QUA', 'HOAN_THANH', 'KHONG_HOAN_TAT'].includes(ct.TrangThai))
   const xemHoSo = coHoSo && !!nguoiDung?.Quyen.includes('KHAM.XEM')
 
   return (

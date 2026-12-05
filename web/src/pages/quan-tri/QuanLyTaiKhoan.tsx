@@ -334,7 +334,7 @@ export default function QuanLyTaiKhoan() {
             </Col>
             <Col xs={24} sm={12}>
               <Form.Item name="email" label="Email" rules={[quyTac.batBuoc('email'), quyTac.email]}>
-                <Input placeholder="ten@azumedica.vn" />
+                <Input placeholder="ten@mediflow.vn" />
               </Form.Item>
             </Col>
             <Col xs={24} sm={12}>

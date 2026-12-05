@@ -1,26 +1,27 @@
 import { CloseOutlined, RobotOutlined } from '@ant-design/icons'
 import { Drawer } from 'antd'
 import { useEffect, useState } from 'react'
-import { useLocation } from 'react-router-dom'
 import KhungChatTroLy from '@/components/KhungChatTroLy'
 import { useManHinhNho } from '@/hooks/manHinh'
-
-/**
- * Trang không hiện bong bóng: chỉ chính trang trợ lý (đã là khung chat). Trang có thanh nút dính đáy màn hình điện thoại
- * (VD đặt lịch) vẫn hiện, bong bóng tự nâng lên trên thanh đó (CSS .thanh-duoi-mobile).
- */
-const AN_O = ['/tro-ly']
+import { ngheMoTroLy, type LuotGiaiThich } from '@/lib/troLy'
 
 /**
  * Bong bóng chat trợ lý sức khỏe ở góc phải dưới mọi trang của bệnh nhân. Bấm mở khung chat gọn (máy tính) hoặc toàn màn
- * hình (điện thoại). Khung chat chỉ tải khi mở lần đầu và giữ nguyên khi chuyển trang; nội dung lưu ở máy chủ nên khớp với
- * trang /tro-ly.
+ * hình (điện thoại). Khung chat chỉ tải khi mở lần đầu và giữ nguyên khi chuyển trang; nội dung lưu ở máy chủ.
+ * Trợ lý chỉ có dạng bong bóng: trang khác mở bằng moTroLy() (VD "Hỏi AI về kết quả này" truyền lần khám cần giải thích).
+ * Trang có thanh nút dính đáy màn hình điện thoại (VD đặt lịch), bong bóng tự nâng lên trên thanh đó (.thanh-duoi-mobile).
  */
 export default function BongBongTroLy() {
   const nho = useManHinhNho()
-  const { pathname } = useLocation()
   const [mo, setMo] = useState(false)
   const [daMo, setDaMo] = useState(false)
+  // Mỗi yêu cầu giải thích một lần khám tạo lại khung chat (khóa mới) để gửi đúng một yêu cầu giải thích
+  const [luot, setLuot] = useState<{ khoa: number; giaiThich?: LuotGiaiThich }>({ khoa: 0 })
+
+  useEffect(() => ngheMoTroLy((l) => {
+    if (l) setLuot((cu) => ({ khoa: cu.khoa + 1, giaiThich: l }))
+    setMo(true)
+  }), [])
 
   useEffect(() => {
     if (mo) setDaMo(true)
@@ -34,9 +35,9 @@ export default function BongBongTroLy() {
     return () => window.removeEventListener('keydown', phim)
   }, [mo, nho])
 
-  if (AN_O.some((p) => pathname.startsWith(p))) return null
-
-  const khung = daMo && <KhungChatTroLy gon onDong={() => setMo(false)} />
+  const khung = daMo && (
+    <KhungChatTroLy key={luot.khoa} gon onDong={() => setMo(false)} luotGiaiThich={luot.giaiThich} />
+  )
   return (
     <>
       {nho ? (

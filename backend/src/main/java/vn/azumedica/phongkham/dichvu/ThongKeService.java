@@ -25,7 +25,8 @@ import vn.azumedica.phongkham.chung.TruyVan;
 public class ThongKeService {
 
     /** Lượt khám bệnh nhân đã đến (đã check-in trở đi, trừ hủy / vắng). */
-    private static final List<String> DA_DEN = List.of("DA_CHECK_IN", "DANG_KHAM", "CHO_CLS", "DA_CO_KET_QUA", "HOAN_THANH");
+    private static final List<String> DA_DEN = List.of("DA_CHECK_IN", "DANG_KHAM", "CHO_CLS", "DA_CO_KET_QUA", "HOAN_THANH",
+            "KHONG_HOAN_TAT");
     public static final List<String> LOAI = List.of("LUOT_KHAM", "DOANH_THU", "HUY_VANG", "HIEU_SUAT", "THOI_GIAN_CHO",
             "GIO_DONG_KHACH");
     /** Giờ làm việc của phòng khám: biểu đồ giờ luôn đủ các mốc này dù không có lượt nào. */

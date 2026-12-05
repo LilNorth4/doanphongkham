@@ -28,10 +28,10 @@ BEGIN
   IF NEW.TrangThai <> OLD.TrangThai AND NOT (
        (OLD.TrangThai = 'CHO_XAC_NHAN'  AND NEW.TrangThai IN ('DA_XAC_NHAN','DA_HUY'))
     OR (OLD.TrangThai = 'DA_XAC_NHAN'   AND NEW.TrangThai IN ('CHO_XAC_NHAN','DA_CHECK_IN','DA_HUY','VANG_MAT'))
-    OR (OLD.TrangThai = 'DA_CHECK_IN'   AND NEW.TrangThai = 'DANG_KHAM')
-    OR (OLD.TrangThai = 'DANG_KHAM'     AND NEW.TrangThai IN ('CHO_CLS','HOAN_THANH'))
-    OR (OLD.TrangThai = 'CHO_CLS'       AND NEW.TrangThai = 'DA_CO_KET_QUA')
-    OR (OLD.TrangThai = 'DA_CO_KET_QUA' AND NEW.TrangThai = 'DANG_KHAM')) THEN
+    OR (OLD.TrangThai = 'DA_CHECK_IN'   AND NEW.TrangThai IN ('DANG_KHAM','KHONG_HOAN_TAT'))
+    OR (OLD.TrangThai = 'DANG_KHAM'     AND NEW.TrangThai IN ('CHO_CLS','HOAN_THANH','KHONG_HOAN_TAT'))
+    OR (OLD.TrangThai = 'CHO_CLS'       AND NEW.TrangThai IN ('DA_CO_KET_QUA','KHONG_HOAN_TAT'))
+    OR (OLD.TrangThai = 'DA_CO_KET_QUA' AND NEW.TrangThai IN ('DANG_KHAM','KHONG_HOAN_TAT'))) THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Chuyen trang thai luot kham khong hop le';
   END IF;
 END$$

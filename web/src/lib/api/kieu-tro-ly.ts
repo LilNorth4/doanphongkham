@@ -34,6 +34,8 @@ export interface HoiThoaiTroLy {
   MoHinh: string | null
   HoSo: { MaBN: number; Ten: string }[]
   TinNhan: TinNhanTroLy[]
+  /** Còn tin cũ hơn chưa tải (mỗi lần mở chỉ tải trang tin gần nhất) */
+  ConTinCu: boolean
 }
 
 export type ChuDeKienThuc = 'TRIEU_CHUNG' | 'SO_CUU' | 'BENH' | 'XET_NGHIEM' | 'CHAM_SOC' | 'PHONG_KHAM'

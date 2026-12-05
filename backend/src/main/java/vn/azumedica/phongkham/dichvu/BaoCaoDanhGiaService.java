@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -73,10 +74,13 @@ public class BaoCaoDanhGiaService {
     /**
      * Không dùng transaction chung: mỗi đánh giá, phiếu ghi kết quả ngay khi phân tích xong, không giữ khóa CSDL trong
      * lúc chờ AI (mỗi lượt gọi mô hình trên máy chủ có thể mất vài chục giây). nganSach null là không giới hạn.
+     * AI lỗi hoặc quá hạn một lần (VD Ollama đang nạp mô hình) thì phần còn lại của lượt này dùng luật từ khóa luôn,
+     * không chờ AI từng bản ghi: một lần treo không ngốn hết thời gian của cả lượt.
      */
     private KetQuaPhanTich phanTich(Duration nganSach) {
         LocalDateTime han = nganSach == null ? null : LocalDateTime.now().plus(nganSach);
         int n = 0;
+        boolean aiHong = false;
         for (Map<String, Object> d : tv.ds("SELECT * FROM DanhGia WHERE TrangThaiPhanTich = 'CHUA_PHAN_TICH' ORDER BY ThoiGian DESC")) {
             if (han != null && LocalDateTime.now().isAfter(han)) {
                 break;
@@ -91,11 +95,13 @@ public class BaoCaoDanhGiaService {
                 }
             });
             Double tb = sao.isEmpty() ? null : sao.stream().mapToInt(Integer::intValue).average().orElse(3);
-            String vb = String.join(". ", chuoi(d.get("NhanXetBacSi")), chuoi(d.get("NhanXetDichVu"))).strip();
+            String vb = java.util.stream.Stream.of(chuoi(d.get("NhanXetBacSi")).strip(), chuoi(d.get("NhanXetDichVu")).strip())
+                    .filter(s -> !s.isEmpty()).collect(java.util.stream.Collectors.joining(". "));
             // Chỉ chấm sao, không viết nhận xét: số sao đã đủ, không cần gọi AI
-            PhanTichCamXuc.KetQua kq = ai.phanTich(d.get("MaLK") == null ? "Đánh giá tự do" : "Đánh giá sau khám", vb, tb,
-                            conLai(han))
-                    .orElseGet(() -> PhanTichCamXuc.phanTich(vb, tb, null));
+            Optional<PhanTichCamXuc.KetQua> tuAI = aiHong || vb.isEmpty() ? Optional.empty()
+                    : ai.phanTich(d.get("MaLK") == null ? "Đánh giá tự do" : "Đánh giá sau khám", vb, tb, conLai(han));
+            aiHong = aiHong || (!vb.isEmpty() && tuAI.isEmpty());
+            PhanTichCamXuc.KetQua kq = tuAI.orElseGet(() -> PhanTichCamXuc.phanTich(vb, tb, null));
             List<String> chuDe = new ArrayList<>(kq.chuDe());
             // Tiêu chí bị chấm thấp (≤ 2) hoặc rất cao (5) cũng là chủ đề được nhắc tới
             themChuDeTheoDiem(d, chuDe);
@@ -108,9 +114,10 @@ public class BaoCaoDanhGiaService {
                 break;
             }
             String vb = g.get("ChuDe") + ". " + g.get("NoiDung");
-            PhanTichCamXuc.KetQua kq = ai.phanTich("KHIEU_NAI".equals(g.get("Loai")) ? "Khiếu nại" : "Góp ý", vb, null,
-                            conLai(han))
-                    .orElseGet(() -> PhanTichCamXuc.phanTich(vb, null, "KHIEU_NAI".equals(g.get("Loai")) ? "TIEU_CUC" : null));
+            Optional<PhanTichCamXuc.KetQua> tuAI = aiHong ? Optional.empty()
+                    : ai.phanTich("KHIEU_NAI".equals(g.get("Loai")) ? "Khiếu nại" : "Góp ý", vb, null, conLai(han));
+            aiHong = aiHong || tuAI.isEmpty();
+            PhanTichCamXuc.KetQua kq = tuAI.orElseGet(() -> PhanTichCamXuc.phanTich(vb, null, "KHIEU_NAI".equals(g.get("Loai")) ? "TIEU_CUC" : null));
             tx.executeWithoutResult(t -> luuGopY(g, kq));
             n++;
         }

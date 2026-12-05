@@ -108,6 +108,7 @@ public class TacVuThuController {
         IntSupplier tacVu = switch (ten) {
             case "tu-huy-lich-chua-duyet" -> datLich::tuDongHuyChuaDuyet;
             case "tu-dong-vang-mat" -> datLich::tuDongVangMat;
+            case "tu-dong-khong-hoan-tat" -> datLich::tuDongKhongHoanTat;
             case "tu-dong-dong-gop-y" -> gopY::tuDongDong;
             case "moi-danh-gia" -> danhGia::guiLoiMoi;
             default -> throw new KhongTimThay("Không có tác vụ " + ten);

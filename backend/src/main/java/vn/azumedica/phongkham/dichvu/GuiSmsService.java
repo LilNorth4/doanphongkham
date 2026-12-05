@@ -208,7 +208,7 @@ public class GuiSmsService {
         String s = Normalizer.normalize(noiDung == null ? "" : noiDung, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "").replace('đ', 'd').replace('Đ', 'D')
                 .replace("_", "").replaceAll("\\s+", " ").strip();
-        s = "Azumedica: " + s;
+        s = "MediFlow: " + s;
         return s.length() > DO_DAI_TOI_DA ? s.substring(0, DO_DAI_TOI_DA - 3) + "..." : s;
     }
 

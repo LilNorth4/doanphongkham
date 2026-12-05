@@ -3,7 +3,7 @@ import type { DuongDi, SoDoMatBang } from './kieu-quan-tri'
 
 // ---------- Đặt lịch ----------
 export type TrangThaiLichHen = 'CHO_XAC_NHAN' | 'DA_XAC_NHAN' | 'DA_CHECK_IN' | 'DANG_KHAM' | 'CHO_CLS'
-  | 'DA_CO_KET_QUA' | 'HOAN_THANH' | 'DA_HUY' | 'VANG_MAT'
+  | 'DA_CO_KET_QUA' | 'HOAN_THANH' | 'DA_HUY' | 'VANG_MAT' | 'KHONG_HOAN_TAT'
 export type KenhDat = 'UNG_DUNG' | 'WEB' | 'DIEN_THOAI' | 'TIN_NHAN' | 'TAI_QUAY'
 
 export interface BacSi {

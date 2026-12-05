@@ -215,6 +215,11 @@
 }
 
 @media (max-width: 767px) {
+  /* Điện thoại: ảnh thấp hơn để thấy được 2–3 chuyên khoa trên một màn hình, đỡ phải cuộn */
+  .the-anh {
+    height: 96px;
+  }
+
   .banner {
     min-height: 0;
   }

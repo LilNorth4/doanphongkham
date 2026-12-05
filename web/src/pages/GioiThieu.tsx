@@ -143,7 +143,7 @@ export default function GioiThieu() {
               </svg>
             </span>
             <span>
-              <strong>AZUMEDICA</strong>
+              <strong>MEDIFLOW</strong>
               <small>Khám chữa bệnh tận tâm</small>
             </span>
           </a>

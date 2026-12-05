@@ -35,7 +35,7 @@ public class PhanTichAI {
     private static final List<String> MUC_DO = List.of("THAP", "TRUNG_BINH", "CAO");
 
     private static final String HUONG_DAN = """
-            Bạn phân loại nhận xét của bệnh nhân gửi Azumedica để quản trị viên tổng hợp báo cáo.
+            Bạn phân loại nhận xét của bệnh nhân gửi MediFlow để quản trị viên tổng hợp báo cáo.
             Trả về đúng một đối tượng JSON, không kèm chữ nào khác:
             {"ly_do": "một câu ngắn: bệnh nhân khen hay chê điều gì",
              "cam_xuc": "TICH_CUC" | "TRUNG_TINH" | "TIEU_CUC",

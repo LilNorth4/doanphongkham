@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -28,8 +29,12 @@ import tools.jackson.databind.ObjectMapper;
 public class Ollama {
 
     private static final Duration KIEM_TRA_LAI = Duration.ofSeconds(60);
-    /** Cửa sổ ngữ cảnh dùng chung cho mọi lời gọi: đổi num_ctx giữa các lời gọi buộc Ollama nạp lại mô hình (chậm). */
-    static final int SO_TOKEN_NGU_CANH = 8192;
+    /**
+     * Cửa sổ ngữ cảnh dùng chung cho mọi lời gọi: đổi num_ctx giữa các lời gọi buộc Ollama nạp lại mô hình (chậm).
+     * 4096 để Qwen2.5 7B nằm trọn trong card 6 GB (8192 thì 7% phải chạy bằng CPU, chậm hơn khoảng 35%); lời nhắc dài
+     * nhất của trợ lý (hướng dẫn + 4 đoạn tài liệu + 2 lượt hỏi đáp) khoảng 3.500 token. Khớp OLLAMA_CONTEXT_LENGTH.
+     */
+    static final int SO_TOKEN_NGU_CANH = 4096;
 
     private final ObjectMapper json;
     private final String url;
@@ -125,18 +130,27 @@ public class Ollama {
 
     /** Trò chuyện một lượt (không dùng công cụ); tinNhan theo dạng {role, content}. Lỗi hoặc rỗng thì Optional rỗng. */
     public Optional<String> troChuyen(List<Map<String, String>> tinNhan) {
+        return troChuyen(tinNhan, null);
+    }
+
+    private static final Duration CHO_TRA_LOI = Duration.ofSeconds(150);
+
+    /**
+     * Như trên; moiDoan khác null thì nhận từng đoạn chữ ngay khi mô hình viết ra (stream), để giao diện hiện dần thay vì
+     * chờ cả câu trả lời. Kết quả trả về vẫn là toàn văn.
+     */
+    public Optional<String> troChuyen(List<Map<String, String>> tinNhan, Consumer<String> moiDoan) {
         if (url.isEmpty()) {
             return Optional.empty();
         }
+        // Nhiệt độ thấp: trả lời bám tài liệu, ít bịa
+        Map<String, Object> yeuCau = Map.of("model", moHinh, "messages", tinNhan, "stream", moiDoan != null,
+                "keep_alive", "30m", "options", Map.of("temperature", 0.2, "num_ctx", SO_TOKEN_NGU_CANH));
         try {
-            String kq = gui("POST", "/api/chat", Map.of(
-                    "model", moHinh,
-                    "messages", tinNhan,
-                    "stream", false,
-                    "keep_alive", "30m",
-                    // Nhiệt độ thấp: trả lời bám tài liệu, ít bịa
-                    "options", Map.of("temperature", 0.2, "num_ctx", SO_TOKEN_NGU_CANH)), Duration.ofSeconds(150));
-            String text = json.readTree(kq).path("message").path("content").asString("").strip();
+            String text = moiDoan == null
+                    ? json.readTree(gui("POST", "/api/chat", yeuCau, CHO_TRA_LOI)).path("message").path("content").asString("")
+                    : guiTungDoan(yeuCau, moiDoan);
+            text = text.strip();
             return text.isEmpty() ? Optional.empty() : Optional.of(text);
         } catch (IOException | RuntimeException e) {
             log.warn("Ollama trả lời lỗi: {}", e.getMessage());
@@ -195,6 +209,32 @@ public class Ollama {
             log.warn("Nạp sẵn mô hình lỗi: {}", e.getMessage());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    /** Ollama trả mỗi dòng một đối tượng JSON {message:{content}, done}; chuyển từng đoạn cho moiDoan, ghép thành toàn văn. */
+    private String guiTungDoan(Map<String, Object> yeuCau, Consumer<String> moiDoan) throws IOException, InterruptedException {
+        HttpRequest req = HttpRequest.newBuilder(URI.create(url + "/api/chat")).timeout(CHO_TRA_LOI)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(yeuCau))).build();
+        HttpResponse<java.util.stream.Stream<String>> r = http.send(req, HttpResponse.BodyHandlers.ofLines());
+        try (java.util.stream.Stream<String> dong = r.body()) {
+            if (r.statusCode() / 100 != 2) {
+                throw new IOException("HTTP " + r.statusCode());
+            }
+            StringBuilder toanVan = new StringBuilder();
+            dong.filter(d -> !d.isBlank()).forEach(d -> {
+                JsonNode n = json.readTree(d);
+                if (n.hasNonNull("error")) {
+                    throw new IllegalStateException(n.path("error").asString());
+                }
+                String doan = n.path("message").path("content").asString("");
+                if (!doan.isEmpty()) {
+                    toanVan.append(doan);
+                    moiDoan.accept(doan);
+                }
+            });
+            return toanVan.toString();
         }
     }
 

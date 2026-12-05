@@ -11,7 +11,7 @@ interface Props {
   tieuDe: string
   moTa?: ReactNode
   rong?: boolean // biểu mẫu nhiều trường (đăng ký) cần khung rộng hơn
-  /** Giao diện riêng trang đăng nhập: thương hiệu Azumedica Care, nền ảnh phối cảnh phòng khám, ô nhập theo bộ màu mới */
+  /** Giao diện riêng trang đăng nhập: thương hiệu MediFlow, nền ảnh phối cảnh phòng khám, ô nhập theo bộ màu mới */
   dangNhap?: boolean
   children: ReactNode
 }
@@ -49,15 +49,15 @@ function LogoThe() {
         </svg>
       </span>
       <span className="auth-logo-dong1">Phòng khám đa khoa</span>
-      <span className="auth-logo-dong2">Azumedica</span>
+      <span className="auth-logo-dong2">MediFlow</span>
     </Link>
   )
 }
 
-/** Logo thương hiệu trang đăng nhập: dấu cộng xanh ôm vòng cung cyan, tên Azumedica Care. */
+/** Logo thương hiệu trang đăng nhập: dấu cộng xanh ôm vòng cung cyan, tên MediFlow. */
 function LogoThuongHieu() {
   return (
-    <Link to="/gioi-thieu" className="dn-logo" aria-label="Azumedica Care - về trang giới thiệu">
+    <Link to="/gioi-thieu" className="dn-logo" aria-label="MediFlow - về trang giới thiệu">
       <svg className="dn-logo-hinh" width="52" height="52" viewBox="0 0 52 52" aria-hidden>
         <defs>
           <linearGradient id="dn-cong" x1="0" y1="0" x2="1" y2="1">
@@ -73,7 +73,7 @@ function LogoThuongHieu() {
         <path d="M5 33c6 12 26 16 40 4" fill="none" stroke="url(#dn-cung)" strokeWidth="4.5" strokeLinecap="round" />
       </svg>
       <span className="dn-logo-chu">
-        <span className="dn-logo-ten">Azumedica <b>Care</b></span>
+        <span className="dn-logo-ten">Medi<b>Flow</b></span>
         <span className="dn-logo-phu">Phòng khám Đa khoa</span>
       </span>
     </Link>

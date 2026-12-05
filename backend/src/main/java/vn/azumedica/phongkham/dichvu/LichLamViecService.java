@@ -38,7 +38,7 @@ public class LichLamViecService {
     static final int SO_NGAY_TOI_DA = 62;
     private static final List<String> LICH_CHUA_DEN = List.of("CHO_XAC_NHAN", "DA_XAC_NHAN");
     private static final List<String> LICH_DA_DEN = List.of("DA_CHECK_IN", "DANG_KHAM", "CHO_CLS", "DA_CO_KET_QUA",
-            "HOAN_THANH");
+            "HOAN_THANH", "KHONG_HOAN_TAT");
     private static final DateTimeFormatter NGAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter GIO_NGAY = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
 

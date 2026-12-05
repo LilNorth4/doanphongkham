@@ -18,7 +18,8 @@ import lombok.Setter;
 
 /**
  * Lượt khám = lịch hẹn (gói 6, 7, 8). Vòng đời: CHO_XAC_NHAN -> DA_XAC_NHAN -> DA_CHECK_IN -> DANG_KHAM
- * -> CHO_CLS -> DA_CO_KET_QUA -> HOAN_THANH; kết thúc khác: DA_HUY, VANG_MAT (trigger kiểm tra chuyển trạng thái).
+ * -> CHO_CLS -> DA_CO_KET_QUA -> HOAN_THANH; kết thúc khác: DA_HUY, VANG_MAT, KHONG_HOAN_TAT (đã đến nhưng hết ngày
+ * vẫn chưa xong, tác vụ định kỳ tự chuyển; trigger kiểm tra chuyển trạng thái).
  * Cột sinh KGHieuLuc (BR01) do MySQL tự tính nên không ánh xạ.
  */
 @Entity

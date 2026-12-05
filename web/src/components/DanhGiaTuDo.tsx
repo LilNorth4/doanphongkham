@@ -64,7 +64,11 @@ export default function DanhGiaTuDo({ onXong }: { onXong: () => void }) {
   if (!mau) return <Card><Skeleton active /></Card>
 
   return (
-    <Card title="Đánh giá phòng khám" extra={<Typography.Text type="secondary" style={{ fontSize: 12 }}>Không cần đã khám · chấm mục nào cũng được</Typography.Text>}>
+    <Card title="Đánh giá phòng khám">
+      {/* Gợi ý để trong thân thẻ: đặt ở góc tiêu đề thì trên điện thoại chèn mất chữ "Đánh giá phòng khám" */}
+      <Typography.Paragraph type="secondary" style={{ fontSize: 13, marginTop: 0 }}>
+        Không cần đã khám · chấm mục nào cũng được, chỉ cần một mục là gửi được.
+      </Typography.Paragraph>
       <Typography.Title level={5} style={{ marginTop: 0 }}>Cơ sở vật chất và dịch vụ</Typography.Title>
       <Row gutter={[16, 8]}>
         {TIEU_CHI_DANH_GIA.map((t) => (

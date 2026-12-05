@@ -156,7 +156,7 @@ export function CacTruongThe({ ten = [], batBuoc = true, traCuu = api.traCuuBhyt
       </Col>
       <Col span={24}>
         <Form.Item name={[...ten, 'noi_dkkcb']} label="Nơi đăng ký KCB ban đầu">
-          <Input maxLength={150} disabled={!coThe} placeholder="VD: Azumedica" />
+          <Input maxLength={150} disabled={!coThe} placeholder="VD: MediFlow" />
         </Form.Item>
       </Col>
       <Col xs={12}>

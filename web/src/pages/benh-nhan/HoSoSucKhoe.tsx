@@ -2,7 +2,7 @@ import { ExperimentOutlined, LineChartOutlined, MedicineBoxOutlined, ReloadOutli
 import { Alert, App, Button, Card, Col, Drawer, Empty, Flex, List, Row, Select, Skeleton, Space, Table, Tabs, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import BieuDoChiSo, { danhGia } from '@/components/BieuDoChiSo'
 import ChonNguoiKham, { useNguoiKham } from '@/components/ChonNguoiKham'
 import XemLanKham from '@/components/XemLanKham'
@@ -10,6 +10,7 @@ import BoLocThoiGian, { trongKhoang, type KhoangNgay } from '@/components/BoLocT
 import { api, LoiApi, type DayChiSo, type DongHoSoSucKhoe, type LanKham } from '@/lib/api'
 import { usePhien } from '@/lib/auth'
 import { thuNgay } from '@/lib/hangSo'
+import { moTroLy } from '@/lib/troLy'
 
 const giaTriChu = (v: string | number | undefined) => (v == null ? '' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 2 }))
 
@@ -86,7 +87,6 @@ export default function HoSoSucKhoe() {
   const [maBn, setMaBn] = useState<number | undefined>(thamSo.get('ma_bn') ? Number(thamSo.get('ma_bn')) : undefined)
   const [tab, setTab] = useState('lan-kham')
   const [khoang, setKhoang] = useState<KhoangNgay>(null)
-  const navigate = useNavigate()
   const coTroLy = !!usePhien().nguoiDung?.Quyen.includes('AI.TU_VAN')
 
   const tai = useCallback(async () => {
@@ -181,7 +181,7 @@ export default function HoSoSucKhoe() {
         title={chiTiet ? `Lần khám ${dayjs(chiTiet.NgayKham).format('DD/MM/YYYY')}` : ''}
         extra={chiTiet && coTroLy && (
           <Button type="primary" icon={<RobotOutlined />}
-            onClick={() => navigate(`/tro-ly?luot=${chiTiet.MaLK}${maBn ? `&ma_bn=${maBn}` : ''}`)}>
+            onClick={() => { moTroLy({ maLk: chiTiet.MaLK, maBn }); setChiTiet(null) }}>
             Hỏi AI về kết quả này
           </Button>
         )}>

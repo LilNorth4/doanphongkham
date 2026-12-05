@@ -151,7 +151,7 @@ def cac_bpmn():
         ('vl', 'vc', 1, 3, 'Đặt lịch vãng lai vào\nkhung giờ trống hôm nay'),
         ('the', 're', 1, 4, 'Có thẻ\nBHYT?'),
         ('bhyt', 'vc', 2, 4, 'Giám định thẻ: hạn thẻ,\nhọ tên, ngày sinh, mức hưởng'),
-        ('ci', 'vc', 1, 5, 'Check-in, đánh dấu\nđối tượng ưu tiên'),
+        ('ci', 'vc', 1, 5, 'Check-in, ghi nhận\nkết quả thẻ BHYT'),
         ('so', 'vc', 2, 6, 'Cấp số thứ tự, xếp hàng\nchờ, tạo tóm tắt tiền sử'),
         ('cho', 'vc', 0, 7, 'Theo dõi số thứ tự,\nthời gian chờ dự kiến'),
         ('e', 'kt', 0, 8, ''),
@@ -273,20 +273,30 @@ def cac_usecase():
         ('theo', 'UC6.8 Theo dõi lượt khám hôm nay', 0, 5), ('tra', 'UC7.1 Tra cứu lịch hẹn', 2, 0),
         ('ho', 'UC7.3 Đặt lịch hộ bệnh nhân', 2, 2), ('duyet', 'UC7.2 Duyệt lịch hẹn', 2, 1), ('ci', 'UC7.5 Check-in tại quầy', 2, 3),
         ('bhyt', 'UC7.6 Kiểm tra thẻ BHYT', 2, 4), ('vang', 'UC7.7 Đánh dấu vắng mặt', 2, 5),
+        ('tuyen', 'UC6.9 Xem tuyến đi, chỉ đường', 1, 5),
     ], [('bn', 'dat'), ('bn', 'ql'), ('bn', 'theo'), ('lt', 'tra'), ('lt', 'duyet'), ('lt', 'ho'), ('lt', 'ci'),
         ('lt', 'vang')],
         [('dat', 'trong', 'include'), ('cho', 'dat', 'extend'), ('huy', 'ql', 'extend'), ('doi', 'ql', 'extend'),
-         ('ho', 'trong', 'include'), ('bhyt', 'ci', 'extend')])
+         ('ho', 'trong', 'include'), ('bhyt', 'ci', 'extend'), ('tuyen', 'theo', 'extend')])
+
+    usecase('uc-thanh-toan', 'Thanh toán và hoàn tiền', [('bn', 'Bệnh nhân'), ('lt', 'Lễ tân')],
+            [('qt', 'Quản trị viên'), ('tt', 'Cổng thanh toán')], [
+        ('xem', 'UC10.1 Xem hóa đơn của tôi', 0, 0), ('thu', 'UC10.2 Thanh toán hóa đơn', 1, 1),
+        ('tructuyen', 'UC10.3 Thanh toán MoMo, VNPay', 1, 0), ('huy', 'UC10.4 Hủy, lập hóa đơn thay thế', 2, 2),
+        ('bhyt', 'UC10.5 Xác minh BHYT sau thu', 1, 2), ('hoan', 'UC10.6 Lập, chi phiếu hoàn tiền', 1, 3),
+    ], [('bn', 'xem'), ('lt', 'thu'), ('lt', 'bhyt'), ('lt', 'hoan'), ('qt', 'huy'),
+        ('tt', 'tructuyen')],
+        [('tructuyen', 'xem', 'extend'), ('tructuyen', 'thu', 'extend'), ('hoan', 'bhyt', 'extend'), ('hoan', 'huy', 'extend')])
 
     usecase('uc-kham-benh', 'Quản lý khám bệnh và hồ sơ bệnh án', [('bs', 'Bác sĩ'), ('bn', 'Bệnh nhân')],
-            [('llm', 'Dịch vụ LLM'), ('cls', 'Bác sĩ cận lâm sàng')], [
+            [('cls', 'Bác sĩ cận lâm sàng')], [
         ('goi', 'UC8.1 Xem hàng chờ, gọi khám', 0, 0), ('kham', 'UC8.2 Khám, ghi hồ sơ bệnh án', 1, 1),
         ('ts', 'UC8.4 Xem lịch sử, tóm tắt tiền sử', 2, 2),
         ('cd', 'UC8.5 Chỉ định cận lâm sàng', 1, 0), ('don', 'UC8.8 Kê đơn thuốc', 2, 1),
         ('xkq', 'UC8.7 Xem kết quả CLS', 1, 2), ('tn', 'UC9.1 Tiếp nhận phiếu chỉ định', 2, 3),
         ('nhap', 'UC9.2-9.4 Nhập kết quả CLS', 2, 4), ('tra', 'UC9.5 Trả kết quả', 2, 5),
         ('hs', 'UC11.1 Xem hồ sơ bệnh án', 0, 4), ('kqbn', 'UC11.2 Xem kết quả CLS', 0, 5),
-    ], [('bs', 'goi'), ('bs', 'kham'), ('bn', 'hs'), ('cls', 'tn'), ('cls', 'nhap'), ('cls', 'tra'), ('llm', 'ts')],
+    ], [('bs', 'goi'), ('bs', 'kham'), ('bn', 'hs'), ('cls', 'tn'), ('cls', 'nhap'), ('cls', 'tra')],
         [('kham', 'ts', 'include'), ('cd', 'kham', 'extend'), ('don', 'kham', 'extend'),
          ('xkq', 'kham', 'extend'), ('kqbn', 'hs', 'extend')])
 
@@ -301,78 +311,9 @@ def cac_usecase():
             [('qt', 'Quản trị viên'), ('llm', 'Dịch vụ LLM')], [
         ('hoi', 'UC14.1 Hỏi đáp với chatbot', 0, 0), ('tv', 'UC14.2 Tư vấn sức khỏe sau khám', 1, 2),
         ('kt', 'UC14.3 Quản lý dữ liệu tri thức', 1, 1), ('hs', 'UC11.1 Xem hồ sơ bệnh án', 0, 2),
+        ('tc', 'UC14.4 Tra cứu lịch, giá, hóa đơn', 1, 0),
     ], [('bn', 'hoi'), ('bn', 'hs'), ('qt', 'kt'), ('llm', 'hoi'), ('llm', 'tv')],
-        [('tv', 'hs', 'extend')])
-
-
-# ---------------------------------------------------------------- Sơ đồ lớp thực thể
-K_LOP = 'verticalAlign=top;align=left;overflow=fill;html=1;whiteSpace=wrap;fillColor=#ffffff;'
-K_KH = 'endArrow=none;'
-
-
-def lop(sd, x, y, ten, thuoc_tinh, w=230):
-    nhan = (f'<p style="margin:4px 0;text-align:center"><b>{ten}</b></p><hr size="1">'
-            f'<p style="margin:0 6px">' + '<br>'.join(thuoc_tinh) + '</p>')
-    h = 36 + 18 * len(thuoc_tinh)
-    i = sd._id()
-    sd.o.append(f'<mxCell id="{i}" value="{escape(nhan)}" style="{K_LOP}fontFamily=Times New Roman;fontSize=12;" '
-                f'vertex="1" parent="1"><mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" as="geometry"/></mxCell>')
-    return i
-
-
-def so_do_lop():
-    sd = SoDo('lop-thuc-the')
-    L = {}
-    dl = [
-        ('VaiTro', 1, 0, ['- maVaiTro: int', '- maCode, tenVaiTro: String']),
-        ('TaiKhoan', 2, 0, ['- maTK: int', '- email, sdt: String', '- matKhauHash: String', '- trangThai: enum',
-                            '- soLanSai: int', '- khoaDen: DateTime']),
-        ('NhanVien', 1, 1, ['- maNV: int', '- hoTen: String', '- loaiNhanVien: enum', '- khoa: enum',
-                            '- hocHamHocVi: String', '- diemDanhGiaTB: decimal']),
-        ('BenhNhan', 3, 0, ['- maBN: int', '- hoTen: String', '- ngaySinh: Date', '- sdt, cccd: String',
-                            '- diUng: String']),
-        ('TheBHYT', 4, 0, ['- maThe: String', '- ngayHetHan: Date', '- mucHuong: int']),
-        ('Quyen', 0, 0, ['- maQuyen: int', '- maCode, tenQuyen: String', '- nhomChucNang: String']),
-        ('ChuyenKhoa', 0, 1, ['- maCK: int', '- tenCK: String', '- phiKhamCoBan: decimal']),
-        ('Phong', 0, 2, ['- maPhong: int', '- maSoPhong: String', '- loaiPhong: enum']),
-        ('DanhGia', 4, 1, ['- maDG: int', '- loaiDanhGia: enum', '- diemBacSi: int', '- nhanXetBacSi: String',
-                           '- camXuc, chuDe: enum']),
-        ('DonThuoc', 5, 2, ['- maDon: int', '- ngayKe: DateTime']),
-        ('CaLamViec', 1, 2, ['- maCa: int', '- ngayLam: Date', '- caLam: SANG|CHIEU', '- thoiLuongKhungGio: int']),
-        ('KhungGio', 2, 2, ['- maKG: int', '- gioBatDau, gioKetThuc: Time', '- trangThai: enum']),
-        ('LuotKham', 3, 1, ['- maLK: int', '- maLichHen: String', '- kenhDat: enum', '- trangThai: enum',
-                            '- soThuTu: int', '- trangThaiBHYT: enum']),
-        ('HoSoBenhAn', 4, 2, ['- maHSBA: int', '- mach, huyetAp, nhietDo', '- trieuChung: String',
-                              '- chanDoan, maICD: String', '- trangThai: NHAP|HOAN_TAT']),
-        ('BenhICD', 4, 3, ['- maICD: String', '- tenBenh: String']),
-        ('HoaDon', 5, 0, ['- maHD: int', '- tongTien, bhytChiTra: decimal', '- hinhThuc: enum',
-                          '- trangThai: enum']),
-        ('DichVu', 2, 3, ['- maDV: int', '- tenDV: String', '- loaiDV: enum', '- giaDichVu, giaBHYT: decimal',
-                          '- yeuCauNhinAn: bool']),
-        ('PhieuChiDinh', 3, 2, ['- maPCD: int', '- giaDichVu, bhytChiTra: decimal', '- trangThai: enum',
-                                '- thuTuGoiY: int']),
-        ('KetQuaCLS', 3, 3, ['- maKQ: int', '- moTa, ketLuan: String', '- phienBan: int']),
-        ('Thuoc', 5, 3, ['- maThuoc: int', '- tenThuoc, hoatChat: String', '- donGia, giaBHYT: decimal']),
-    ]
-    for ten, c, r, tt in dl:
-        L[ten] = lop(sd, 20 + c * 310, 20 + r * 250, ten, tt)
-    kh = [('VaiTro', 'TaiKhoan', '1', '*'), ('VaiTro', 'Quyen', '*', '*'), ('TaiKhoan', 'NhanVien', '1', '0..1'),
-          ('TaiKhoan', 'BenhNhan', '1', '0..1'), ('BenhNhan', 'TheBHYT', '1', '*'),
-          ('ChuyenKhoa', 'NhanVien', '1', '*'), ('NhanVien', 'CaLamViec', '1', '*'), ('Phong', 'CaLamViec', '1', '*'),
-          ('CaLamViec', 'KhungGio', '1', '*'), ('KhungGio', 'LuotKham', '1', '*'), ('NhanVien', 'LuotKham', '1', '*'),
-          ('BenhNhan', 'LuotKham', '1', '*'), ('LuotKham', 'HoSoBenhAn', '1', '0..1'),
-          ('HoSoBenhAn', 'BenhICD', '*', '0..1'), ('HoSoBenhAn', 'DonThuoc', '1', '0..1'),
-          ('DonThuoc', 'Thuoc', '*', '*'), ('LuotKham', 'PhieuChiDinh', '1', '*'),
-          ('DichVu', 'PhieuChiDinh', '1', '*'), ('PhieuChiDinh', 'KetQuaCLS', '1', '0..1'),
-          ('LuotKham', 'HoaDon', '1', '*'), ('LuotKham', 'DanhGia', '1', '0..1')]
-    for a, b, m1, m2 in kh:
-        e = sd.noi(L[a], L[b], '', K_KH)
-        for gia_tri, vi_tri in ((m1, -0.8), (m2, 0.8)):
-            i = sd._id()
-            sd.o.append(f'<mxCell id="{i}" value="{gia_tri}" style="edgeLabel;html=1;fontSize=11;" vertex="1" '
-                        f'connectable="0" parent="{e}"><mxGeometry x="{vi_tri}" relative="1" as="geometry">'
-                        f'<mxPoint as="offset"/></mxGeometry></mxCell>')
-    sd.luu()
+        [('tv', 'hs', 'extend'), ('tc', 'hoi', 'extend')])
 
 
 # ---------------------------------------------------------------- Kiến trúc
@@ -500,7 +441,7 @@ def cac_tuan_tu():
                             ('db', 'CSDL MySQL', False), ('tb', 'ThongBao\nService', False)], [
         ('bn', 'ui', 'Chọn chuyên khoa, bác sĩ, ngày', 'goi'),
         ('ui', 'ct', 'GET lịch trống', 'goi'),
-        ('ct', 'sv', 'traLichTrong()', 'goi'),
+        ('ct', 'sv', 'lichTrong()', 'goi'),
         ('sv', 'db', 'SELECT KhungGio TRONG', 'goi'),
         ('db', 'sv', 'danh sách khung giờ', 'tra'),
         ('ct', 'ui', 'khung giờ trống', 'tra'),
@@ -524,15 +465,16 @@ def cac_tuan_tu():
         ('ct', 'sv', 'goiKham()', 'goi'),
         ('sv', 'db', 'LuotKham = DANG_KHAM', 'goi'),
         ('sv', 'ct', 'hồ sơ, lịch sử, tóm tắt tiền sử', 'tra'),
-        ('bs', 'ui', 'Nhập sinh hiệu, chẩn đoán ICD-10', 'goi'),
-        ('ui', 'ct', 'PUT hồ sơ bệnh án', 'goi'),
-        ('ct', 'sv', 'luuHoSo()', 'goi'),
-        ('bs', 'ui', 'Kê đơn thuốc', 'goi'),
-        ('ui', 'ct', 'PUT đơn thuốc', 'goi'),
-        ('ct', 'sv', 'keDon()', 'goi'),
+        ('bs', 'ui', 'Nhập sinh hiệu, ICD-10, chọn thuốc', 'goi'),
+        ('ui', 'ct', 'POST kiểm tra đơn', 'goi'),
+        ('ct', 'sv', 'kiemTraDon()', 'goi'),
         ('sv', 'cb', 'kiểm tra dị ứng, trùng hoạt chất', 'goi'),
         ('cb', 'sv', 'danh sách cảnh báo', 'tra'),
-        ('sv', 'db', 'INSERT DonThuoc, ChiTietDonThuoc', 'goi'),
+        ('ct', 'ui', 'cảnh báo (mức CAO cần lý do)', 'tra'),
+        ('bs', 'ui', 'Lưu hồ sơ và đơn thuốc', 'goi'),
+        ('ui', 'ct', 'PUT hồ sơ bệnh án', 'goi'),
+        ('ct', 'sv', 'luuHoSo()', 'goi'),
+        ('sv', 'db', 'UPDATE HoSoBenhAn, INSERT DonThuoc', 'goi'),
         ('bs', 'ui', 'Hoàn tất lượt khám', 'goi'),
         ('ui', 'ct', 'POST hoàn tất', 'goi'),
         ('ct', 'sv', 'hoanTat()', 'goi'),
@@ -560,28 +502,155 @@ def cac_tuan_tu():
         ('ui', 'bn', 'Hiển thị', 'tra'),
     ], [(9, 10, 'alt [có căn cứ]')])
 
+    tuan_tu('tt-chi-dinh-cls', [('bs', 'Bác sĩ', True), ('ct', 'KhamBenh\nController', False),
+                                ('sv', 'KhamBenh\nService', False), ('bh', 'BaoHiemYTe', False),
+                                ('lt', 'LoTrinhCls\nService', False), ('tu', 'ToiUu\nTuyenDi', False),
+                                ('db', 'CSDL MySQL', False)], [
+        ('bs', 'ct', 'POST /kham/{maLK}/chi-dinh', 'goi'),
+        ('ct', 'sv', 'chiDinh(maLK, dsMaDV)', 'goi'),
+        ('sv', 'db', 'Kiểm tra Đang khám, chưa kê đơn', 'goi'),
+        ('sv', 'sv', 'Có chẩn đoán sơ bộ, không trùng dịch vụ', 'goi'),
+        ('sv', 'bh', 'chiTra(mức hưởng, giá BHYT)', 'goi'),
+        ('bh', 'sv', 'phần BHYT chi trả', 'tra'),
+        ('sv', 'db', 'INSERT PhieuChiDinh (Chờ thực hiện)', 'goi'),
+        ('sv', 'db', 'LuotKham = CHO_CLS', 'goi'),
+        ('sv', 'lt', 'sapXep(maLK)', 'goi'),
+        ('lt', 'db', 'hàng chờ các phòng, sơ đồ mặt bằng', 'goi'),
+        ('lt', 'lt', 'Dijkstra: thời gian đi giữa các phòng', 'goi'),
+        ('lt', 'tu', 'tốt nhất(phòng, ràng buộc)', 'goi'),
+        ('tu', 'tu', 'Vét cạn có cắt nhánh / tham lam', 'goi'),
+        ('tu', 'lt', 'thứ tự phòng, thời gian chờ', 'tra'),
+        ('lt', 'db', 'UPDATE ThuTuGoiY', 'goi'),
+        ('lt', 'sv', 'lộ trình gợi ý', 'tra'),
+        ('sv', 'db', 'Thông báo cho bệnh nhân', 'goi'),
+        ('ct', 'bs', 'danh sách phiếu', 'tra'),
+    ])
+
+    tuan_tu('tt-tra-ket-qua-cls', [('kt', 'Bác sĩ CLS', True), ('ct', 'CanLamSang\nController', False),
+                                   ('sv', 'CanLamSang\nService', False), ('db', 'CSDL MySQL', False),
+                                   ('tb', 'ThongBao\nService', False)], [
+        ('kt', 'ct', 'POST /cls/phieu/{maPCD}/bat-dau', 'goi'),
+        ('ct', 'sv', 'batDau()', 'goi'),
+        ('sv', 'db', 'Phiếu thuộc phòng phụ trách?', 'goi'),
+        ('sv', 'db', 'PhieuChiDinh = DANG_THUC_HIEN', 'goi'),
+        ('kt', 'ct', 'POST kết quả (chỉ số, kết luận)', 'goi'),
+        ('ct', 'sv', 'traKetQua()', 'goi'),
+        ('sv', 'sv', 'So chỉ số với khoảng tham chiếu', 'goi'),
+        ('sv', 'db', 'INSERT KetQuaCLS, KetQuaChiSo', 'goi'),
+        ('sv', 'db', 'PhieuChiDinh = CO_KET_QUA', 'goi'),
+        ('sv', 'db', 'INSERT GuiKetQuaCLS', 'goi'),
+        ('sv', 'tb', 'báo bác sĩ chỉ định', 'goi'),
+        ('sv', 'db', 'LuotKham = DA_CO_KET_QUA', 'goi'),
+        ('sv', 'tb', 'báo bệnh nhân quay lại phòng khám', 'goi'),
+        ('ct', 'kt', 'kết quả đã trả', 'tra'),
+    ], [(12, 13, 'alt [hết phiếu]')])
+
+    tuan_tu('tt-thanh-toan-vnpay', [('bn', 'Bệnh nhân', True), ('ui', 'Giao diện\nHóa đơn', False),
+                                    ('ct', 'ThanhToan\nController', False), ('sv', 'ThanhToanVNPay\nService', False),
+                                    ('db', 'CSDL MySQL', False), ('vp', 'Cổng VNPay', False)], [
+        ('bn', 'ui', 'Chọn ngân hàng, Thanh toán', 'goi'),
+        ('ui', 'ct', 'POST /cua-toi/{maHD}/vnpay', 'goi'),
+        ('ct', 'sv', 'taoThanhToan()', 'goi'),
+        ('sv', 'db', 'Lấy số tiền còn phải thu', 'goi'),
+        ('sv', 'db', 'INSERT GiaoDichVNPay', 'goi'),
+        ('sv', 'sv', 'Ký URL bằng HMAC-SHA512', 'goi'),
+        ('ct', 'ui', 'URL trang thanh toán', 'tra'),
+        ('ui', 'vp', 'Chuyển sang VNPay', 'goi'),
+        ('bn', 'vp', 'Nhập thẻ, xác nhận OTP', 'goi'),
+        ('vp', 'ct', 'IPN (server-server)', 'goi'),
+        ('ct', 'sv', 'xuLyIpn()', 'goi'),
+        ('sv', 'sv', 'Kiểm chữ ký, số tiền', 'goi'),
+        ('sv', 'db', 'Khóa giao dịch, HoaDon = DA_THANH_TOAN', 'goi'),
+        ('sv', 'vp', 'RspCode 00', 'tra'),
+        ('vp', 'ui', 'Quay về trang kết quả', 'tra'),
+        ('ui', 'ct', 'POST /vnpay/ket-qua', 'goi'),
+        ('ct', 'sv', 'xuLyKetQua(): querydr', 'goi'),
+        ('ct', 'ui', 'Đã thanh toán', 'tra'),
+    ], [(12, 13, 'alt [hợp lệ]')])
+
+    tuan_tu('tt-tao-ca', [('qt', 'Quản trị viên', True), ('ui', 'Giao diện\nLịch làm việc', False),
+                          ('ct', 'LichLamViec\nController', False), ('sv', 'LichLamViec\nService', False),
+                          ('db', 'CSDL MySQL', False), ('tb', 'ThongBao\nService', False)], [
+        ('qt', 'ui', 'Chọn bác sĩ, phòng, khoảng ngày, buổi', 'goi'),
+        ('ui', 'ct', 'POST /lich-lam-viec/ca', 'goi'),
+        ('ct', 'sv', 'taoCa(yeuCau)', 'goi'),
+        ('sv', 'sv', 'Kiểm tra ngày, buổi, thời lượng', 'goi'),
+        ('sv', 'db', 'Khóa dòng bác sĩ', 'goi'),
+        ('sv', 'db', 'Kiểm tra trùng ca bác sĩ, phòng', 'goi'),
+        ('sv', 'db', 'INSERT CaLamViec', 'goi'),
+        ('sv', 'db', 'INSERT KhungGio theo thời lượng', 'goi'),
+        ('sv', 'tb', 'Báo lịch mới cho bác sĩ', 'goi'),
+        ('sv', 'ct', 'số ca tạo, ngày bị bỏ qua', 'tra'),
+        ('ct', 'ui', '200 OK / 400 lỗi nghiệp vụ', 'tra'),
+        ('ui', 'qt', 'Hiển thị kết quả', 'tra'),
+    ], [(6, 8, 'loop [mỗi ngày, buổi hợp lệ]')])
+
+    tuan_tu('tt-thong-ke', [('qt', 'Quản trị viên', True), ('ui', 'Giao diện\nThống kê', False),
+                            ('ic', 'XacThuc\nInterceptor', False), ('ct', 'ThongKe\nController', False),
+                            ('sv', 'ThongKe\nService', False), ('db', 'CSDL MySQL', False)], [
+        ('qt', 'ui', 'Chọn loại, khoảng thời gian', 'goi'),
+        ('ui', 'ic', 'GET /thong-ke/{loai}', 'goi'),
+        ('ic', 'ic', 'Kiểm tra quyền THONG_KE.XEM', 'goi'),
+        ('ic', 'ct', 'Chuyển tiếp', 'goi'),
+        ('ct', 'sv', 'thongKe(loai, tu, den)', 'goi'),
+        ('sv', 'sv', 'Kiểm tra khoảng ngày ≤ 366', 'goi'),
+        ('sv', 'db', 'SELECT tổng hợp theo ngày, khoa', 'goi'),
+        ('db', 'sv', 'Số liệu', 'tra'),
+        ('ct', 'ui', 'JSON số liệu', 'tra'),
+        ('ui', 'qt', 'Biểu đồ, bảng số liệu', 'tra'),
+        ('qt', 'ui', 'Xuất CSV', 'goi'),
+        ('ui', 'qt', 'Tệp CSV', 'tra'),
+    ])
+
+    tuan_tu('tt-xac-thuc', [('nd', 'Người dùng', True), ('ui', 'Giao diện', False),
+                            ('ic', 'XacThuc\nInterceptor', False), ('ct', 'Controller', False),
+                            ('sv', 'Service', False), ('db', 'CSDL MySQL', False)], [
+        ('nd', 'ui', 'Nhập email/SĐT, mật khẩu', 'goi'),
+        ('ui', 'ct', 'POST /auth/dang-nhap', 'goi'),
+        ('ct', 'sv', 'dangNhap()', 'goi'),
+        ('sv', 'db', 'Tìm tài khoản, kiểm tra khóa', 'goi'),
+        ('sv', 'sv', 'So mật khẩu PBKDF2-SHA256', 'goi'),
+        ('sv', 'db', 'INSERT PhienDangNhap (SHA-256 token)', 'goi'),
+        ('ct', 'ui', 'token, vai trò, danh sách quyền', 'tra'),
+        ('nd', 'ui', 'Mở chức năng', 'goi'),
+        ('ui', 'ic', 'Yêu cầu kèm Bearer token', 'goi'),
+        ('ic', 'db', 'Tra phiên theo SHA-256(token)', 'goi'),
+        ('ic', 'ic', 'Quyền vai trò trừ quyền bị bớt', 'goi'),
+        ('ic', 'ct', 'Chuyển tiếp nếu đủ @CanQuyen', 'goi'),
+        ('ct', 'sv', 'Xử lý nghiệp vụ', 'goi'),
+        ('ct', 'ui', '200 / 401 / 403', 'tra'),
+    ], [(5, 6, 'alt [đúng mật khẩu]')])
 
 
-# ---------------------------------------------------------------- Use case tổng quát, phân cấp tác nhân
-def uc_tong_quat():
-    usecase('uc-tong-quat', 'Hệ thống quản lý đặt lịch và khám bệnh phòng khám đa khoa',
-            [('kh', 'Khách'), ('nd', 'Người dùng'), ('bn', 'Bệnh nhân'), ('lt', 'Lễ tân')],
-            [('bs', 'Bác sĩ'), ('cls', 'Bác sĩ cận lâm sàng'), ('qt', 'Quản trị viên')], [
-        ('g5', 'Tra cứu thông tin', 0, 0), ('g1', 'Quản lý tài khoản', 0, 1),
-        ('g6', 'Đặt lịch và theo dõi lượt khám', 0, 2), ('g11', 'Hồ sơ sức khỏe cá nhân', 0, 3),
-        ('g7', 'Tiếp đón và điều phối', 0, 4),
-        ('g14', 'Trợ lý AI', 1, 0), ('g12', 'Đánh giá và phản hồi', 1, 1), ('g10', 'Thanh toán', 1, 2),
-        ('g8', 'Khám bệnh', 1, 3), ('g9', 'Cận lâm sàng', 1, 4),
-        ('g3', 'Quản lý danh mục và cấu hình', 2, 0), ('g2', 'Quản lý người dùng và phân quyền', 2, 1),
-        ('g4', 'Quản lý lịch làm việc', 2, 2), ('g13', 'Thống kê báo cáo', 2, 3), ('g15', 'Tác vụ tự động', 2, 4),
-    ], [('kh', 'g5'), ('nd', 'g1'), ('bn', 'g6'), ('bn', 'g11'), ('bn', 'g14'), ('bn', 'g12'), ('bn', 'g10'),
-        ('lt', 'g6'), ('lt', 'g7'), ('lt', 'g10'), ('bs', 'g8'), ('bs', 'g4'), ('cls', 'g9'),
-        ('qt', 'g3'), ('qt', 'g2'), ('qt', 'g4'), ('qt', 'g13'), ('qt', 'g12'), ('qt', 'g14'), ('qt', 'g10'),
-        ('llm', 'g14'), ('llm', 'g13'), ('llm', 'g8'), ('tt', 'g10'), ('tb', 'g15'), ('gio', 'g15')], [],
-        duoi=[('llm', 'Dịch vụ LLM'), ('tt', 'Cổng thanh toán'), ('tb', 'Dịch vụ thông báo'),
-              ('gio', 'Bộ hẹn giờ hệ thống')])
+# ---------------------------------------------------------------- Sơ đồ trạng thái
+K_TT = 'rounded=1;arcSize=30;whiteSpace=wrap;html=1;fillColor=#ffffff;'
+K_DAU = 'ellipse;fillColor=#000000;strokeColor=#000000;'
+K_CUOI = 'ellipse;shape=doubleEllipse;fillColor=#000000;strokeColor=#000000;'
 
 
+def trang_thai_luot_kham():
+    """Vòng đời lượt khám theo trigger trg_LuotKham_bu (V3__trigger.sql)."""
+    sd = SoDo('trang-thai-luot-kham')
+    w, h = 150, 50
+    o = {k: sd.hop(x, y, w, h, t, K_TT) for k, t, x, y in [
+        ('cxn', 'Chờ xác nhận', 120, 40), ('dxn', 'Đã xác nhận', 120, 200), ('ci', 'Đã check-in', 120, 360),
+        ('dk', 'Đang khám', 420, 360), ('cls', 'Chờ cận lâm sàng', 720, 360), ('kq', 'Đã có kết quả', 720, 200),
+        ('ht', 'Hoàn thành', 420, 520), ('huy', 'Đã hủy', 420, 40), ('vm', 'Vắng mặt', 420, 200)]}
+    dau = sd.hop(30, 130, 30, 30, '', K_DAU)
+    cuoi = [sd.hop(x, y, 30, 30, '', K_CUOI) for x, y in ((480, 640), (660, 50), (660, 210))]
+    k = 'endArrow=block;endFill=1;'
+    for a, b, nhan in [
+        (dau, o['cxn'], 'đặt trên web'), (dau, o['dxn'], 'lễ tân đặt hộ'), (o['cxn'], o['dxn'], 'lễ tân duyệt'),
+        (o['cxn'], o['huy'], 'từ chối / hủy / quá giờ'), (o['dxn'], o['huy'], 'hủy'),
+        (o['dxn'], o['vm'], 'quá giờ 30 phút'), (o['dxn'], o['ci'], 'check-in'), (o['ci'], o['dk'], 'bác sĩ gọi'),
+        (o['dk'], o['cls'], 'chỉ định CLS'), (o['cls'], o['kq'], 'đủ kết quả'), (o['kq'], o['dk'], 'gọi lại'),
+        (o['dk'], o['ht'], 'hoàn tất'), (o['ht'], cuoi[0], ''), (o['huy'], cuoi[1], ''), (o['vm'], cuoi[2], '')]:
+        sd.noi(a, b, nhan, k)
+    sd.luu()
+
+
+
+# ---------------------------------------------------------------- Phân cấp tác nhân (use case tổng quát: so_do_tong_quat.py)
 def phan_cap_tac_nhan():
     sd = SoDo('uc-phan-cap-tac-nhan')
     k = 'endArrow=block;endFill=0;endSize=14;'
@@ -630,54 +699,10 @@ def erd_nhom(ten, vi_tri, bang_csdl):
     sd.luu()
 
 
-NHOM_BANG = [
-    ('Tài khoản, phân quyền', ['VaiTro', 'Quyen', 'VaiTroQuyen', 'VaiTroNhomChucNang', 'TaiKhoan', 'TaiKhoanBoQuyen',
-                               'MaOTP', 'PhienDangNhap', 'NhatKyThaoTac']),
-    ('Danh mục, cấu hình', ['ThongTinPhongKham', 'ChuyenKhoa', 'Tang', 'Phong', 'DiemNut', 'DoanDuong', 'DichVu',
-                            'RangBuocDichVu', 'MauChiSo', 'Thuoc', 'BenhICD', 'CauHoiThuongGap']),
-    ('Con người', ['NhanVien', 'BenhNhan', 'NguoiThan', 'TheBHYT']),
-    ('Lịch làm việc, đặt lịch', ['DangKyCa', 'CaLamViec', 'KhungGio', 'YeuCauDoiCa', 'LuotKham', 'LuotGoiSo',
-                                 'DangKyCho']),
-    ('Khám bệnh, hồ sơ', ['HoSoBenhAn', 'GhiChuHoSo', 'NhatKyTruyCapHoSo', 'TomTatTienSu', 'DonThuoc',
-                          'ChiTietDonThuoc']),
-    ('Cận lâm sàng', ['PhieuChiDinh', 'KetQuaCLS', 'KetQuaChiSo', 'LichSuKetQua', 'GuiKetQuaCLS', 'TepDinhKem']),
-    ('Thanh toán', ['BienLaiTamThu', 'HoaDon', 'ChiTietHoaDon', 'GiaoDichMoMo', 'GiaoDichVNPay', 'PhieuHoanTien']),
-    ('Thông báo, đánh giá, AI', ['ThongBao', 'GuiThongBao', 'DanhGia', 'DanhGiaNhanVien', 'PhieuGopY', 'TraoDoiGopY',
-                                 'HoiThoai', 'TinNhan', 'KienThucYTe']),
-]
-MAU_NHOM = ['#dae8fc', '#d5e8d4', '#fff2cc', '#f8cecc', '#e1d5e7', '#ffe6cc', '#f5f5f5', '#d0e0e3']
-
-
-def erd_tong_quat(bang_csdl):
-    """Mọi bảng (chỉ tên), xếp theo nhóm; mọi khóa ngoại là một đường nối."""
-    sd = SoDo('erd-tong-quat')
-    ma = {}
-    w_b, h_b, kc = 175, 26, 34
-    x0 = 10
-    for k, (ten, ds) in enumerate(NHOM_BANG):
-        cot, hang = k % 4, k // 4
-        x = x0 + cot * 420
-        y = 10 + hang * 300
-        sd.hop(x, y, 400, 270, ten, K_NHOM.replace('#f5f5f5', MAU_NHOM[k]))
-        for i, b in enumerate(ds):
-            bx = x + 15 + (i % 2) * (w_b + 20)
-            by = y + 35 + (i // 2) * kc
-            ma[b] = sd.hop(bx, by, w_b, h_b, b, 'rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;fontSize=11;')
-    thieu = set(bang_csdl) - set(ma)
-    assert not thieu, thieu
-    for b, x in bang_csdl.items():
-        for c, dich in x['fk']:
-            if dich != b:
-                sd.noi(ma[b], ma[dich], '', 'endArrow=ERmandOne;startArrow=ERmany;strokeColor=#999999;opacity=45;'
-                                            'endSize=7;startSize=7;')
-    sd.luu()
-
-
 def cac_erd():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import csdl
     b, _, _ = csdl.doc_csdl()
-    erd_tong_quat(b)
     erd_nhom('erd-lich-dat-lich', {
         'DangKyCa': (10, 10), 'YeuCauDoiCa': (10, 230),
         'CaLamViec': (300, 10), 'KhungGio': (300, 200),
@@ -700,15 +725,24 @@ if __name__ == '__main__':
         cac_bpmn()
     if 'uc' in chon:
         cac_usecase()
-        uc_tong_quat()
         phan_cap_tac_nhan()
     if 'erd' in chon:
         cac_erd()
-    if 'lop' in chon:
-        so_do_lop()
     if 'kt' in chon:
         kien_truc_soa()
         kien_truc_phan_lop()
         trien_khai()
     if 'tt' in chon:
         cac_tuan_tu()
+        trang_thai_luot_kham()
+    # Bốn sơ đồ tổng quát (BPMN, use case, ERD, lớp) nằm ở so_do_tong_quat.py
+    import so_do_tong_quat as tq
+    if 'bpmn' in chon:
+        tq.bpmn_tong_quat()
+    if 'uc' in chon:
+        tq.uc_tong_quat()
+    if 'erd' in chon:
+        import csdl
+        tq.erd_tong_quat(csdl.doc_csdl()[0])
+    if 'lop' in chon:
+        tq.lop_tong_quat()

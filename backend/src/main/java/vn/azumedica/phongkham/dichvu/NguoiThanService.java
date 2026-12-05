@@ -307,7 +307,7 @@ public class NguoiThanService {
     /** OTP qua tin nhắn tới SĐT của hồ sơ (bệnh nhân chưa có tài khoản chỉ nhận qua tin nhắn). */
     private void guiOtp(Integer maBN, String otp) {
         thongBao.benhNhanSms(maBN, "TAI_KHOAN", "Mã xác nhận liên kết hồ sơ",
-                "Mã " + otp + " để đồng ý cho tài khoản khác quản lý hồ sơ khám của bạn tại Azumedica, hiệu lực 5 phút.",
+                "Mã " + otp + " để đồng ý cho tài khoản khác quản lý hồ sơ khám của bạn tại MediFlow, hiệu lực 5 phút.",
                 null, null);
     }
 

@@ -29,7 +29,7 @@ public class ThongKeChiTietService {
             "DA_HUY", "lk.TrangThai = 'DA_HUY'",
             "VANG_MAT", "lk.TrangThai = 'VANG_MAT'",
             "CO_BHYT", "lk.TrangThaiBHYT = 'HOP_LE'",
-            "DA_DEN", "lk.TrangThai IN ('DA_CHECK_IN','DANG_KHAM','CHO_CLS','DA_CO_KET_QUA','HOAN_THANH')",
+            "DA_DEN", "lk.TrangThai IN ('DA_CHECK_IN','DANG_KHAM','CHO_CLS','DA_CO_KET_QUA','HOAN_THANH','KHONG_HOAN_TAT')",
             "CO_THOI_GIAN_CHO", "lk.ThoiDiemCheckIn IS NOT NULL AND lk.ThoiDiemBatDauKham IS NOT NULL");
     private static final int TOI_DA = 500;
     private static final int SO_NGAY_TOI_DA = 366;

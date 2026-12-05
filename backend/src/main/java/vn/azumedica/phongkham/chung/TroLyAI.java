@@ -54,7 +54,7 @@ public class TroLyAI {
     }
 
     private static final String HUONG_DAN = """
-            Bạn là "Trợ lý sức khỏe" của phòng khám Azumedica (Thái Nguyên), trò chuyện với bệnh nhân hoặc người nhà \
+            Bạn là "Trợ lý sức khỏe" của phòng khám MediFlow (Thái Nguyên), trò chuyện với bệnh nhân hoặc người nhà \
             bằng tiếng Việt, xưng "mình" và gọi người dùng là "bạn".
 
             Việc bạn làm:

@@ -94,7 +94,7 @@ export default function TrangChu() {
       ))}
       {laBenhNhan && (
         <Col span={24}>
-          <Card title="Vì sao chọn Azumedica">
+          <Card title="Vì sao chọn MediFlow">
             <Row gutter={[16, 24]}>
               {LY_DO.map((l) => (
                 <Col xs={12} lg={6} key={l.ten} className="ly-do">

@@ -11,9 +11,9 @@ import { usePhien } from '@/lib/auth'
 import { api, LoiApi, type BacSi, type LichHen } from '@/lib/api'
 import { TRANG_THAI_LICH_HEN, tuoi } from '@/lib/hangSo'
 
-const DA_DEN = ['DA_CHECK_IN', 'DANG_KHAM', 'CHO_CLS', 'DA_CO_KET_QUA', 'HOAN_THANH']
+const DA_DEN = ['DA_CHECK_IN', 'DANG_KHAM', 'CHO_CLS', 'DA_CO_KET_QUA', 'HOAN_THANH', 'KHONG_HOAN_TAT']
 // Đã có hồ sơ bệnh án (tạo khi gọi vào khám lần đầu)
-const CO_HO_SO = ['DANG_KHAM', 'CHO_CLS', 'DA_CO_KET_QUA', 'HOAN_THANH']
+const CO_HO_SO = ['DANG_KHAM', 'CHO_CLS', 'DA_CO_KET_QUA', 'HOAN_THANH', 'KHONG_HOAN_TAT']
 
 /**
  * Bác sĩ xem lịch hẹn của mình theo ngày: ai đã đến, ai đang chờ, lý do khám.

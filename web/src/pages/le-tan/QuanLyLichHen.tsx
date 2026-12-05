@@ -20,7 +20,7 @@ const NHOM_NGAY: { key: string; ten: string; trangThai?: TrangThaiLichHen[] }[] 
   { key: 'tat-ca', ten: 'Tất cả' },
   { key: 'cho', ten: 'Chờ xác nhận', trangThai: ['CHO_XAC_NHAN'] },
   { key: 'sap-den', ten: 'Chờ đến', trangThai: ['DA_XAC_NHAN'] },
-  { key: 'da-den', ten: 'Đã đến', trangThai: ['DA_CHECK_IN', 'DANG_KHAM', 'CHO_CLS', 'DA_CO_KET_QUA', 'HOAN_THANH'] },
+  { key: 'da-den', ten: 'Đã đến', trangThai: ['DA_CHECK_IN', 'DANG_KHAM', 'CHO_CLS', 'DA_CO_KET_QUA', 'HOAN_THANH', 'KHONG_HOAN_TAT'] },
   { key: 'huy', ten: 'Hủy / vắng', trangThai: ['DA_HUY', 'VANG_MAT'] },
 ]
 

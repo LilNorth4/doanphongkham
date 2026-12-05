@@ -347,7 +347,8 @@ a.menu-ngang-muc:hover,
   .dau-trang-khung {
     gap: 8px;
     height: 56px;
-    padding: 0 8px 0 4px;
+    /* Chừa chỗ bên phải cho số thông báo chưa đọc (huy hiệu lòi ra ngoài nút chuông) */
+    padding: 0 14px 0 4px;
   }
 }
 

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -81,8 +82,28 @@ public class TroLySucKhoeService {
         kq.put("CheDo", ai.batAI() ? "AI" : ollama.sanSang() ? "LLM" : "LUAT");
         kq.put("MoHinh", ai.batAI() ? null : ollama.sanSang() ? ollama.moHinh() : null);
         kq.put("HoSo", dsHoSo(nd));
-        kq.put("TinNhan", maHT == null ? List.of() : tinNhan(maHT));
+        TrangTin trang = maHT == null ? new TrangTin(List.of(), false) : tinNhan(maHT, null);
+        kq.put("TinNhan", trang.tin());
+        kq.put("ConTinCu", trang.conTinCu());
         return kq;
+    }
+
+    /** Một trang tin nhắn (theo thứ tự thời gian) và còn tin cũ hơn nữa không. */
+    private record TrangTin(List<Map<String, Object>> tin, boolean conTinCu) {
+    }
+
+    /** Mỗi lần mở trợ lý chỉ tải chừng này tin gần nhất; hội thoại dài hàng trăm tin không phải tải hết mỗi lần. */
+    private static final int SO_TIN_MOT_TRANG = 40;
+
+    /** Các tin cũ hơn tin truoc trong hội thoại maHT của chính tài khoản đang đăng nhập (nút "Xem tin cũ hơn"). */
+    @Transactional(readOnly = true)
+    public Map<String, Object> tinCu(NguoiDung nd, Integer maHT, Long truoc) {
+        Integer chuSoHuu = tv.giaTri("SELECT MaTK FROM HoiThoai WHERE MaHT = ? AND LoaiHoiThoai = 'CHATBOT'", maHT);
+        if (chuSoHuu == null || !chuSoHuu.equals(nd.maTK())) {
+            throw new LoiNghiepVu("Không tìm thấy cuộc trò chuyện");
+        }
+        TrangTin trang = tinNhan(maHT, truoc);
+        return Map.of("TinNhan", trang.tin(), "ConTinCu", trang.conTinCu());
     }
 
     /** Bắt đầu cuộc trò chuyện mới (cuộc cũ vẫn lưu). */
@@ -101,6 +122,15 @@ public class TroLySucKhoeService {
      * giao dịch ngắn riêng (LAST_INSERT_ID cần cùng kết nối với câu INSERT).
      */
     public Map<String, Object> gui(NguoiDung nd, Integer maBN, String noiDung) {
+        return gui(nd, maBN, noiDung, null);
+    }
+
+    /**
+     * Như trên; moiDoan khác null thì nhận từng đoạn chữ khi mô hình trên máy đang viết (để giao diện hiện dần). Câu trả
+     * lời cuối cùng (đã thêm mục Nên khám của hệ thống, câu lưu ý) vẫn nằm trong kết quả trả về và thay cho phần hiện dần.
+     * moiDoan không được ném lỗi (người dùng đóng trang giữa chừng thì nơi gọi tự bỏ qua).
+     */
+    public Map<String, Object> gui(NguoiDung nd, Integer maBN, String noiDung, Consumer<String> moiDoan) {
         String cau = noiDung == null ? "" : noiDung.strip();
         if (cau.isEmpty()) {
             throw new LoiNghiepVu("Vui lòng nhập câu hỏi");
@@ -150,7 +180,7 @@ public class TroLySucKhoeService {
             TraLoiLuat luat = tuAI.isPresent() ? null : traLoiLuat(cau, truoc, bn, tuoi, thamKhao);
             String boSungCho = truoc != null && laCauBoSung(cau) ? truoc : null;
             Optional<String> tuLLM = tuAI.isPresent() || !ollama.sanSang() || !coCanCu(cau, luat, thamKhao) ? Optional.empty()
-                    : traLoiLLM(lichSu, cau, boSungCho, hoiTiep ? truoc : null, bn, tuoi, thamKhao, luat);
+                    : traLoiLLM(lichSu, cau, boSungCho, hoiTiep ? truoc : null, bn, tuoi, thamKhao, luat, moiDoan);
             if (tuAI.isPresent()) {
                 traLoi = tuAI.get().noiDung();
                 goiY = tuAI.get().goiY();
@@ -241,7 +271,7 @@ public class TroLySucKhoeService {
             "THEO_DOI", "theo dõi tại nhà, khám nếu không đỡ", "TU_CHAM_SOC", "chăm sóc tại nhà");
 
     private static final String HUONG_DAN_LLM = """
-            Bạn là "Trợ lý sức khỏe" của phòng khám Azumedica (Thái Nguyên). Xưng "mình", gọi người dùng là "bạn".
+            Bạn là "Trợ lý sức khỏe" của phòng khám MediFlow (Thái Nguyên). Xưng "mình", gọi người dùng là "bạn".
             Luôn trả lời HOÀN TOÀN bằng tiếng Việt có dấu, không dùng chữ Hán, tiếng Trung hay tiếng Anh.
             Nhiệm vụ: nhận biết triệu chứng, hướng dẫn sơ cứu và chăm sóc tại nhà, nêu các bệnh CÓ THỂ gặp (không khẳng định
             chẩn đoán), gợi ý chuyên khoa nên khám, giải thích kết quả xét nghiệm và hướng dẫn chăm sóc sức khỏe.
@@ -317,7 +347,7 @@ public class TroLySucKhoeService {
      */
     private static boolean laCauBoSung(String cau) {
         String[] tu = cau.strip().toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{L}\\p{N}\\s]", " ").strip().split("\\s+");
-        if (tu.length > 6) {
+        if (tu.length > 6 || laHoiNgayGio(cau)) {
             return false;
         }
         boolean chiTuBoSung = java.util.Arrays.stream(tu).allMatch(w -> w.matches("\\d+([.,]\\d+)?") || TU_BO_SUNG.contains(w));
@@ -335,7 +365,8 @@ public class TroLySucKhoeService {
      * (VD "Có nên uống thuốc gì không?", "Tại sao lại bị như vậy?", "Nếu đi khám thì khám khoa nào?").
      */
     private static boolean laCauHoiTiep(String cau) {
-        if (TroLyLuat.phanLoai(cau, null) != null || TroLyLuat.hoiKetQua(cau) || laChaoHoi(cau)) {
+        // "Hôm nay thứ mấy?" có chữ "nay" như "bệnh này" nhưng là câu hỏi mới, không ghép với triệu chứng vừa kể
+        if (TroLyLuat.phanLoai(cau, null) != null || TroLyLuat.hoiKetQua(cau) || laChaoHoi(cau) || laHoiNgayGio(cau)) {
             return false;
         }
         String t = PhanTichCamXuc.boDau(cau);
@@ -359,7 +390,8 @@ public class TroLySucKhoeService {
      * viết lời khuyên. Câu trả lời lẫn chữ Hán (Qwen đôi khi chuyển sang tiếng Trung) thì hỏi lại một lần, vẫn lỗi thì bỏ.
      */
     private Optional<String> traLoiLLM(List<TroLyAI.Luot> lichSu, String cau, String boSungCho, String chuDe, Integer maBN,
-                                       Integer tuoi, List<KhoKienThucService.KetQua> thamKhao, TraLoiLuat luat) {
+                                       Integer tuoi, List<KhoKienThucService.KetQua> thamKhao, TraLoiLuat luat,
+                                       Consumer<String> moiDoan) {
         boolean ketQua = TroLyLuat.hoiKetQua(cau);
         // Câu bổ sung, câu hỏi tiếp: không đưa câu trả lời trước vào (mô hình 7B nhìn thấy là chép lại nguyên văn), chỉ ghép
         // câu hỏi với chủ đề đang nói
@@ -385,7 +417,11 @@ public class TroLySucKhoeService {
                     + "**Lời khuyên chăm sóc** gồm tối đa 6 ý về ăn uống, sinh hoạt, theo dõi, tái khám dựa trên các chỉ số "
                     + "bất thường; không nhắc lại số liệu, không thêm câu lưu ý cuối."));
         }
-        Optional<String> kq = ollama.troChuyen(tin);
+        if (ketQua && moiDoan != null) {
+            // Phần phân tích số liệu do mã nguồn viết, có ngay: hiện trước trong lúc mô hình viết lời khuyên
+            moiDoan.accept(luat.noiDung().replace(LUU_Y, "").strip() + "\n\n");
+        }
+        Optional<String> kq = ollama.troChuyen(tin, moiDoan);
         if (kq.isPresent() && CHU_HAN.matcher(kq.get()).find()) {
             tin.add(Map.of("role", "system", "content", "Câu trả lời trước có chữ tiếng Trung. Viết lại HOÀN TOÀN bằng tiếng Việt."));
             kq = ollama.troChuyen(tin).filter(t -> !CHU_HAN.matcher(t).find());
@@ -516,7 +552,7 @@ public class TroLySucKhoeService {
         if (hoiDap != null) {
             return new TraLoiLuat(hoiDap, null);
         }
-        String moDau = laChaoHoi(cau) ? "Chào bạn, mình là trợ lý sức khỏe của Azumedica."
+        String moDau = laChaoHoi(cau) ? "Chào bạn, mình là trợ lý sức khỏe của MediFlow."
                 : "Mình chưa nhận ra triệu chứng hay câu hỏi sức khỏe trong tin nhắn này. Mình chỉ hỗ trợ các vấn đề sức khỏe.";
         return new TraLoiLuat(moDau + """
                  Mình có thể giúp:
@@ -713,11 +749,17 @@ public class TroLySucKhoeService {
         return ds.isEmpty() ? null : String.join(". ", ds);
     }
 
-    private List<Map<String, Object>> tinNhan(Integer maHT) {
-        List<Map<String, Object>> ds = tv.ds(
-                "SELECT MaTN, NguoiGui, NoiDung, DuLieu, ThoiGian FROM TinNhan WHERE MaHT = ? ORDER BY MaTN", maHT);
-        ds.forEach(this::docDuLieu);
-        return ds;
+    /** Trang tin gần nhất (truoc null) hoặc các tin ngay trước MaTN truoc; lấy dư một tin để biết còn tin cũ hơn không. */
+    private TrangTin tinNhan(Integer maHT, Long truoc) {
+        List<Map<String, Object>> ds = new ArrayList<>(tv.ds("""
+                SELECT MaTN, NguoiGui, NoiDung, DuLieu, ThoiGian FROM TinNhan
+                WHERE MaHT = ? AND (? IS NULL OR MaTN < ?) ORDER BY MaTN DESC LIMIT ?""",
+                maHT, truoc, truoc, SO_TIN_MOT_TRANG + 1));
+        boolean conTinCu = ds.size() > SO_TIN_MOT_TRANG;
+        List<Map<String, Object>> trang = new ArrayList<>(ds.subList(0, Math.min(ds.size(), SO_TIN_MOT_TRANG)));
+        java.util.Collections.reverse(trang);
+        trang.forEach(this::docDuLieu);
+        return new TrangTin(trang, conTinCu);
     }
 
     private Map<String, Object> tinNhanTheoMa(long maTN) {

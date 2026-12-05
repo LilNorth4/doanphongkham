@@ -62,6 +62,7 @@ public class HoanTienService {
         if (gc != null && gc.length() > 255) {
             throw new LoiNghiepVu("Ghi chú tối đa 255 ký tự");
         }
+        khoaChungTu(maBL, maHD);
         Map<String, Object> ct = chungTu(maBL, maHD, true);
         BigDecimal conHoanDuoc = ((BigDecimal) ct.get("DaThu")).subtract(daDeNghi(maBL, maHD, null));
         if (soTien.compareTo(conHoanDuoc) > 0) {
@@ -179,6 +180,7 @@ public class HoanTienService {
             throw new LoiNghiepVu("Phiếu đã được xử lý");
         }
         Integer maBL = (Integer) p.get("MaBL"), maHD = (Integer) p.get("MaHD");
+        khoaChungTu(maBL, maHD);
         Map<String, Object> ct = chungTu(maBL, maHD, false);
         BigDecimal daHoan = tv.giaTri("SELECT COALESCE(SUM(SoTien), 0) FROM PhieuHoanTien WHERE TrangThai = 'DA_HOAN' AND "
                 + cot(maBL) + " = ?", ma(maBL, maHD));
@@ -221,6 +223,15 @@ public class HoanTienService {
             throw new LoiNghiepVu("Chứng từ " + ct.get("MaSo") + " chưa thu tiền nên không có gì để hoàn");
         }
         return ct;
+    }
+
+    /**
+     * Khóa dòng chứng từ gốc tới hết giao dịch: hai lễ tân cùng lập phiếu / chi tiền trên một biên lai thì người sau phải
+     * chờ người trước xong và thấy phiếu vừa lập, nên tổng hoàn không vượt số đã thu (BR31).
+     */
+    private void khoaChungTu(Integer maBL, Integer maHD) {
+        tv.giaTri(maBL != null ? "SELECT MaBL FROM BienLaiTamThu WHERE MaBL = ? FOR UPDATE"
+                : "SELECT MaHD FROM HoaDon WHERE MaHD = ? FOR UPDATE", ma(maBL, maHD));
     }
 
     /** Tổng các phiếu chưa bị từ chối của chứng từ (đã hoàn và đang chờ), trừ phiếu boQua. */

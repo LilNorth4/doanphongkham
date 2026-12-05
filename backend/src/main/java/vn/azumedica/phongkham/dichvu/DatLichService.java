@@ -1,5 +1,6 @@
 package vn.azumedica.phongkham.dichvu;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -45,8 +46,10 @@ public class DatLichService {
     private final NhatKyService nhatKy;
     private final TruyVan tv;
     private final DongHo dongHo;
+    private final HoanTienService hoanTien;
 
-    public DatLichService(KhungGioRepository khungGioRepo, LuotKhamRepository luotKhamRepo, DangKyChoRepository dangKyChoRepo, ThongBaoService thongBao, NhatKyService nhatKy, TruyVan tv, DongHo dongHo) {
+    public DatLichService(KhungGioRepository khungGioRepo, LuotKhamRepository luotKhamRepo, DangKyChoRepository dangKyChoRepo,
+                          ThongBaoService thongBao, NhatKyService nhatKy, TruyVan tv, DongHo dongHo, HoanTienService hoanTien) {
         this.khungGioRepo = khungGioRepo;
         this.luotKhamRepo = luotKhamRepo;
         this.dangKyChoRepo = dangKyChoRepo;
@@ -54,6 +57,7 @@ public class DatLichService {
         this.nhatKy = nhatKy;
         this.tv = tv;
         this.dongHo = dongHo;
+        this.hoanTien = hoanTien;
     }
 
     // ================= Tra cứu (UC5.6) =================
@@ -676,6 +680,63 @@ public class DatLichService {
                     "LUOT_KHAM", (Integer) lk.get("MaLK"));
         }
         return ds.size();
+    }
+
+    /** Trạng thái của lượt đã đến phòng khám nhưng chưa xong (check-in, đang khám, chờ / đã có kết quả cận lâm sàng). */
+    static final List<String> DANG_DO = List.of("DA_CHECK_IN", "DANG_KHAM", "CHO_CLS", "DA_CO_KET_QUA");
+
+    /**
+     * Hết ngày khám mà lượt đã đến vẫn chưa hoàn thành (bệnh nhân bỏ về, bác sĩ quên bấm hoàn tất...) thì chuyển Không
+     * hoàn tất: không còn treo ở tab Sắp tới, không chiếm chỗ trong giới hạn 3 lịch chưa hoàn thành (BR03). Dữ liệu khám,
+     * kết quả cận lâm sàng đã có giữ nguyên cho nhân viên xem; kết quả về muộn vẫn lưu được (chỉ không đưa lượt quay lại
+     * hàng chờ). Bệnh nhân không thấy trong Hồ sơ sức khỏe vì bác sĩ chưa kết luận.
+     */
+    @Transactional
+    public int tuDongKhongHoanTat() {
+        List<Map<String, Object>> ds = tv.ds("""
+                SELECT MaLK, MaBN, MaBS, MaLichHen, NgayKham FROM LuotKham
+                WHERE TrangThai IN (?) AND NgayKham < ? FOR UPDATE""", DANG_DO, dongHo.homNay());
+        if (ds.isEmpty()) {
+            huyClsCuaLuotKhongHoanTat();
+            return 0;
+        }
+        tv.capNhat("UPDATE LuotKham SET TrangThai = 'KHONG_HOAN_TAT' WHERE MaLK IN (?) AND TrangThai IN (?)",
+                ds.stream().map(lk -> lk.get("MaLK")).toList(), DANG_DO);
+        for (Map<String, Object> lk : ds) {
+            String ngayKham = ngay((LocalDate) lk.get("NgayKham"));
+            thongBao.benhNhan((Integer) lk.get("MaBN"), "LICH_HEN", "Lượt khám chưa hoàn tất",
+                    "Lượt khám " + lk.get("MaLichHen") + " ngày " + ngayKham + " đã kết thúc mà bác sĩ chưa kết luận. "
+                            + "Nếu cần khám tiếp hoặc nhận kết quả cận lâm sàng, vui lòng đặt lịch mới hoặc liên hệ "
+                            + "quầy lễ tân.", "LUOT_KHAM", (Integer) lk.get("MaLK"));
+            thongBao.nhanVien((Integer) lk.get("MaBS"), "LICH_HEN", "Lượt khám chưa hoàn tất",
+                    "Lượt khám " + lk.get("MaLichHen") + " ngày " + ngayKham + " chưa được hoàn tất nên hệ thống đã "
+                            + "đóng lại (Không hoàn tất).", "LUOT_KHAM", (Integer) lk.get("MaLK"));
+        }
+        huyClsCuaLuotKhongHoanTat();
+        return ds.size();
+    }
+
+    private static final String LY_DO_HUY_CLS_KHONG_HOAN_TAT = "Lượt khám kết thúc khi chưa thực hiện (Không hoàn tất)";
+
+    /**
+     * Phiếu cận lâm sàng chưa làm của lượt Không hoàn tất sẽ không bao giờ được làm, và lượt không hoàn thành thì không có
+     * hóa đơn: hủy phiếu; phiếu đã tạm thu thì lập đề nghị hoàn tiền (BR31) như khi bác sĩ hủy phiếu, để tiền bệnh nhân
+     * đã trả không bị kẹt. Phiếu đang thực hiện thì để nguyên (phòng CLS vẫn nhập được kết quả). Chạy cả cho lượt đã đóng
+     * từ trước nên tự xử lý luôn các phiếu còn sót.
+     */
+    private void huyClsCuaLuotKhongHoanTat() {
+        List<Map<String, Object>> phieu = tv.ds("""
+                SELECT p.MaPCD, p.MaBL, p.BenhNhanTra FROM PhieuChiDinh p JOIN LuotKham lk ON lk.MaLK = p.MaLK
+                WHERE lk.TrangThai = 'KHONG_HOAN_TAT' AND p.TrangThai IN ('CHO_THANH_TOAN', 'CHO_THUC_HIEN') FOR UPDATE""");
+        for (Map<String, Object> p : phieu) {
+            Integer maPCD = (Integer) p.get("MaPCD");
+            tv.capNhat("UPDATE PhieuChiDinh SET TrangThai = 'DA_HUY', LyDoHuy = ? WHERE MaPCD = ?",
+                    LY_DO_HUY_CLS_KHONG_HOAN_TAT, maPCD);
+            if (p.get("MaBL") != null && ((BigDecimal) p.get("BenhNhanTra")).signum() > 0) {
+                hoanTien.taoDeNghi((Integer) p.get("MaBL"), null, maPCD, "HUY_PHIEU_CLS", LY_DO_HUY_CLS_KHONG_HOAN_TAT,
+                        (BigDecimal) p.get("BenhNhanTra"), null);
+            }
+        }
     }
 
     /** Nội dung báo bệnh nhân khi lịch chuyển Vắng mặt (tự động sau 30 phút hoặc lễ tân đánh dấu). */

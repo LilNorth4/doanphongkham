@@ -190,7 +190,7 @@ public class QuanLyTaiKhoanService {
 
         nhatKy.taiKhoan(maTKQuanTri, "TAO_TAI_KHOAN", tk.getMaTK(), "Tạo tài khoản nhân viên " + hoTen);
         nhatKy.taiKhoan(maTKQuanTri, "GAN_VAI_TRO", tk.getMaTK(), "Gán vai trò " + tk.getVaiTro().getTenVaiTro());
-        thongBao.email(tk.getMaTK(), "TAI_KHOAN", "Tài khoản Azumedica",
+        thongBao.email(tk.getMaTK(), "TAI_KHOAN", "Tài khoản MediFlow",
                 "Tài khoản của bạn đã được tạo. Tên đăng nhập: " + email + " hoặc " + sdt + ". Mật khẩu tạm thời: "
                         + matKhau + ". Vui lòng đổi mật khẩu ở lần đăng nhập đầu tiên.");
         Map<String, Object> kq = new LinkedHashMap<>();

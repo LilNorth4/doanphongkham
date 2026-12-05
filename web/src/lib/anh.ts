@@ -1,7 +1,9 @@
 /**
  * Ảnh minh họa dùng trên giao diện, gom một chỗ để dễ thay.
  *
- * Ảnh nằm trong web/public/anh/ (tải từ Unsplash, lưu sẵn để demo không cần Internet).
+ * Ảnh nằm trong web/public/anh/ (ảnh miễn phí từ Pexels/Unsplash, lưu sẵn để demo không cần Internet).
+ * Ảnh có người dùng bác sĩ, bệnh nhân người châu Á cho sát thực tế phòng khám Việt Nam (Pexels: 4225925, 4227090,
+ * 32486496, 38618415, 15641079, 4031323, 8376271, 29995617, 8376185, 7446656, 8313446).
  * Thay ảnh: chép file mới vào web/public/anh/ rồi đổi tên file tương ứng ở đây.
  */
 const anh = (ten: string) => `/anh/${ten}.jpg`
@@ -13,7 +15,7 @@ export const ANH = {
   // Nền riêng trang đăng nhập (cắt từ ảnh thiết kế): khẩu hiệu bên trái, quầy tiếp đón bên phải, nền giữa đã làm mờ.
   // Đổi ảnh thì đổi cả hậu tố -2, -3... để trình duyệt không dùng lại ảnh cũ đã lưu tạm
   dangNhapTrai: '/anh/dang-nhap-trai-2.webp',
-  dangNhapPhai: '/anh/dang-nhap-phai-2.webp',
+  dangNhapPhai: '/anh/dang-nhap-phai-3.webp',
   dangNhapMo: '/anh/dang-nhap-mo-2.webp',
 
   // Thẻ "Vì sao chọn chúng tôi" trên trang chủ bệnh nhân

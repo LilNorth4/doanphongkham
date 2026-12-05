@@ -49,21 +49,24 @@ export async function goi<T>(duong: string, phuongThuc: 'GET' | 'POST' | 'PUT' |
   } catch {
     throw new LoiApi('Không kết nối được máy chủ, vui lòng thử lại', 0)
   }
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}))
-    // Backend trả lỗi dạng {"detail": "thông báo"}
-    // Không có detail: thường là máy chủ chưa chạy/đang khởi động lại (proxy trả 5xx), không phải do dữ liệu
-    const thongBao = typeof body.detail === 'string' ? body.detail
-      : res.status >= 500 ? 'Máy chủ đang tạm ngừng hoặc gặp lỗi, vui lòng thử lại sau ít phút'
-        : res.status === 404 ? 'Máy chủ không có chức năng này, hãy kiểm tra backend đã cập nhật chưa'
-          : 'Dữ liệu gửi lên không hợp lệ'
-    if (res.status === 401 && token) {
-      luuToken(null)
-      window.dispatchEvent(new Event(SU_KIEN_HET_PHIEN))
-    }
-    throw new LoiApi(thongBao, res.status, typeof body.truong === 'string' ? body.truong : undefined)
-  }
+  if (!res.ok) throw await loiTuPhanHoi(res, token)
   return res.json() as Promise<T>
+}
+
+/** Đổi phản hồi lỗi của backend thành LoiApi; hết phiên (401) thì xóa token và báo cho khung ứng dụng. */
+export async function loiTuPhanHoi(res: Response, token: string | null): Promise<LoiApi> {
+  const body = await res.json().catch(() => ({}))
+  // Backend trả lỗi dạng {"detail": "thông báo"}
+  // Không có detail: thường là máy chủ chưa chạy/đang khởi động lại (proxy trả 5xx), không phải do dữ liệu
+  const thongBao = typeof body.detail === 'string' ? body.detail
+    : res.status >= 500 ? 'Máy chủ đang tạm ngừng hoặc gặp lỗi, vui lòng thử lại sau ít phút'
+      : res.status === 404 ? 'Máy chủ không có chức năng này, hãy kiểm tra backend đã cập nhật chưa'
+        : 'Dữ liệu gửi lên không hợp lệ'
+  if (res.status === 401 && token) {
+    luuToken(null)
+    window.dispatchEvent(new Event(SU_KIEN_HET_PHIEN))
+  }
+  return new LoiApi(thongBao, res.status, typeof body.truong === 'string' ? body.truong : undefined)
 }
 
 type GiaTriQuery = string | number | boolean | string[] | null | undefined

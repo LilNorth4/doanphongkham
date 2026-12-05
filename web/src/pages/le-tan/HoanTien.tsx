@@ -159,7 +159,8 @@ function XuLyPhieu({ maPht, onDong }: { maPht: number; onDong: () => void }) {
     await chay(() => api.duyetPhieuHoan(maPht, false, lyDo), 'Đã từ chối phiếu')
   }
 
-  const conLai = Number(p.ChungTu.DaThu) - Number(p.ChungTu.DaHoan)
+  // DaHoan không gồm phiếu đang xem; phiếu này đã hoàn thì phần còn hoàn được phải trừ cả nó
+  const conLai = Number(p.ChungTu.DaThu) - Number(p.ChungTu.DaHoan) - (p.TrangThai === 'DA_HOAN' ? Number(p.SoTien) : 0)
   const canXuLy = CAN_XU_LY.includes(p.TrangThai)
   const footer = canXuLy
     ? [<Button key="tc" danger loading={dangGui} onClick={tuChoi}>Từ chối</Button>,

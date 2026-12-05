@@ -94,7 +94,7 @@ public class TuVanSauKhamService {
                 + "trên. Không nhắc lại số liệu, không đưa chẩn đoán mới, không nêu thuốc mới, không đổi liều thuốc đã kê. "
                 + "Viết hoàn toàn bằng tiếng Việt, xưng \"mình\", gọi \"bạn\", chỉ dùng **in đậm** và gạch đầu dòng.";
         List<Map<String, String>> tin = List.of(Map.of("role", "system", "content",
-                        "Bạn là trợ lý sức khỏe của Azumedica, giải thích kết quả khám cho bệnh nhân."),
+                        "Bạn là trợ lý sức khỏe của MediFlow, giải thích kết quả khám cho bệnh nhân."),
                 Map.of("role", "user", "content", yeuCau));
         Optional<String> loiKhuyen = ollama.troChuyen(tin).filter(t -> !CHU_HAN.matcher(t).find());
         if (loiKhuyen.isEmpty() || !tomTat.contains(CAU_CUOI)) {

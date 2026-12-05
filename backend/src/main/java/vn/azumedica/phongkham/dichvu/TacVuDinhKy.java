@@ -43,6 +43,7 @@ public class TacVuDinhKy {
         chay("xử lý giữ chỗ hết hạn", datLich::xuLyGiuChoHetHan);
         chay("tự hủy lịch chưa duyệt", datLich::tuDongHuyChuaDuyet);
         chay("tự động vắng mặt", datLich::tuDongVangMat);
+        chay("đóng lượt khám chưa hoàn tất qua ngày", datLich::tuDongKhongHoanTat);
         chay("nhắc lịch", datLich::nhacLich);
         // Giờ dự kiến vào khám trôi theo thời gian thực, không chỉ đổi khi có người check-in (UC13.4)
         chay("cập nhật thời gian chờ", () -> tiepDon.capNhatThoiGianCho(null));
