@@ -18,12 +18,20 @@ NGUON = os.path.dirname(os.path.abspath(__file__))
 GOC = os.path.dirname(NGUON)
 ANH = os.path.join(GOC, 'anh')
 THU_MUC_DO_AN = os.path.dirname(os.path.dirname(os.path.dirname(GOC)))
-KET_QUA = os.path.join(THU_MUC_DO_AN, 'Báo cáo LaTeX')
+KET_QUA = os.path.join(THU_MUC_DO_AN, 'Báo cáo LaTeX (sửa lần 2)')
 sys.path.insert(0, NGUON)
 from tao_bao_cao import BaoCao  # noqa: E402  (dùng chung cách làm sạch văn xuôi)
+import do_chu  # noqa: E402
+
+
+def _bao_chu_nho(ten_file, rong_cm):
+    """In cảnh báo khi chữ trong sơ đồ in ra nhỏ hơn mức đọc được."""
+    pt = do_chu.co_chu_in(ten_file, rong_cm)
+    if pt is not None and pt < do_chu.CHU_TOI_THIEU:
+        print(f'  Cảnh báo: {ten_file} in ra chữ khoảng {pt:.1f} pt (nên >= {do_chu.CHU_TOI_THIEU})')
 
 RONG_TOI_DA = 15.5   # cm: khổ A4 21 cm trừ lề trái 3 cm, lề phải 2 cm
-CAO_TOI_DA = 20.0
+CAO_TOI_DA = 17.0   # cm: giống bản Word, hình cao không chiếm trọn trang
 TEP_MAU = ('reportICTU.cls', 'titledot.sty', 'titlesec.sty', 'titletoc.sty', 'Figures/logo_ictu.jpg',
            'chuong/loi_cam_doan.tex', 'chuong/nhan_xet_gvhd.tex')
 
@@ -36,6 +44,7 @@ KY_TU = {
 }
 DAC_BIET = {'\\': r'\textbackslash{}', '&': r'\&', '%': r'\%', '$': r'\$', '#': r'\#', '_': r'\_', '{': r'\{',
             '}': r'\}', '~': r'\textasciitilde{}', '^': r'\textasciicircum{}'}
+TRICH_DAN = re.compile(r'\[(\d+)\]')   # [n] trong văn bản -> \cite{tln} (danh mục đánh số theo thứ tự xuất hiện)
 THAM_CHIEU = re.compile(r'\{([HB]):([\w.-]+)\}')
 
 
@@ -71,7 +80,7 @@ def tex(chu, dinh_dang=True):
                 manh.append(r'Bảng~\ref{b:' + m.group(2) + '}')
             dau = m.end()
         manh.append(_thoat(phan[dau:]))
-        noi = ''.join(manh)
+        noi = TRICH_DAN.sub(lambda m: r'\cite{tl' + m.group(1) + '}', ''.join(manh))
         ra.append(f'{lenh}{{{noi}}}' if lenh else noi)
     return ''.join(ra)
 
@@ -136,9 +145,12 @@ class BaoCaoTex:
             self.anh_dung.append(ten_file)
         return 'Figures/' + ten_file
 
-    def hinh(self, ten_file, chu_thich, rong=None, cao=CAO_TOI_DA):
+    def hinh(self, ten_file, chu_thich, rong=None, cao=CAO_TOI_DA, tu_xoay=True):
         w, h = Image.open(os.path.join(ANH, ten_file)).size
         rong = min(rong or RONG_TOI_DA, RONG_TOI_DA, w / h * cao)
+        if tu_xoay and do_chu.nen_xoay(ten_file, rong):
+            return self.hinh_ngang(ten_file, chu_thich)
+        _bao_chu_nho(ten_file, rong)
         nhan = _nhan(ten_file)
         self.nhan_hinh.add(nhan)
         self._ghi(r'\begin{figure}[H]', r'\centering',
@@ -152,8 +164,10 @@ class BaoCaoTex:
         for ten_file, chu_thich in ds:
             nhan = _nhan(ten_file)
             self.nhan_hinh.add(nhan)
+            _bao_chu_nho(ten_file, do_chu.kich_thuoc(ten_file, *do_chu.NGANG))
             self._ghi(r'\begin{landscape}', r'\begin{figure}[p]', r'\centering',
-                      rf'\includegraphics[width=24cm,height=13cm,keepaspectratio]{{{self._anh(ten_file)}}}',
+                      rf'\includegraphics[width={do_chu.NGANG[0]}cm,height={do_chu.NGANG[1]}cm,keepaspectratio]'
+                      rf'{{{self._anh(ten_file)}}}',
                       rf'\caption{{{tex(chu_thich)}}}', rf'\label{{{nhan}}}', r'\end{figure}', r'\end{landscape}', '')
 
     # ---- bảng
@@ -176,7 +190,6 @@ class BaoCaoTex:
             o = []
             for j in range(n):
                 gia_tri = str(dong[j]) if j < len(dong) else ''
-                gia_tri = re.sub(r'\s?\[\d+(?:\s?[,–-]\s?\d+)*\]', '', gia_tri)
                 chu = r'\newline '.join(tex(x) for x in gia_tri.split('\n'))
                 o.append(rf'\textbf{{{chu}}}' if dam_cot_dau and j == 0 and chu else chu)
             self._ghi(' & '.join(o) + r' \\ \hline')
@@ -296,6 +309,14 @@ def _sua_main(mau):
     s = s[:dau] + r'\input{chuong/tai_lieu_tham_khao}' + s[cuoi:]
     s = s.replace(r'\addcontentsline{toc}{chapter}{Danh sách bảng}', r'\addcontentsline{toc}{chapter}{DANH SÁCH CÁC BẢNG}')
     s = s.replace(r'\addcontentsline{toc}{chapter}{Danh sách hình vẽ}', r'\addcontentsline{toc}{chapter}{DANH SÁCH CÁC HÌNH}')
+    # Chú thích dạng "Hình 1.1. ..." theo mẫu của Khoa; tiêu đề danh mục tài liệu viết hoa
+    s = s.replace(r'\captionsetup[table]{position=top}', r'\captionsetup[table]{position=top}' + '\n'
+                  r'\captionsetup{labelsep=period}', 1)
+    s = s.replace(r'\renewcommand{\refname}{TÀI LIỆU THAM KHẢO}',
+                  r'\renewcommand{\refname}{TÀI LIỆU THAM KHẢO}\renewcommand{\bibname}{TÀI LIỆU THAM KHẢO}')
+    # Thứ tự phần đầu theo mẫu: Mục lục -> Danh sách bảng -> Danh sách hình -> Danh mục từ viết tắt
+    s = s.replace(r'\input{chuong/tu_viet_tat} %DANH MỤC TỪ VIẾT TẮT' + '\n', '', 1)
+    s = s.replace(r'\listoffigures', r'\listoffigures' + '\n' r'\newpage' + '\n' r'\input{chuong/tu_viet_tat}', 1)
     s = s.replace(r'\addcontentsline{toc}{chapter}{Tài liệu tham khảo}', r'\addcontentsline{toc}{chapter}{TÀI LIỆU THAM KHẢO}')
     return s
 
@@ -367,6 +388,10 @@ def chay():
         'chuong/loi_cam_on.tex': _loi_cam_on(bc.cam_on, ho_ten),
         'Main_DA_KLTN_ICTU.tex': _sua_main(os.path.join(KET_QUA, 'mau_main.tex')),
     }
+    # Lời cam đoan dùng trang của mẫu, chỉ thay chữ viết tắt (ĐA/KLTN) để khớp loại đề tài
+    with open(os.path.join(KET_QUA, 'chuong', 'loi_cam_doan.tex'), encoding='utf-8') as f:
+        tep_ra['chuong/loi_cam_doan.tex'] = (f.read().replace('nội dung (ĐA/KLTN)', 'nội dung đồ án tốt nghiệp')
+                                             .replace('Bản đề tài (ĐA/KLTN)', 'Bản đồ án'))
     for ten in ('tu_viet_tat', 'phan_mo_dau', 'chuong_1', 'chuong_2', 'chuong_3', 'chuong_4', 'ket_luan',
                 'tai_lieu_tham_khao'):
         tep_ra[f'chuong/{ten}.tex'] = '\n'.join(bc.tep[ten]).replace('\n\n\n', '\n\n') + '\n'

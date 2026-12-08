@@ -29,7 +29,7 @@ DS = [
     ('gd-le-tan-dat-lich-ho', 'lan.nt@mediflow.vn', '/le-tan/dat-lich', 1500, (1440, 900)),
     ('gd-thanh-toan', 'lan.nt@mediflow.vn', '/le-tan/thanh-toan', 1500, (1440, 900)),
     ('gd-bac-si-lich-kham', 'minh.tv@mediflow.vn', '/bac-si/lich-kham', 1500, (1440, 900)),
-    ('gd-kham-benh', 'minh.tv@mediflow.vn', '/bac-si/kham/310', 2000, (1440, 900)),
+    ('gd-kham-benh', 'minh.tv@mediflow.vn', '/bac-si/kham/259', 2000, (1440, 900)),
     ('gd-can-lam-sang', 'ha.lt@mediflow.vn', '/can-lam-sang', 1500, (1440, 900)),
     ('gd-lich-lam-viec', 'admin@mediflow.vn', '/lich-lam-viec', 1500, (1440, 900)),
     ('gd-thong-ke', 'admin@mediflow.vn', '/quan-ly/thong-ke', 2500, (1440, 900)),

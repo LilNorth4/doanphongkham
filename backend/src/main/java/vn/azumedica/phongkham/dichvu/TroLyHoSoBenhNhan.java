@@ -4,13 +4,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
-import tools.jackson.databind.ObjectMapper;
 import vn.azumedica.phongkham.chung.DongHo;
 import vn.azumedica.phongkham.chung.TroLyAI;
 import vn.azumedica.phongkham.chung.TroLyLuat;
@@ -20,8 +18,8 @@ import static vn.azumedica.phongkham.dichvu.TroLySucKhoeService.LUU_Y;
 import static vn.azumedica.phongkham.dichvu.TroLySucKhoeService.NGAY;
 
 /**
- * Phần dữ liệu bệnh nhân của trợ lý sức khỏe (UC14.1): công cụ cho Claude đọc hồ sơ, kết quả xét nghiệm, lịch hẹn;
- * đọc và giải thích chỉ số theo khoảng tham chiếu khi trả lời bằng luật.
+ * Phần dữ liệu bệnh nhân của trợ lý sức khỏe (UC14.1): đọc và giải thích chỉ số, kết luận cận lâm sàng của hồ sơ theo
+ * khoảng tham chiếu; chạy trên máy chủ phòng khám, không gửi hồ sơ ra dịch vụ AI bên ngoài.
  */
 @Component
 class TroLyHoSoBenhNhan {
@@ -31,81 +29,13 @@ class TroLyHoSoBenhNhan {
     }
 
     private final HoSoSucKhoeService hoSoSucKhoe;
-    private final TroLyTraCuu traCuu;
     private final TruyVan tv;
     private final DongHo dongHo;
-    private final ObjectMapper json;
 
-    TroLyHoSoBenhNhan(HoSoSucKhoeService hoSoSucKhoe, TroLyTraCuu traCuu, TruyVan tv, DongHo dongHo, ObjectMapper json) {
+    TroLyHoSoBenhNhan(HoSoSucKhoeService hoSoSucKhoe, TruyVan tv, DongHo dongHo) {
         this.hoSoSucKhoe = hoSoSucKhoe;
-        this.traCuu = traCuu;
         this.tv = tv;
         this.dongHo = dongHo;
-        this.json = json;
-    }
-
-
-    /** Công cụ Claude gọi khi trả lời (không gửi họ tên, mã, SĐT – BR20); kết quả dạng JSON. */
-    String congCu(String ten, Map<String, Object> thamSo, Integer maBN) {
-        Integer maCK = thamSo.get("ma_ck") instanceof Number n ? n.intValue() : null;
-        Object kq = switch (ten) {
-            case "xem_ho_so_suc_khoe" -> hoSo(maBN);
-            case "xem_ket_qua_xet_nghiem" -> ketQua(maBN);
-            case "danh_sach_chuyen_khoa" -> tv.ds("SELECT MaCK, TenCK FROM ChuyenKhoa WHERE TrangThai = 'HOAT_DONG' ORDER BY MaCK");
-            case "lich_hen_sap_toi" -> traCuu.lichHenSapToi(maBN);
-            case "tra_lich_trong" -> traCuu.lichTrongDuLieu(maCK,
-                    thamSo.get("ngay") instanceof String s && !s.isBlank() ? LocalDate.parse(s.strip()) : null);
-            case "danh_sach_bac_si" -> traCuu.bacSiDuLieu(maCK);
-            case "tra_gia_dich_vu" -> traCuu.giaDuLieu(thamSo.get("tu_khoa") instanceof String s ? s : null);
-            default -> Map.of("loi", "Không có công cụ " + ten);
-        };
-        return json.writeValueAsString(kq);
-    }
-
-    private Map<String, Object> hoSo(Integer maBN) {
-        Map<String, Object> bn = tv.mot("SELECT NgaySinh, GioiTinh, DiUng FROM BenhNhan WHERE MaBN = ?", maBN);
-        Map<String, Object> kq = new LinkedHashMap<>();
-        kq.put("tuoi", tuoi(maBN));
-        kq.put("gioi_tinh", bn == null ? null : bn.get("GioiTinh"));
-        kq.put("di_ung", bn == null || bn.get("DiUng") == null ? "Chưa ghi nhận" : bn.get("DiUng"));
-        kq.put("chan_doan_gan_day", tv.ds("""
-                SELECT lk.NgayKham AS ngay_kham, ck.TenCK AS chuyen_khoa, hs.ChanDoan AS chan_doan, icd.TenBenh AS benh_icd
-                FROM LuotKham lk JOIN HoSoBenhAn hs ON hs.MaLK = lk.MaLK JOIN NhanVien bs ON bs.MaNV = lk.MaBS
-                LEFT JOIN ChuyenKhoa ck ON ck.MaCK = bs.MaCK LEFT JOIN BenhICD icd ON icd.MaICD = hs.MaICD
-                WHERE lk.MaBN = ? AND lk.TrangThai = 'HOAN_THANH' AND hs.TrangThai = 'HOAN_TAT'
-                ORDER BY lk.NgayKham DESC LIMIT 5""", maBN));
-        return kq;
-    }
-
-    /** Chỉ số theo từng loại: tối đa 3 lần đo gần nhất kèm đánh giá; kết luận CĐHA, nội soi gần đây. */
-    private Map<String, Object> ketQua(Integer maBN) {
-        List<Map<String, Object>> chiSo = new ArrayList<>();
-        for (Map<String, Object> d : hoSoSucKhoe.chiSoTheoLanKham(maBN)) {
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> diem = (List<Map<String, Object>>) d.get("Diem");
-            List<Map<String, Object>> gan = new ArrayList<>();
-            for (Map<String, Object> p : diem.subList(Math.max(0, diem.size() - 3), diem.size())) {
-                Map<String, Object> x = new LinkedHashMap<>();
-                x.put("ngay", p.get("NgayKham"));
-                x.put("gia_tri", p.get("GiaTri2") == null ? p.get("GiaTri") : p.get("GiaTri") + "/" + p.get("GiaTri2"));
-                x.put("danh_gia", danhGia(d, p));
-                gan.add(x);
-            }
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("chi_so", d.get("Ten"));
-            m.put("nhom", d.get("Nhom"));
-            m.put("don_vi", d.get("DonVi"));
-            m.put("khoang_tham_chieu", khoang(d));
-            m.put("cac_lan_do", gan);
-            chiSo.add(m);
-        }
-        Map<String, Object> kq = new LinkedHashMap<>();
-        kq.put("chi_so", chiSo);
-        kq.put("ket_luan_cls", ketLuanCls(maBN));
-        if (chiSo.isEmpty()) {
-            kq.put("ghi_chu", "Hồ sơ chưa có kết quả xét nghiệm, chỉ số nào từ các lần khám đã hoàn tất tại phòng khám");
-        }
-        return kq;
     }
 
     private List<Map<String, Object>> ketLuanCls(Integer maBN) {

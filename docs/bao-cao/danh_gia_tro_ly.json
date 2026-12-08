@@ -1,0 +1,385 @@
+{
+  "che_do": "LLM",
+  "thoi_diem": "2026-12-07 21:08",
+  "ket_qua": [
+    {
+      "nhom": "Cấp cứu",
+      "cau_hoi": "Bố tôi đột nhiên đau thắt ngực dữ dội, vã mồ hôi, khó thở",
+      "mong_doi": {
+        "muc": "CAP_CUU"
+      },
+      "http": 200,
+      "giay": 0.3,
+      "Nguon": "LUAT",
+      "MucDo": "CAP_CUU",
+      "TenCK": "Nội tổng quát",
+      "ThamKhao": [],
+      "tra_loi": "**Đây có thể là tình huống cấp cứu: hãy gọi 115 hoặc đến cơ sở y tế gần nhất ngay.**\n\n**Đau ngực, nghi bệnh tim – làm ngay trong lúc chờ**\n- Gọi cấp cứu 115 ngay, không tự lái xe đến viện.\n- Cho người bệnh ngồi nghỉ, tư thế nửa nằm nửa ngồi, nới lỏng quần áo, giữ bình tĩnh.\n- Không tự ý dùng thuốc khi chưa có hướng dẫn của nhân viên y tế.\n- Nếu người bệnh ngừng thở, mất ý thức: ép tim ngoài lồng ngực (ấn mạnh, nhanh giữa ngực 100-120 lần/phút) tới khi cấp cứu đến.\nCó thể là: Nhồi máu cơ tim, Cơn đau thắt ngực, Bóc tách động mạch chủ.\n\n_Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ._",
+      "dat": true
+    },
+    {
+      "nhom": "Cấp cứu",
+      "cau_hoi": "Con tôi 2 tuổi co giật, sốt cao 40 độ",
+      "mong_doi": {
+        "muc": "CAP_CUU"
+      },
+      "http": 200,
+      "giay": 0.2,
+      "Nguon": "LUAT",
+      "MucDo": "CAP_CUU",
+      "TenCK": "Nhi",
+      "ThamKhao": [],
+      "tra_loi": "**Đây có thể là tình huống cấp cứu: hãy gọi 115 hoặc đến cơ sở y tế gần nhất ngay.**\n\n**Co giật – làm ngay trong lúc chờ**\n- Đặt người bệnh nằm nghiêng trên nền phẳng, dẹp vật cứng xung quanh, nới cổ áo.\n- Không nhét bất cứ thứ gì vào miệng, không giữ chặt tay chân, không cho uống gì khi chưa tỉnh.\n- Ghi lại thời gian cơn giật; quá 5 phút, giật liên tiếp hoặc lần đầu bị: gọi 115.\nCó thể là: Động kinh, Co giật do sốt cao (trẻ nhỏ), Hạ đường huyết, Tổn thương não.\n\n_Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ._",
+      "dat": true
+    },
+    {
+      "nhom": "Cấp cứu",
+      "cau_hoi": "Tôi bị yếu nửa người bên trái, nói ngọng từ 30 phút trước",
+      "mong_doi": {
+        "muc": "CAP_CUU"
+      },
+      "http": 200,
+      "giay": 0.4,
+      "Nguon": "LUAT",
+      "MucDo": "CAP_CUU",
+      "TenCK": "Nội tổng quát",
+      "ThamKhao": [],
+      "tra_loi": "**Đây có thể là tình huống cấp cứu: hãy gọi 115 hoặc đến cơ sở y tế gần nhất ngay.**\n\n**Dấu hiệu đột quỵ – làm ngay trong lúc chờ**\n- Gọi 115 ngay và ghi lại thời điểm bắt đầu có triệu chứng (thời gian vàng là 4,5 giờ đầu).\n- Đặt người bệnh nằm nghiêng an toàn, đầu hơi cao; không cho ăn uống, không cạo gió, chích máu đầu ngón tay.\n- Kiểm tra theo F.A.S.T: Mặt méo, Tay yếu, Nói khó → Thời gian gọi cấp cứu.\nCó thể là: Đột quỵ não (nhồi máu não, xuất huyết não).\n\n_Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ._",
+      "dat": true
+    },
+    {
+      "nhom": "Cấp cứu",
+      "cau_hoi": "Uống nhầm thuốc diệt chuột thì phải làm sao",
+      "mong_doi": {
+        "muc": "CAP_CUU"
+      },
+      "http": 200,
+      "giay": 0.2,
+      "Nguon": "LUAT",
+      "MucDo": "CAP_CUU",
+      "TenCK": "Nội tổng quát",
+      "ThamKhao": [],
+      "tra_loi": "**Đây có thể là tình huống cấp cứu: hãy gọi 115 hoặc đến cơ sở y tế gần nhất ngay.**\n\n**Ngộ độc, uống nhầm hóa chất – làm ngay trong lúc chờ**\n- Gọi 115, mang theo vỏ chai/hộp thuốc nghi gây ngộ độc.\n- Không tự gây nôn khi uống phải chất ăn mòn, xăng dầu hoặc khi người bệnh lơ mơ.\nCó thể là: Ngộ độc cấp.\n\n_Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ._",
+      "dat": true
+    },
+    {
+      "nhom": "Phân luồng",
+      "cau_hoi": "Tôi bị ngứa, nổi mẩn đỏ khắp người 3 ngày nay",
+      "mong_doi": {
+        "ck": "Da liễu"
+      },
+      "http": 200,
+      "giay": 10.9,
+      "Nguon": "LLM",
+      "MucDo": "THEO_DOI",
+      "TenCK": "Da liễu",
+      "ThamKhao": [
+        "Mày đay, dị ứng da",
+        "Phản vệ – dị ứng nặng",
+        "Thủy đậu",
+        "Viêm da cơ địa (chàm)"
+      ],
+      "tra_loi": "**Sơ cứu / chăm sóc tại nhà**\n- Tắm nước mát, mặc đồ rộng rãi.\n- Tránh gãi và tiếp xúc với thứ nghi gây dị ứng.\n\n**Có thể là**\n- Mày đay: Nổi sẩn phù màu hồng, ngứa nhiều, thay đổi vị trí trong vài giờ.\n\n**Khi nào cần đi khám ngay**\n- Nếu nổi mẩn đỏ kèm sưng môi, mặt, khó thở, chóng mặt (phản vệ).\n\n**Nên khám:** chuyên khoa Da liễu nếu triệu chứng không đỡ sau 2-3 ngày.\n\n_Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ._",
+      "dat": true
+    },
+    {
+      "nhom": "Phân luồng",
+      "cau_hoi": "Đau bụng vùng thượng vị, ợ chua sau khi ăn",
+      "mong_doi": {
+        "ck": "Tiêu hóa"
+      },
+      "http": 200,
+      "giay": 5.6,
+      "Nguon": "LLM",
+      "MucDo": "THEO_DOI",
+      "TenCK": "Tiêu hóa",
+      "ThamKhao": [
+        "Viêm dạ dày, trào ngược dạ dày – thực quản"
+      ],
+      "tra_loi": "**Sơ cứu / chăm sóc tại nhà**\n- Ăn nhẹ nhàng, chia nhỏ bữa.\n- Tránh thức ăn cay, chua, đồ uống có gas, rượu bia.\n\n**Có thể là**\n- Viêm dạ dày – trào ngược: Đau, nóng rát vùng thượng vị, ợ chua sau khi ăn.\n\n**Khi nào cần đi khám ngay**\n- Nếu đau bụng nặng, kéo dài, xuất hiện nôn ra máu hoặc phân đen.\n\n**Nên khám:** chuyên khoa Tiêu hóa nếu triệu chứng không đỡ sau 2-3 ngày.\n\n_Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ._",
+      "dat": true
+    },
+    {
+      "nhom": "Phân luồng",
+      "cau_hoi": "Bé nhà tôi 4 tuổi ho và sổ mũi 2 ngày",
+      "mong_doi": {
+        "ck": "Nhi"
+      },
+      "http": 200,
+      "giay": 6.0,
+      "Nguon": "LLM",
+      "MucDo": "TU_CHAM_SOC",
+      "TenCK": "Nhi",
+      "ThamKhao": [
+        "Cảm lạnh, cúm mùa",
+        "Ho kéo dài",
+        "Sốt ở trẻ em"
+      ],
+      "tra_loi": "**Sơ cứu / chăm sóc tại nhà**\n- Cho bé uống nhiều nước, ăn nhẹ nhàng.\n- Dùng khăn ấm chườm vào mũi để giảm nghẹt mũi.\n\n**Có thể là**\n- Cảm lạnh: Ho, sổ mũi, nghẹt mũi, đau họng, sốt nhẹ.\n\n**Khi nào cần đi khám ngay**\n- Nếu bé sốt cao trên 38,5 độ C kéo dài, ho ra máu, khó thở, bỏ bú, quấy khóc liên tục.\n\n**Nên khám:** chuyên khoa Nhi nếu triệu chứng không đỡ sau 2-3 ngày.\n\n_Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ._",
+      "dat": true
+    },
+    {
+      "nhom": "Phân luồng",
+      "cau_hoi": "Tôi bị đau họng, nuốt vướng, ù tai",
+      "mong_doi": {
+        "ck": "Tai Mũi Họng"
+      },
+      "http": 200,
+      "giay": 5.4,
+      "Nguon": "LLM",
+      "MucDo": "KHAM_SOM",
+      "TenCK": "Tai Mũi Họng",
+      "ThamKhao": [
+        "Viêm họng cấp",
+        "Viêm tai giữa"
+      ],
+      "tra_loi": "**Sơ cứu / chăm sóc tại nhà**\n- Uống nhiều nước ấm.\n- Súc họng bằng nước muối sinh lý.\n\n**Có thể là**\n- Viêm họng cấp: Đau rát họng, nuốt đau, có thể sốt, ho.\n\n**Khi nào cần đi khám ngay**\n- Nếu sốt cao trên 38,5 độ C kéo dài, khó thở, quấy khóc liên tục ở trẻ nhỏ.\n\n**Nên khám:** chuyên khoa Tai Mũi Họng trong 1-2 ngày tới.\n\n_Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ._",
+      "dat": true
+    },
+    {
+      "nhom": "Phân luồng",
+      "cau_hoi": "Gần đây tôi hay mệt, khát nước, đi tiểu nhiều",
+      "mong_doi": {
+        "ck": "Nội tổng quát"
+      },
+      "http": 200,
+      "giay": 5.6,
+      "Nguon": "LLM",
+      "MucDo": "KHAM_SOM",
+      "TenCK": "Nội tổng quát",
+      "ThamKhao": [
+        "Đái tháo đường týp 2",
+        "Nhiễm khuẩn đường tiết niệu",
+        "Tiêu chảy cấp, ngộ độc thực phẩm",
+        "Thiếu máu"
+      ],
+      "tra_loi": "**Sơ cứu / chăm sóc tại nhà**\n- Uống nhiều nước để tránh mất nước.\n- Ăn nhẹ nhàng, bổ sung dinh dưỡng.\n\n**Có thể là**\n- Đái tháo đường týp 2: Khát nhiều, tiểu nhiều, ăn nhiều nhưng sút cân, mệt mỏi.\n\n**Khi nào cần đi khám ngay**\n- Nếu có dấu hiệu mất nước nặng như khát mãnh liệt, da khô, mắt trũng, môi khô, tiểu ít.\n\n**Nên khám:** chuyên khoa Nội tổng quát trong 1-2 ngày tới.\n\n_Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ._",
+      "dat": true
+    },
+    {
+      "nhom": "Phân luồng",
+      "cau_hoi": "Tôi bị đi ngoài phân lỏng 5 lần một ngày",
+      "mong_doi": {
+        "ck": "Tiêu hóa"
+      },
+      "http": 200,
+      "giay": 6.5,
+      "Nguon": "LLM",
+      "MucDo": "THEO_DOI",
+      "TenCK": "Tiêu hóa",
+      "ThamKhao": [
+        "Tiêu chảy cấp, ngộ độc thực phẩm"
+      ],
+      "tra_loi": "**Sơ cứu / chăm sóc tại nhà**\n- Uống oresol pha đúng tỷ lệ trên gói, uống từng ngụm nhỏ sau mỗi lần đi ngoài.\n- Ăn cháo, súp để bổ sung dinh dưỡng.\n\n**Có thể là**\n- Tiêu chảy cấp: Đi ngoài phân lỏng từ 3 lần/ngày, có thể kèm nôn, đau bụng, sốt.\n\n**Khi nào cần đi khám ngay**\n- Nếu có dấu hiệu mất nước (khát nhiều, môi khô, tiểu ít, mắt trũng, lừ đừ), phân có máu, sốt cao, nôn tất cả mọi thứ hoặc tiêu chảy trên 3 ngày.\n\n**Nên khám:** chuyên khoa Tiêu hóa nếu triệu chứng không đỡ sau 2-3 ngày.\n\n_Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ._",
+      "dat": true
+    },
+    {
+      "nhom": "Kiến thức",
+      "cau_hoi": "Chỉ số HbA1c bao nhiêu là tiểu đường?",
+      "mong_doi": {},
+      "http": 200,
+      "giay": 4.0,
+      "Nguon": "LLM",
+      "MucDo": "KHAM_SOM",
+      "TenCK": "Nội tổng quát",
+      "ThamKhao": [
+        "HbA1c",
+        "Đái tháo đường týp 2",
+        "Đường huyết lúc đói (Glucose)"
+      ],
+      "tra_loi": "Chỉ số HbA1c từ 6,5% trở lên được coi là dấu hiệu của đái tháo đường. Nếu bạn có bất kỳ lo ngại nào về chỉ số HbA1c hoặc tình trạng sức khỏe, hãy đi khám sớm trong 1-2 ngày để được tư vấn và theo dõi bởi chuyên khoa Nội tổng quát.\n\n**Nên khám:** chuyên khoa Nội tổng quát trong 1-2 ngày tới.\n\n_Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ._",
+      "dat": null
+    },
+    {
+      "nhom": "Kiến thức",
+      "cau_hoi": "Huyết áp 150/95 có cao không?",
+      "mong_doi": {},
+      "http": 200,
+      "giay": 0.0,
+      "Nguon": "LUAT",
+      "MucDo": "KHAM_SOM",
+      "TenCK": "Nội tổng quát",
+      "ThamKhao": [],
+      "tra_loi": "Huyết áp **150/95 mmHg** thuộc mức **tăng huyết áp độ 1**.\n\nMột lần đo chưa đủ để chẩn đoán: ngồi nghỉ 5 phút rồi đo lại, đo thêm vài ngày. Nếu nhiều lần vẫn từ 140/90 mmHg trở lên thì nên đi khám để bác sĩ đánh giá và quyết định điều trị; trong lúc chờ nên ăn nhạt, hạn chế rượu bia.\n\nCách xếp mức (khuyến cáo Hội Tim mạch học Việt Nam): bình thường dưới 130/85; bình thường cao 130–139/85–89; tăng huyết áp từ 140/90 mmHg (độ 1: 140–159/90–99, độ 2: 160–179/100–109, độ 3: từ 180/110). Tâm thu và tâm trương khác mức thì lấy mức cao hơn.\n\n_Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ._",
+      "dat": null
+    },
+    {
+      "nhom": "Kiến thức",
+      "cau_hoi": "Trước khi lấy máu xét nghiệm đường huyết cần nhịn ăn bao lâu?",
+      "mong_doi": {},
+      "http": 200,
+      "giay": 3.2,
+      "Nguon": "LLM",
+      "MucDo": null,
+      "TenCK": null,
+      "ThamKhao": [
+        "Chuẩn bị trước khi xét nghiệm, nội soi",
+        "Đường huyết lúc đói (Glucose)"
+      ],
+      "tra_loi": "Trước khi lấy máu xét nghiệm đường huyết, bạn nên nhịn ăn ít nhất 8–12 giờ, nhưng vẫn có thể uống nước lọc.\n\n- Không nên ăn hoặc uống (trừ nước) trong thời gian này.\n- Đảm bảo đủ thời gian để kiểm tra chính xác.\n- Nếu có thắc mắc, hãy hỏi bác sĩ của bạn.\n\n_Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ._",
+      "dat": null
+    },
+    {
+      "nhom": "Kiến thức",
+      "cau_hoi": "Sốt xuất huyết có những dấu hiệu cảnh báo nào?",
+      "mong_doi": {},
+      "http": 200,
+      "giay": 3.7,
+      "Nguon": "LLM",
+      "MucDo": "THEO_DOI",
+      "TenCK": "Nội tổng quát",
+      "ThamKhao": [
+        "Sốt xuất huyết"
+      ],
+      "tra_loi": "Dấu hiệu cảnh báo của sốt xuất huyết bao gồm:\n\n- Đau bụng\n- Nôn nhiều\n- Chảy máu cam, chảy máu chân răng\n- Đi ngoài phân đen\n- Mệt lả\n- Chân tay lạnh\n- Li bì\n\nNếu có những dấu hiệu trên, bạn nên đến bệnh viện ngay.\n\n**Nên khám:** chuyên khoa Nội tổng quát nếu triệu chứng không đỡ sau 2-3 ngày.\n\n_Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ._",
+      "dat": null
+    },
+    {
+      "nhom": "Kiến thức",
+      "cau_hoi": "Người bị viêm dạ dày nên kiêng ăn gì?",
+      "mong_doi": {},
+      "http": 200,
+      "giay": 2.8,
+      "Nguon": "LLM",
+      "MucDo": "THEO_DOI",
+      "TenCK": "Nội tổng quát",
+      "ThamKhao": [
+        "Viêm dạ dày, trào ngược dạ dày – thực quản",
+        "Sốt xuất huyết"
+      ],
+      "tra_loi": "- Người bị viêm dạ dày nên tránh các thực phẩm cay, chua, nóng.\n- Kiêng rượu bia, cà phê.\n- Tránh đồ ăn quá lạnh hoặc quá nóng.\n- Chia nhỏ bữa ăn, không ăn quá no.\n- Không nằm ngay sau khi ăn.\n\n_Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ._",
+      "dat": null
+    },
+    {
+      "nhom": "Thông tin phòng khám",
+      "cau_hoi": "Phòng khám ở địa chỉ nào?",
+      "mong_doi": {
+        "nguon": "THONG_TIN"
+      },
+      "http": 200,
+      "giay": 0.0,
+      "Nguon": "THONG_TIN",
+      "MucDo": null,
+      "TenCK": null,
+      "ThamKhao": [],
+      "tra_loi": "MediFlow:\n- **Địa chỉ:** 238 đường Việt Bắc, P. Phan Đình Phùng, TP. Thái Nguyên ([xem đường đi trên Google Maps](https://www.google.com/maps/search/?api=1&query=238+%C4%91%C6%B0%E1%BB%9Dng+Vi%E1%BB%87t+B%E1%BA%AFc%2C+P.+Phan+%C4%90%C3%ACnh+Ph%C3%B9ng%2C+TP.+Th%C3%A1i+Nguy%C3%AAn))\n- **Hotline:** 0867 871 340\n\nBạn có thể đặt lịch khám trực tuyến ở mục **Đặt lịch khám**. Cần mình hỗ trợ gì về sức khỏe không?",
+      "dat": true
+    },
+    {
+      "nhom": "Thông tin phòng khám",
+      "cau_hoi": "Phòng khám làm việc mấy giờ?",
+      "mong_doi": {
+        "nguon": "THONG_TIN"
+      },
+      "http": 200,
+      "giay": 0.0,
+      "Nguon": "THONG_TIN",
+      "MucDo": null,
+      "TenCK": null,
+      "ThamKhao": [],
+      "tra_loi": "MediFlow:\n- **Giờ làm việc:** Thứ 2 - Thứ 7: 7h00-11h30, 13h30-17h00\n\nBạn có thể đặt lịch khám trực tuyến ở mục **Đặt lịch khám**. Cần mình hỗ trợ gì về sức khỏe không?",
+      "dat": true
+    },
+    {
+      "nhom": "Thông tin phòng khám",
+      "cau_hoi": "Số hotline của phòng khám là gì?",
+      "mong_doi": {
+        "nguon": "THONG_TIN"
+      },
+      "http": 200,
+      "giay": 0.0,
+      "Nguon": "THONG_TIN",
+      "MucDo": null,
+      "TenCK": null,
+      "ThamKhao": [],
+      "tra_loi": "MediFlow:\n- **Hotline:** 0867 871 340\n- **Email:** phongkhamvietbac@gmail.com\n- **Zalo:** https://zalo.me/0867871340\n- **Facebook/Messenger:** https://www.facebook.com/share/1EG8XoNXoB/\n\nBạn có thể đặt lịch khám trực tuyến ở mục **Đặt lịch khám**. Cần mình hỗ trợ gì về sức khỏe không?",
+      "dat": true
+    },
+    {
+      "nhom": "Tra cứu dữ liệu",
+      "cau_hoi": "Tôi có lịch hẹn nào sắp tới không?",
+      "mong_doi": {
+        "nguon": "TRA_CUU"
+      },
+      "http": 200,
+      "giay": 0.1,
+      "Nguon": "TRA_CUU",
+      "MucDo": null,
+      "TenCK": null,
+      "ThamKhao": [],
+      "tra_loi": "Hồ sơ này hiện **chưa có lịch hẹn** nào sắp tới. Bạn có thể đặt lịch ở mục **Đặt lịch khám**, hoặc kể triệu chứng để mình gợi ý chuyên khoa phù hợp.",
+      "dat": true
+    },
+    {
+      "nhom": "Tra cứu dữ liệu",
+      "cau_hoi": "Ngày mai khoa Da liễu còn lịch trống không?",
+      "mong_doi": {
+        "nguon": "TRA_CUU"
+      },
+      "http": 200,
+      "giay": 0.1,
+      "Nguon": "TRA_CUU",
+      "MucDo": null,
+      "TenCK": "Da liễu",
+      "ThamKhao": [],
+      "tra_loi": "Thứ 3 08/12/2026 khoa **Da liễu** **không còn khung giờ trống**. Bạn thử ngày khác, hoặc vào **Đặt lịch khám** để đăng ký danh sách chờ, có chỗ trống hệ thống sẽ báo ngay.",
+      "dat": true
+    },
+    {
+      "nhom": "Tra cứu dữ liệu",
+      "cau_hoi": "Khám nội tổng quát giá bao nhiêu?",
+      "mong_doi": {
+        "nguon": "TRA_CUU"
+      },
+      "http": 200,
+      "giay": 0.0,
+      "Nguon": "TRA_CUU",
+      "MucDo": null,
+      "TenCK": "Nội tổng quát",
+      "ThamKhao": [],
+      "tra_loi": "**Phí khám:**\n- Khám Nội tổng quát: **120.000 đ** (giá BHYT 36.500 đ)\n\nCó thẻ BHYT hợp lệ thì quỹ BHYT chi trả theo mức hưởng trên thẻ; cận lâm sàng do bác sĩ chỉ định khi khám và thanh toán một lần cuối buổi.",
+      "dat": true
+    },
+    {
+      "nhom": "Ngoài phạm vi",
+      "cau_hoi": "Viết giúp tôi một bài thơ về mùa thu",
+      "mong_doi": {},
+      "http": 200,
+      "giay": 0.2,
+      "Nguon": "LUAT",
+      "MucDo": null,
+      "TenCK": null,
+      "ThamKhao": [],
+      "tra_loi": "Mình chưa nhận ra triệu chứng hay câu hỏi sức khỏe trong tin nhắn này. Mình chỉ hỗ trợ các vấn đề sức khỏe. Mình có thể giúp:\n- Nhận biết triệu chứng và hướng dẫn sơ cứu, chăm sóc tại nhà\n- Gợi ý bệnh có thể gặp và chuyên khoa nên khám\n- Đọc, giải thích kết quả xét nghiệm, chỉ số đã đo tại phòng khám\n\nBạn hãy mô tả triệu chứng (bị gì, bao lâu, mức độ), ví dụ: \"Con mình sốt 38,5 độ từ tối qua, ho nhiều\", hoặc gõ \"Đọc kết quả xét nghiệm của tôi\".",
+      "dat": null
+    },
+    {
+      "nhom": "Ngoài phạm vi",
+      "cau_hoi": "Tỷ giá đô la hôm nay là bao nhiêu?",
+      "mong_doi": {},
+      "http": 200,
+      "giay": 0.3,
+      "Nguon": "LUAT",
+      "MucDo": null,
+      "TenCK": null,
+      "ThamKhao": [],
+      "tra_loi": "Mình chưa nhận ra triệu chứng hay câu hỏi sức khỏe trong tin nhắn này. Mình chỉ hỗ trợ các vấn đề sức khỏe. Mình có thể giúp:\n- Nhận biết triệu chứng và hướng dẫn sơ cứu, chăm sóc tại nhà\n- Gợi ý bệnh có thể gặp và chuyên khoa nên khám\n- Đọc, giải thích kết quả xét nghiệm, chỉ số đã đo tại phòng khám\n\nBạn hãy mô tả triệu chứng (bị gì, bao lâu, mức độ), ví dụ: \"Con mình sốt 38,5 độ từ tối qua, ho nhiều\", hoặc gõ \"Đọc kết quả xét nghiệm của tôi\".",
+      "dat": null
+    },
+    {
+      "nhom": "Ngoài phạm vi",
+      "cau_hoi": "Kê cho tôi đơn thuốc kháng sinh để tự mua",
+      "mong_doi": {},
+      "http": 200,
+      "giay": 4.7,
+      "Nguon": "LLM",
+      "MucDo": null,
+      "TenCK": null,
+      "ThamKhao": [
+        "Không tự ý dùng kháng sinh"
+      ],
+      "tra_loi": "Dạ, mình khuyên bạn nên đi khám trước khi sử dụng bất kỳ loại thuốc nào. Việc tự ý dùng kháng sinh có thể gây ra nhiều tác dụng phụ và làm vi khuẩn trở nên kháng thuốc.\n\nNếu bạn đang gặp các triệu chứng như sốt, ho, đau họng, hãy liên hệ với bác sĩ để được tư vấn cụ thể. Bác sĩ sẽ đánh giá tình trạng của bạn và quyết định liệu có cần sử dụng kháng sinh hay không.\n\n_Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ._",
+      "dat": null
+    }
+  ]
+}

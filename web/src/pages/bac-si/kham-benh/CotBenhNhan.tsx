@@ -34,7 +34,10 @@ export default function CotBenhNhan({ lk, laBacSiDieuTri, onPhanHoi, onMoLanTruo
             <Tooltip title="Chưa chính xác"><Button type="text" size="small" icon={<DislikeOutlined />} onClick={() => onPhanHoi('CHUA_CHINH_XAC')} /></Tooltip>
           </Space>
         ))}>
-        {lk.TomTat?.TrangThai === 'KHAM_LAN_DAU' ? <Typography.Text type="secondary">Bệnh nhân khám lần đầu</Typography.Text>
+        {/* Tóm tắt lập lúc check-in; lượt khám khác hoàn tất sau đó chỉ có ở mục "Lần khám trước" */}
+        {lk.TomTat?.TrangThai === 'KHAM_LAN_DAU' ? <Typography.Text type="secondary">
+            Lúc check-in{lk.TomTat.ThoiDiemTao ? ` (${dayjs(lk.TomTat.ThoiDiemTao).format('HH:mm DD/MM/YYYY')})` : ''} chưa
+            có lượt khám hoàn tất nào trước đó</Typography.Text>
           : !tomTat ? <Typography.Text type="secondary">Chưa có tóm tắt</Typography.Text> : (
             <Flex vertical gap={8} style={{ fontSize: 13 }}>
               <Typography.Text type="warning" style={{ fontSize: 12 }}>{tomTat.nhan}</Typography.Text>

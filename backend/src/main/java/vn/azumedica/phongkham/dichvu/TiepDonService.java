@@ -258,10 +258,24 @@ public class TiepDonService {
     @Transactional
     public Map<String, Object> checkIn(Integer maLK, Integer maNVLeTan, String maThe, Integer maTK) {
         LocalDateTime bayGio = dongHo.bayGio();
+        Map<String, Object> hen = tv.mot("SELECT MaBS, NgayKham FROM LuotKham WHERE MaLK = ?", maLK);
+        if (hen == null) {
+            throw new LoiNghiepVu("Lịch hẹn chưa được xác nhận hoặc đã chuyển trạng thái");
+        }
+        // Check-in cùng bác sĩ xếp hàng trên khóa dòng NhanVien của bác sĩ (khóa một dòng theo khóa chính, không khóa
+        // khoảng), rồi mới đọc số lớn nhất và khóa lượt khám. Nếu chỉ khóa các dòng LuotKham, hai giao dịch cùng giữ khóa
+        // khoảng ở cuối chỉ mục (MaBS, NgayKham, SoThuTu) rồi chờ nhau ghi số mới vào khoảng đó: MySQL báo deadlock
+        tv.mot("SELECT MaNV FROM NhanVien WHERE MaNV = ? FOR UPDATE", hen.get("MaBS"));
+        Map<String, Object> so = tv.mot("""
+                SELECT COALESCE(MAX(SoThuTu), 0) + 1 AS stt, COALESCE(MAX(ThuTuHangCho), 0) + 1 AS vt
+                FROM LuotKham WHERE MaBS = ? AND NgayKham = ? FOR UPDATE""", hen.get("MaBS"), hen.get("NgayKham"));
         Map<String, Object> lk = tv.mot(
                 "SELECT MaLK, MaLichHen, MaBN, MaBS, NgayKham, TrangThai FROM LuotKham WHERE MaLK = ? FOR UPDATE", maLK);
         if (lk == null || !"DA_XAC_NHAN".equals(lk.get("TrangThai"))) {
             throw new LoiNghiepVu("Lịch hẹn chưa được xác nhận hoặc đã chuyển trạng thái");
+        }
+        if (!hen.get("MaBS").equals(lk.get("MaBS")) || !hen.get("NgayKham").equals(lk.get("NgayKham"))) {
+            throw new LoiNghiepVu("Lịch hẹn vừa được đổi bác sĩ hoặc ngày khám, vui lòng thử lại");
         }
         LocalDate ngayKham = (LocalDate) lk.get("NgayKham");
         if (!ngayKham.equals(bayGio.toLocalDate())) {
@@ -272,10 +286,6 @@ public class TiepDonService {
         KetQuaBhyt bhyt = rong(maThe) == null ? new KetQuaBhyt("KHONG_CO", null, null)
                 : kiemTraBhyt(maThe.strip(), maBN, ngayKham);
 
-        // Khóa hàng đợi của bác sĩ trong ngày để 2 lễ tân không cấp trùng số
-        Map<String, Object> so = tv.mot("""
-                SELECT COALESCE(MAX(SoThuTu), 0) + 1 AS stt, COALESCE(MAX(ThuTuHangCho), 0) + 1 AS vt
-                FROM LuotKham WHERE MaBS = ? AND NgayKham = ? FOR UPDATE""", maBS, ngayKham);
         int stt = ((Number) so.get("stt")).intValue();
         tv.capNhat("""
                 UPDATE LuotKham SET TrangThai = 'DA_CHECK_IN', ThoiDiemCheckIn = ?, MaLeTanCheckIn = ?, SoThuTu = ?,
@@ -324,8 +334,8 @@ public class TiepDonService {
     // ================= Tóm tắt tiền sử (UC13.7, BR14) =================
 
     /**
-     * Gom dữ liệu tối đa 10 lượt khám hoàn tất gần nhất (đã bỏ định danh). Đây là dữ liệu đầu vào có cấu trúc;
-     * bước gọi dịch vụ LLM để diễn đạt lại nằm ở tầng ứng dụng.
+     * Gom dữ liệu tối đa 10 lượt khám hoàn tất gần nhất thành bản tóm tắt có cấu trúc. Bản tóm tắt do mã nguồn tổng
+     * hợp từ CSDL, không gửi hồ sơ bệnh án tới mô hình ngôn ngữ nào.
      */
     void taoTomTatTienSu(Integer maLK, Integer maBN) {
         LocalDateTime bayGio = dongHo.bayGio();
@@ -380,7 +390,7 @@ public class TiepDonService {
         loiDan.put("ngay_tai_kham", ganNhat.get("NgayTaiKham") instanceof LocalDate d ? d.format(NGAY) : null);
 
         Map<String, Object> noiDung = new LinkedHashMap<>();
-        noiDung.put("nhan", "Do AI tạo, cần đối chiếu hồ sơ gốc");
+        noiDung.put("nhan", "Hệ thống tự tổng hợp, cần đối chiếu hồ sơ gốc");
         noiDung.put("benh_da_chan_doan", benh);
         noiDung.put("di_ung", tv.giaTri("SELECT DiUng FROM BenhNhan WHERE MaBN = ?", maBN));
         noiDung.put("thuoc_don_gan_nhat", Map.of("ngay", ngayGanNhat, "thuoc", thuoc));

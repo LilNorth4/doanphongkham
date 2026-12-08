@@ -556,7 +556,7 @@ public class KhamBenhService {
         ghiTruyCap(maTK, maHSBA, "BO_SUNG_GHI_CHU");
     }
 
-    /** UC8.15: bác sĩ đánh giá bản tóm tắt tiền sử do AI tạo. */
+    /** UC8.15: bác sĩ đánh giá bản tóm tắt tiền sử do hệ thống tổng hợp khi check-in. */
     @Transactional
     public void phanHoiTomTat(Integer maLK, Integer maBS, String phanHoi) {
         luotCuaBacSi(maLK, maBS, false);

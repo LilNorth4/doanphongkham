@@ -1,4 +1,4 @@
-"""Kiem thu tong hop qua API (nhom 1-17). Chay lai nhieu lan duoc, luc nao cung duoc: ngoai gio lam viec / Chu nhat
+"""Kiem thu tong hop qua API (nhom 1-21). Chay lai nhieu lan duoc, luc nao cung duoc: ngoai gio lam viec / Chu nhat
 thi kich ban dat dong ho may chu (CHE_DO_THU=1) toi dau ngay lam viec ke tiep roi tra ve gio that khi xong.
     python scripts/kiem_thu_api.py [http://localhost]   -> mac dinh ban Docker (Apache cong 80); ghi vao CSDL cua may chu do, ket qua ra ket_qua.json
     KT_DOI_GIO=1 python scripts/kiem_thu_api.py               -> luon doi dong ho (thu nhanh nhanh ngoai gio)
@@ -15,6 +15,18 @@ LECH = datetime.timedelta()  # gio may chu - gio that, khac 0 khi da doi dong ho
 
 def bay_gio():
     return datetime.datetime.now() + LECH
+
+
+TAO = {'ma_bn': set(), 'email': set()}  # hồ sơ, tài khoản do lần chạy này tạo; chỉ những hồ sơ này được dọn khi xong
+
+
+def ghi_ho_so_tao(pt, duong, du, kq):
+    if pt != 'POST':
+        return
+    if duong in ('/le-tan/benh-nhan', '/nguoi-than') and isinstance(kq, dict) and kq.get('ma_bn'):
+        TAO['ma_bn'].add(kq['ma_bn'])
+    elif duong == '/auth/dang-ky' and du and du.get('email'):
+        TAO['email'].add(du['email'])
 
 
 def goi(tok, duong, pt='GET', du=None, tep=None):
@@ -40,7 +52,9 @@ def goi(tok, duong, pt='GET', du=None, tep=None):
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             body = r.read()
-            return r.status, (json.loads(body) if body else None)
+            kq = json.loads(body) if body else None
+            ghi_ho_so_tao(pt, duong, du, kq)
+            return r.status, kq
     except urllib.error.HTTPError as e:
         body = e.read()
         try:
@@ -154,6 +168,9 @@ tc('XT10', N, 'Đăng ký trùng email bị chặn', lambda: loi(*goi(None, '/au
 tc('XT11', N, 'Mật khẩu yếu bị chặn (BR15)', lambda: loi(*goi(None, '/auth/dang-ky', 'POST', {
     'ho_ten': 'Yếu', 'ngay_sinh': '1990-01-01', 'gioi_tinh': 'NU', 'sdt': '0999888776', 'email': 'yeu.mk@gmail.com',
     'mat_khau': 'abcdefgh'})))
+tc('XT16', N, 'Mật khẩu dưới 8 ký tự bị chặn (BR15)', lambda: loi(*goi(None, '/auth/dang-ky', 'POST', {
+    'ho_ten': 'Ngắn', 'ngay_sinh': '1990-01-01', 'gioi_tinh': 'NU', 'sdt': '0999888775', 'email': 'ngan.mk@gmail.com',
+    'mat_khau': 'Ab12345'}), 400, '8 ký tự'))
 
 
 def t_quen_mk():
@@ -1489,7 +1506,7 @@ def t_tl_ket_qua():
 
 def t_tl_lich_su():
     s, d = goi(T['bn'], '/tro-ly')
-    return s == 200 and len(d['TinNhan']) >= 6 and d['CheDo'] in ('AI', 'LLM', 'LUAT'), f"{len(d['TinNhan'])} tin, chế độ {d['CheDo']}"
+    return s == 200 and len(d['TinNhan']) >= 6 and d['CheDo'] in ('LLM', 'LUAT'), f"{len(d['TinNhan'])} tin, chế độ {d['CheDo']}"
 
 
 tc('TL01', N, 'Đau ngực → cấp cứu, nhắc gọi 115', t_tl_cap_cuu)
@@ -1969,14 +1986,147 @@ tc('TV03', N, 'Góp ý đã phản hồi quá 7 ngày → tự đóng, 6 ngày t
 tc('TV04', N, 'Mời đánh giá lượt đã thanh toán quá 2 giờ, không mời lặp (UC15.10)', t_moi_danh_gia)
 tc('TV05', N, 'Lượt đã check-in hết ngày khám chưa xong → tự chuyển Không hoàn tất, trong ngày thì chưa', t_tu_khong_hoan_tat)
 
-# Dọn dữ liệu thử: xóa mọi hồ sơ bệnh nhân mang tên kiểm thử mà kịch bản vừa tạo
-TEN_THU = ['Nguyễn Hoàng Minh Khoa', 'Lê Thị Thanh Hà', 'Nguyễn Ngọc Bảo Anh', 'Trần Văn Quốc Lực', 'Nguyễn Văn Đông Hải',
+# ===================== 16. Thanh toan MoMo, huy hoa don, hoan tien, check-in dong thoi =====================
+# Đặt cuối kịch bản (trước bước dọn) để các lượt check-in đồng thời không chen vào hàng chờ của các nhóm khác
+N = '16. MoMo, hủy hóa đơn, hoàn tiền, check-in đồng thời'
+
+
+def ho_so_moi(ten):
+    s, bn = goi(T['letan'], '/le-tan/benh-nhan', 'POST', {'ho_ten': ten, 'ngay_sinh': '1990-09-09', 'gioi_tinh': 'NAM',
+                                                         'sdt': '08' + str(uuid.uuid4().int)[:8], 'dia_chi': 'Thái Nguyên'})
+    return (bn or {}).get('ma_bn')
+
+
+def hoa_don_moi():
+    """Lượt vãng lai không thẻ hôm nay: check-in -> khám -> kê đơn -> hoàn tất; trả hóa đơn chưa thu."""
+    s, kg = goi(T['letan'], f'/dat-lich/khung-gio?ngay={NGAY}&ma_ck=1&vang_lai=true')
+    if not kg:
+        raise RuntimeError('hôm nay không còn khung giờ chưa bắt đầu (chạy test trong giờ làm việc)')
+    s, d = goi(T['letan'], '/le-tan/lich-hen', 'POST', {'ma_bn': ho_so_moi('Đinh Văn Quang Huy'), 'ma_kg': kg[0]['MaKG'],
+                                                       'kenh': 'TAI_QUAY', 'ly_do': 'Ho, sốt nhẹ'})
+    lk = d['ma_lk']
+    goi(T['letan'], f'/le-tan/lich-hen/{lk}/check-in', 'POST', {})
+    S['bs_kham'] = kg[0]['MaBS']
+    bs = BS()
+    goi(bs, f'/kham/{lk}/goi', 'POST')
+    thuoc = {t['TenThuoc']: t['MaThuoc'] for t in goi(bs, '/kham/danh-muc/thuoc')[1]}
+    goi(bs, f'/kham/{lk}/ho-so', 'PUT', {'ma_icd': 'E11.9', 'chan_doan': 'Đái tháo đường týp 2', 'don_thuoc': [
+        {'ma_thuoc': thuoc['Glucophage 850'], 'so_luong': 60, 'lieu_dung': '1 viên x 2 lần/ngày', 'so_ngay_dung': 30}]})
+    s, d = goi(bs, f'/kham/{lk}/hoan-tat', 'POST')
+    if s != 200:
+        raise RuntimeError(f'hoàn tất {s} {d}')
+    s, ds = goi(T['letan'], '/thanh-toan/hoa-don?trang_thai=CHUA_THANH_TOAN')
+    return next(h for h in ds if h['MaLK'] == lk)
+
+
+def t_momo():
+    hd = hoa_don_moi()
+    S['hd16'] = hd['MaHD']
+    s, d = goi(T['letan'], f"/thanh-toan/hoa-don/{hd['MaHD']}/momo", 'POST')
+    if s != 200:
+        return False, f'{s} {d}'
+    s2, d2 = goi(T['letan'], f"/thanh-toan/hoa-don/{hd['MaHD']}/momo", 'POST')
+    url = d.get('pay_url') or ''
+    return url.startswith('https://test-payment.momo.vn') and d2.get('ma_don') == d.get('ma_don'), \
+        f"đơn {d.get('ma_don')}, {d.get('so_tien')} đ, cổng {url.split('/')[2] if '//' in url else url}; bấm lại trong 10 phút: " \
+        f"{'dùng lại đơn cũ' if d2.get('ma_don') == d.get('ma_don') else 'tạo đơn mới'}"
+
+
+def t_momo_cho():
+    s, d = goi(T['letan'], f"/thanh-toan/hoa-don/{S['hd16']}")
+    gd = (d or {}).get('GiaoDichMoMo') or []
+    return s == 200 and d.get('TrangThai') == 'CHUA_THANH_TOAN' and len(gd) == 1, \
+        f"hóa đơn {d.get('TrangThai')}, {len(gd)} giao dịch MoMo ({gd[0].get('TrangThai') if gd else '-'})"
+
+
+def t_huy_hoa_don():
+    hd = goi(T['letan'], f"/thanh-toan/hoa-don/{S['hd16']}")[1]
+    s0, _ = goi(T['letan'], f"/thanh-toan/hoa-don/{S['hd16']}/thu", 'POST',
+                {'hinh_thuc': 'TIEN_MAT', 'tien_khach_dua': hd['ConPhaiThu']})
+    s, moi = goi(T['admin'], f"/thanh-toan/hoa-don/{S['hd16']}/huy", 'POST', {'ly_do': 'Ghi sai hình thức thanh toán'})
+    cu = goi(T['letan'], f"/thanh-toan/hoa-don/{S['hd16']}")[1]
+    S['hd16_moi'] = (moi or {}).get('MaHD')
+    return s0 == 200 and s == 200 and cu.get('TrangThai') == 'DA_HUY' and moi.get('TrangThai') == 'DA_THANH_TOAN' \
+        and float(moi['ConPhaiThu']) == float(hd['ConPhaiThu']), \
+        f"thu {s0}; hủy {s}: {hd['MaSoHoaDon']} → {cu.get('TrangThai')}, thay bằng {moi.get('MaSoHoaDon')} " \
+        f"({moi.get('TrangThai')}, {moi.get('ConPhaiThu')} đ)"
+
+
+def t_hoan_thu_cong():
+    s, d = goi(T['letan'], '/hoan-tien', 'POST', {'ma_hd': S['hd16_moi'], 'ly_do': 'CHUYEN_KHOAN_THUA', 'so_tien': 20000,
+                                                 'ghi_chu': 'Bệnh nhân chuyển khoản thừa 20.000 đ'})
+    S['pht16'] = (d or {}).get('ma_pht')
+    s2, p = goi(T['letan'], f"/hoan-tien/{S['pht16']}/hoan", 'POST', {'hinh_thuc': 'CHUYEN_KHOAN', 'ngan_hang': 'Vietcombank',
+                                                                      'so_tai_khoan': '0123456789', 'ten_tai_khoan': 'DINH VAN QUANG HUY'})
+    return s == 200 and s2 == 200 and p.get('TrangThai') == 'DA_HOAN', \
+        f"lập phiếu {s} ({p.get('MaSoPhieu')}); chi {s2}: {p.get('TrangThai')}, {p.get('HinhThuc')}"
+
+
+def t_hoan_vuot():
+    hd = goi(T['letan'], f"/thanh-toan/hoa-don/{S['hd16_moi']}")[1]
+    return loi(*goi(T['letan'], '/hoan-tien', 'POST', {'ma_hd': S['hd16_moi'], 'ly_do': 'KHAC', 'so_tien': float(hd['ConPhaiThu'])}),
+               400, 'vượt')
+
+
+def t_checkin_dong_thoi():
+    import threading
+    s, kg = goi(T['letan'], f'/dat-lich/khung-gio?ngay={NGAY}&ma_ck=1&vang_lai=true')
+    theo_bs = {}
+    for k in kg or []:
+        theo_bs.setdefault(k['MaBS'], []).append(k)
+    kg = max(theo_bs.values(), key=len, default=[])[:4]
+    if len(kg) < 2:
+        return False, f'chỉ còn {len(kg)} khung giờ vãng lai của một bác sĩ hôm nay'
+    ten = ['Đỗ Minh Tuấn', 'Vũ Thị Lan Anh', 'Hoàng Văn Nam', 'Bùi Thị Hồng Hoa']
+    lk = []
+    for i, k in enumerate(kg):
+        s, d = goi(T['letan'], '/le-tan/lich-hen', 'POST', {'ma_bn': ho_so_moi(ten[i]), 'ma_kg': k['MaKG'],
+                                                           'kenh': 'TAI_QUAY', 'ly_do': 'Khám tổng quát'})
+        lk.append(d['ma_lk'])
+    # Mỗi lượt hai lễ tân cùng bấm check-in: 2 x số lượt yêu cầu gửi cùng lúc
+    rao, kq = threading.Barrier(2 * len(lk)), []
+
+    def bam(ma):
+        rao.wait()
+        kq.append((ma, *goi(T['letan'], f'/le-tan/lich-hen/{ma}/check-in', 'POST', {})))
+    ds = [threading.Thread(target=bam, args=(m,)) for m in lk for _ in range(2)]
+    for t in ds:
+        t.start()
+    for t in ds:
+        t.join()
+    dat = [(m, d.get('so_thu_tu')) for m, s, d in kq if s == 200]
+    bi_chan = [s for m, s, d in kq if s != 200]
+    stt = [x[1] for x in dat]
+    ok = sorted(m for m, _ in dat) == sorted(lk) and len(set(stt)) == len(stt) and all(s == 400 for s in bi_chan)
+    return ok, f'{len(kq)} yêu cầu cho {len(lk)} lượt: {len(dat)} thành công, số thứ tự {sorted(stt)}; ' \
+               f'{len(bi_chan)} bị chặn (mã {sorted(set(bi_chan))})'
+
+
+tc('HT01', N, 'Tạo lệnh thanh toán MoMo trên cổng thử (sandbox), bấm lại trong 10 phút dùng lại đơn cũ', t_momo)
+tc('HT02', N, 'Lệnh MoMo chưa thanh toán thì hóa đơn vẫn chưa thu', t_momo_cho)
+tc('HT03', N, 'Quản trị viên hủy hóa đơn đã thu: hóa đơn cũ Đã hủy, lập hóa đơn thay thế giữ số đã thu', t_huy_hoa_don)
+tc('HT03b', N, 'Lễ tân không có quyền hủy hóa đơn',
+   lambda: loi(*goi(T['letan'], f"/thanh-toan/hoa-don/{S['hd16_moi']}/huy", 'POST', {'ly_do': 'Thử'}), 403))
+tc('HT04', N, 'Hủy hóa đơn không ghi lý do bị chặn',
+   lambda: loi(*goi(T['admin'], f"/thanh-toan/hoa-don/{S['hd16_moi']}/huy", 'POST', {'ly_do': ' '}), 400, 'lý do'))
+tc('HT05', N, 'Hủy lại hóa đơn đã hủy bị chặn',
+   lambda: loi(*goi(T['admin'], f"/thanh-toan/hoa-don/{S['hd16']}/huy", 'POST', {'ly_do': 'Thử hủy lần hai'}), 400, 'đã bị hủy'))
+tc('HT06', N, 'Lập phiếu hoàn tiền thủ công (chuyển khoản thừa) rồi chi chuyển khoản', t_hoan_thu_cong)
+tc('HT07', N, 'Chi lại phiếu đã hoàn bị chặn',
+   lambda: loi(*goi(T['letan'], f"/hoan-tien/{S['pht16']}/hoan", 'POST', {'hinh_thuc': 'TIEN_MAT'}), 400, 'đã được xử lý'))
+tc('HT08', N, 'Số tiền hoàn vượt phần còn hoàn được bị chặn', t_hoan_vuot)
+tc('HT09', N, 'Check-in đồng thời: mỗi lượt chỉ check-in một lần, số thứ tự không trùng', t_checkin_dong_thoi)
+
+# Dọn dữ liệu thử: chỉ xóa hồ sơ do chính lần chạy này tạo (theo mã hồ sơ, email đã ghi lại) và mang tên kiểm thử;
+# hồ sơ cũ trùng tên trong CSDL không bị đụng tới
+TEN_THU = ['Đinh Văn Quang Huy', 'Đỗ Minh Tuấn', 'Vũ Thị Lan Anh', 'Hoàng Văn Nam', 'Bùi Thị Hồng Hoa',
+           'Nguyễn Hoàng Minh Khoa', 'Lê Thị Thanh Hà', 'Nguyễn Ngọc Bảo Anh', 'Trần Văn Quốc Lực', 'Nguyễn Văn Đông Hải',
            'Trần Thị Mỹ Duyên', 'Trần Thị Kim Ngân']
 if os.environ.get('KT_GIU_DU_LIEU'):
     # Giữ lại để xem trên giao diện (hóa đơn chưa trả, lượt khám...); lần chạy sau không có cờ này sẽ dọn
     print(f"\nGiu du lieu thu: dang nhap {S.get('dk_email')} / MatKhau456 de xem")
 else:
-    s_don, kq_don = goi(T.get('admin'), '/dev/tac-vu/don-du-lieu-thu', 'POST', {'ho_ten': TEN_THU})
+    s_don, kq_don = goi(T.get('admin'), '/dev/tac-vu/don-du-lieu-thu', 'POST', {'ho_ten': TEN_THU, 'ma_bn': sorted(TAO['ma_bn']), 'email': sorted(TAO['email'])})
     print(f"\nDon du lieu thu: {s_don} {json.dumps(kq_don, ensure_ascii=False)[:300]}")
 
 json.dump(KQ, open('ket_qua.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

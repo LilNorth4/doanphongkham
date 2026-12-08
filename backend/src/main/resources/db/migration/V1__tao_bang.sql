@@ -1252,7 +1252,7 @@ INSERT INTO ThongTinPhongKham (Id, TenPhongKham, GioiThieu, DiaChi, GioLamViec, 
   (1, 'MediFlow',
    'Phòng khám đa khoa với các chuyên khoa Nội, Nhi, Tai Mũi Họng, Da liễu, Tiêu hóa; có xét nghiệm, X-quang, siêu âm và nội soi.',
    '238 đường Việt Bắc, P. Phan Đình Phùng, TP. Thái Nguyên', 'Thứ 2 - Thứ 7: 7h00-11h30, 13h30-17h00',
-   '0867871340', 'phongkhamvietbac@gmail.com', '970436', '0041000123456', 'MEDIFLOW');
+   '0867871340', 'mediflow.phongkham@gmail.com', '970436', '0041000123456', 'MEDIFLOW');
 
 -- Gia kham sat thuc te phong kham da khoa tu nhan o Thai Nguyen (benh nhan tu tra):
 -- kham thuong 120.000 d, chuyen khoa can dung cu soi / chuyen sau 150.000 d.

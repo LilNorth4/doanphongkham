@@ -10,6 +10,7 @@ import os
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -36,6 +37,20 @@ def goi(duong, token=None, phuong_thuc='GET', du_lieu=None):
 def dang_nhap(email, mk=MK):
     ma, d = goi('/api/auth/dang-nhap', phuong_thuc='POST', du_lieu={'dinh_danh': email, 'mat_khau': mk})
     return ma, (d or {}).get('Token')
+
+
+def tai_tep(duong, token, mb):
+    """Gửi một tệp PNG giả dài mb MB dạng multipart bằng curl, trả mã HTTP. Dùng curl vì Apache trả 413 ngay khi đọc
+    Content-Length rồi đóng kết nối, urllib trên Windows báo lỗi kết nối thay vì đọc mã 413."""
+    tep = os.path.join(tempfile.mkdtemp(), 'thu.png')
+    with open(tep, 'wb') as f:
+        f.write(bytes([0x89]) + b'PNG\r\n\x1a\n' + b'0' * (mb * 1024 * 1024 - 8))
+    try:
+        kq = subprocess.run(['curl', '-s', '-o', os.devnull, '-w', '%{http_code}', '-H', 'Authorization: Bearer ' + token,
+                             '-F', f'anh=@{tep};type=image/png', GOC + duong], capture_output=True, text=True, timeout=180)
+        return int(kq.stdout.strip() or 0)
+    finally:
+        os.remove(tep)
 
 
 def sql(cau):
@@ -72,9 +87,11 @@ def main():
     sys.stdout.reconfigure(encoding='utf-8')
     kq = {'ngay': datetime.date.today().strftime('%d/%m/%Y'), 'may': may_chu()}
 
-    # PCN01: mật khẩu băm PBKDF2-SHA256 100.000 vòng
-    tong, dung = sql("SELECT COUNT(*), SUM(MatKhauHash LIKE 'pbkdf2_sha256$100000$%') FROM TaiKhoan").split()
-    kq['bam_mat_khau'] = {'tong': int(tong), 'pbkdf2_100000': int(dung)}
+    # PCN01: mật khẩu băm PBKDF2-SHA256; mã băm cũ (100.000 vòng) được băm lại 600.000 vòng ở lần đăng nhập kế tiếp
+    dong = sql("SELECT SUBSTRING_INDEX(SUBSTRING_INDEX(MatKhauHash, '$', 2), '$', -1) AS v, COUNT(*) FROM TaiKhoan "
+               "WHERE MatKhauHash LIKE 'pbkdf2_sha256$%' GROUP BY v")
+    theo_vong = {int(v): int(n) for v, n in (d.split() for d in dong.splitlines() if d)}
+    kq['bam_mat_khau'] = {'tong': int(sql('SELECT COUNT(*) FROM TaiKhoan')), 'theo_so_vong': theo_vong}
 
     # PCN02: token không lưu dạng rõ trong CSDL
     _, tk = dang_nhap('an.hv@gmail.com')
@@ -104,6 +121,11 @@ def main():
         'Sơ đồ phòng khám (GET /api/so-do-phong-kham)': do_thoi_gian('/api/so-do-phong-kham', tk_bn),
     }
     # PCN10: cổng CSDL, Ollama chỉ mở trên 127.0.0.1
+    # PCN10: giới hạn kích thước yêu cầu ở Apache (22 MB) khớp giới hạn của ứng dụng (tệp CLS 20 MB). Gửi ảnh đại diện
+    # 20 MB: qua được Apache, ứng dụng từ chối vì ảnh đại diện tối đa 2 MB (400); gửi 23 MB: Apache chặn (413)
+    _, tk_bn = dang_nhap('an.hv@gmail.com')
+    kq['gioi_han_tep'] = {f'{mb}_mb': tai_tep('/api/ho-so/anh-dai-dien', tk_bn, mb) for mb in (20, 23)}
+
     kq['cong'] = subprocess.run(['docker', 'compose', 'ps', '--format', '{{.Service}} {{.Ports}}'], cwd=DU_AN,
                                 capture_output=True, text=True).stdout.strip().splitlines()
     duong = os.path.join(NGUON, 'do_phi_chuc_nang.json')

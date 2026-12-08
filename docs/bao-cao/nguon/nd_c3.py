@@ -32,7 +32,10 @@ def kien_truc(bc):
     ])
     bc.tieu_muc('Sơ đồ thành phần và sơ đồ triển khai')
     bc.doan('{H:kien-truc-soa} là sơ đồ thành phần của hệ thống; {B:dich-vu} liệt kê các dịch vụ cùng tiền tố API và số '
-            'điểm cuối – tổng cộng 246 điểm cuối nghiệp vụ, chưa tính 2 điểm cuối chỉ bật ở chế độ thử.')
+            'điểm cuối – tổng cộng 246 điểm cuối nghiệp vụ. Tầng dịch vụ trên sơ đồ có 11 ô ứng với 11 mô-đun trong bảng: '
+            '10 mô-đun công bố API qua 22 controller, mô-đun thứ 11 (thông báo, tác vụ định kỳ) không có API. Mã nguồn còn '
+            'controller thứ 23 là TacVuThuController với 2 điểm cuối dưới /api/dev, chỉ bật ở chế độ thử (đổi giờ máy chủ, '
+            'đọc hộp thư giả lập) và bị Apache chặn với truy cập từ Internet, nên không tính vào bảng.')
     bc.hinh('sd-kien-truc-soa.png', 'Sơ đồ thành phần UML thể hiện kiến trúc hướng dịch vụ của hệ thống')
     bc.bang('Các dịch vụ của hệ thống và hợp đồng API', ['Dịch vụ', 'Controller', 'Tiền tố API', 'Số API'], [
         ['Xác thực, tài khoản, phân quyền', 'XacThucController, QuanLyTaiKhoanController, HoSoController',
@@ -54,17 +57,18 @@ def kien_truc(bc):
         ['Trợ lý AI', 'TroLyController, KienThucController', '/api/tro-ly, /api/kien-thuc', '10'],
         ['Thông báo, tác vụ định kỳ', 'ThongBaoService, TacVuDinhKy (không công bố API)', '–', '–'],
     ], [3.2, 5, 4, 1.2], can_giua=(3,), ma='dich-vu')
-    bc.doan('Bên trong ứng dụng Spring Boot, mã nguồn được tổ chức theo kiến trúc phân lớp [23] ({H:kien-truc-phan-lop}). '
+    bc.doan('Bên trong ứng dụng Spring Boot, mã nguồn được tổ chức theo kiến trúc phân lớp [28]. '
             'Mỗi yêu cầu HTTP trước tiên đi qua XacThucInterceptor để xác thực và kiểm tra quyền; controller chỉ nhận, kiểm '
             'tra dữ liệu đầu vào rồi gọi service; service chứa toàn bộ quy tắc nghiệp vụ và chạy trong giao dịch; '
             'repository và lớp TruyVan truy cập CSDL. Mọi lỗi được lớp XuLyLoi chuyển thành JSON thống nhất dạng '
             '{"detail": "..."} với mã HTTP tương ứng.')
-    bc.hinh('sd-kien-truc-phan-lop.png', 'Kiến trúc phân lớp của thành phần máy chủ', rong=12)
     bc.doan('{H:trien-khai} là sơ đồ triển khai. Vùng công khai chỉ có container web (Apache), phục vụ bản build tĩnh của '
             'client và chuyển tiếp /api tới container backend bằng mod_proxy [10]. Vùng nội bộ là một mạng Docker gồm '
             'backend, db và ollama; db và ollama chỉ mở cổng trên 127.0.0.1 cho quản trị viên của máy chủ. Người dùng từ '
-            'Internet truy cập qua tên miền được Cloudflare Tunnel chuyển về máy chủ với kết nối HTTPS. Kho tệp tải lên nằm '
-            'trong volume của backend, ngoài thư mục gốc của Apache: tệp chỉ mở được qua API bằng đường dẫn có chữ ký.')
+            'Internet truy cập qua tên miền được Cloudflare Tunnel chuyển về máy chủ với kết nối HTTPS. Trong mạng nội bộ của '
+            'phòng khám, máy trạm gọi thẳng Apache ở cổng 80 bằng HTTP vì cấu hình hiện tại chưa có chứng chỉ TLS; đây là '
+            'hạn chế được nêu ở phần kết luận. Kho tệp tải lên nằm trong volume của backend, ngoài thư mục gốc của Apache: '
+            'tệp chỉ mở được qua API bằng đường dẫn có chữ ký.')
     bc.hinh('sd-trien-khai.png', 'Sơ đồ triển khai UML của hệ thống')
 
 
@@ -90,10 +94,11 @@ CHI_TIET_BANG = [
     ('LuotKham – lượt khám (lịch hẹn)', 'bang-luot-kham', [
         ['MaLK, MaLichHen', 'INT, VARCHAR UNIQUE', 'Mã nội bộ và mã đọc cho bệnh nhân (ví dụ LH2610090001)'],
         ['MaBN, MaBS, MaKG', 'INT, khóa ngoại', 'Bệnh nhân, bác sĩ, khung giờ; trigger lấy ngày khám, bác sĩ theo khung giờ'],
-        ['KenhDat', 'ENUM', 'Kênh đặt lịch: web, điện thoại, tại quầy'],
-        ['TrangThai', 'ENUM', 'Chín trạng thái của vòng đời lượt khám'],
+        ['KenhDat', 'ENUM', 'UNG_DUNG, WEB, DIEN_THOAI, TIN_NHAN, TAI_QUAY (hiện dùng WEB, DIEN_THOAI, TAI_QUAY)'],
+        ['TrangThai', 'ENUM', 'Mười trạng thái của vòng đời lượt khám ({H:trang-thai-luot-kham})'],
         ['SoLanDoi', 'TINYINT', 'Số lần đổi lịch, CHECK 0–2'],
-        ['SoThuTu, ThuTuHangCho', 'SMALLINT, DECIMAL', 'Số thứ tự và khóa sắp xếp hàng chờ'],
+        ['SoThuTu, ThuTuHangCho', 'SMALLINT, DECIMAL(16,3)', 'Số thứ tự (UNIQUE theo bác sĩ, ngày) và khóa sắp xếp hàng '
+                                                             'chờ'],
         ['MaThe, TrangThaiBHYT, MucHuong', 'VARCHAR, ENUM, TINYINT', 'Thẻ BHYT dùng cho lượt khám và mức hưởng'],
         ['ThoiGianChoDuKien', 'SMALLINT', 'Phút chờ dự kiến'],
         ['KGHieuLuc', 'INT, cột sinh, UNIQUE', 'Bằng MaKG khi lượt khám còn hiệu lực, NULL khi đã hủy: mỗi khung giờ một '
@@ -113,7 +118,8 @@ CHI_TIET_BANG = [
         ['MaLK, MaDV, MaPhong, MaBSChiDinh', 'INT, khóa ngoại', 'Lượt khám, dịch vụ, phòng thực hiện, bác sĩ chỉ định'],
         ['GiaDichVu, GiaBHYT, BHYTChiTra', 'DECIMAL(12,0)', 'Chi phí chốt lúc chỉ định; CHECK 0 ≤ BHYTChiTra ≤ GiaDichVu'],
         ['BenhNhanTra', 'DECIMAL, cột sinh', 'GiaDichVu − BHYTChiTra'],
-        ['TrangThai', 'ENUM', 'Vòng đời phiếu; CHECK phiếu hủy phải có lý do'],
+        ['TrangThai', 'ENUM', 'Vòng đời phiếu ({B:tt-phieu-chi-dinh}); CHECK phiếu hủy phải có lý do'],
+        ['MaBL', 'INT, khóa ngoại, NULL', 'Biên lai tạm thu (chỉ có ở phiếu thu trước theo cách làm cũ)'],
         ['ThoiDiemVaoHangCho', 'DATETIME', 'Thứ tự trong hàng chờ của phòng CLS (có chỉ mục theo phòng, trạng thái)'],
         ['ThuTuGoiY, ThoiGianChoDuKien', 'TINYINT, SMALLINT', 'Thứ tự đi gợi ý và phút chờ dự kiến tại phòng'],
         ['MaBSThucHien, ThoiDiemBatDau, ThoiDiemCoKetQua', 'INT, DATETIME', 'Người thực hiện và mốc thời gian'],
@@ -125,7 +131,10 @@ CHI_TIET_BANG = [
         ['ConPhaiThu', 'DECIMAL, cột sinh', 'TongTien − BHYTChiTra − DaTamThu'],
         ['ChoHoanBHYT, SoTienHoanBHYT', 'BOOLEAN, DECIMAL', 'Thu theo giá dịch vụ khi thẻ chưa xác minh, chờ hoàn'],
         ['HinhThuc', 'ENUM', 'TIEN_MAT, CHUYEN_KHOAN, MOMO, VNPAY'],
-        ['TrangThai, MaHDGoc', 'ENUM, khóa ngoại', 'Trạng thái; hóa đơn thay thế trỏ về hóa đơn gốc đã hủy'],
+        ['TrangThai, MaHDGoc', 'ENUM, khóa ngoại', 'Trạng thái ({B:tt-hoa-don}); hóa đơn thay thế trỏ về hóa đơn gốc đã '
+                                                   'hủy'],
+        ['MaThuNgan, NgayThanhToan', 'INT khóa ngoại, DATETIME', 'CHECK hóa đơn Đã thanh toán phải có hình thức, ngày thu '
+                                                                 'và người thu (trừ MoMo, VNPay)'],
         ['LKHieuLuc', 'INT, cột sinh, UNIQUE', 'Mỗi lượt khám chỉ một hóa đơn còn hiệu lực'],
     ]),
     ('GiaoDichVNPay – giao dịch thanh toán VNPay', 'bang-vnpay', [
@@ -161,14 +170,10 @@ def du_lieu(bc):
         '**Sơ đồ mặt bằng là dữ liệu.** Tầng, điểm nút, đoạn đường nằm trong ba bảng Tang, DiemNut, DoanDuong; quản trị '
         'viên vẽ trên giao diện, thuật toán chỉ đường đọc trực tiếp từ đây.',
     ])
-    bc.tieu_muc('Sơ đồ thực thể liên kết và các bảng chính')
+    bc.tieu_muc('Ràng buộc toàn vẹn và trigger')
     bc.doan('Sơ đồ cơ sở dữ liệu được sinh trực tiếp từ các tệp Flyway nên khớp hoàn toàn với cấu trúc đang chạy. '
             '59 bảng chia thành tám nhóm: tài khoản – phân quyền, danh mục – cấu hình, con người, lịch làm việc – đặt '
-            'lịch, khám bệnh – hồ sơ, cận lâm sàng, thanh toán, thông báo – đánh giá – AI. {H:erd-tong-quat} là sơ đồ '
-            'ERD tổng quát gồm 33 thực thể chính; mỗi bảng ghi khóa chính (PK), khóa ngoại (FK) kèm bảng được tham '
-            'chiếu và vài cột quan trọng, mỗi quan hệ là một đường nối kiểu chân chim. Các khóa ngoại chỉ để lưu vết '
-            'người thao tác và các bảng phụ (nhật ký, OTP, mặt bằng) không vẽ để sơ đồ dễ đọc.')
-    bc.hinh_ngang(('sd-erd-tong-quat.png', 'Sơ đồ ERD tổng quát của cơ sở dữ liệu (33 thực thể chính)'))
+            'lịch, khám bệnh – hồ sơ, cận lâm sàng, thanh toán, thông báo – đánh giá – AI; sơ đồ của từng nhóm ở mục 3.2.3.')
     bc.doan('Để bảo đảm toàn vẹn dữ liệu khi nhiều người thao tác cùng lúc, các quy tắc nghiệp vụ quan trọng được biểu diễn bằng ràng buộc '
             'của cơ sở dữ liệu thay vì chỉ kiểm tra ở tầng ứng dụng, vì kiểu “kiểm tra rồi mới ghi” có thể để lọt hai yêu '
             'cầu đến gần như đồng thời. Ngoài khóa chính, khóa ngoại và CHECK, cơ sở dữ liệu có 18 trigger ({B:trigger}). '
@@ -189,6 +194,27 @@ def du_lieu(bc):
         ['trg_DanhGia_bi', 'Chỉ đánh giá lượt khám đã thanh toán, trong 7 ngày'],
         ['trg_DangKyCho_bi', 'Mỗi bệnh nhân tối đa 2 đăng ký chờ còn hiệu lực'],
     ], [5.5, 6.5], ma='trigger')
+    bc.tieu_muc('Sơ đồ cơ sở dữ liệu theo nhóm')
+    bc.doan('Hai sơ đồ dưới đây vẽ mọi bảng của hai nhóm trung tâm với khóa chính, toàn '
+            'bộ khóa ngoại và bội số của mỗi quan hệ (bảng thuộc nhóm khác vẽ nét đứt, các cột thường được gộp thành dòng '
+            '“… cột khác”; cột đầy đủ của bảng LuotKham ở mục 3.2.4): lịch làm việc – đặt lịch '
+            '({H:erd-lich-dat-lich}) và khám bệnh – cận lâm sàng ({H:erd-kham-cls}); bảng của nhóm tài khoản và thanh toán '
+            'có cùng tên, cùng quan hệ với các lớp ở mục 3.1. Khóa ngoại cho phép NULL được vẽ bội số 0..1 ở phía bảng '
+            'được tham chiếu, ví dụ lượt khám không dùng thẻ BHYT thì cột MaThe để trống; khóa ngoại có ràng buộc UNIQUE được vẽ 0..1 ở phía bảng chứa khóa, ví dụ mỗi lượt khám có không hoặc một hồ sơ '
+            'bệnh án.')
+    bc.hinh('sd-erd-lich-dat-lich.png', 'Sơ đồ cơ sở dữ liệu nhóm lịch làm việc và đặt lịch')
+    bc.hinh('sd-erd-kham-cls.png', 'Sơ đồ cơ sở dữ liệu nhóm khám bệnh và cận lâm sàng')
+    bc.doan('Ở sơ đồ lớp, giao dịch trực tuyến được gộp thành một lớp GiaoDichThanhToan có thuộc tính congThanhToan '
+            '(MOMO hoặc VNPAY). Khi ánh xạ sang cơ sở dữ liệu, lớp này được tách thành hai bảng GiaoDichMoMo và '
+            'GiaoDichVNPay vì hai cổng trả về các trường đối soát khác nhau (mã đơn, chữ ký, mã ngân hàng, định dạng ngày); '
+            'cả hai cùng quan hệ nhiều – một với HoaDon như liên kết trên sơ đồ lớp.')
+    bc.tieu_muc('Đặc tả bảng lượt khám')
+    bc.doan('Bảng LuotKham là bảng tham gia nhiều quy tắc nghiệp vụ nhất. Cột Kiểu, ràng buộc lấy từ tệp tạo '
+            'bảng V1__tao_bang.sql; các cột chỉ để lưu vết (người tạo, thời điểm cập nhật) được lược bớt.')
+    for ten, ma, hang in [b for b in CHI_TIET_BANG if b[1] == 'bang-luot-kham']:
+        bc.bang(f'Đặc tả bảng {ten}', ['Cột', 'Kiểu, ràng buộc', 'Ý nghĩa'], hang, [4.2, 3.8, 6.5], ma=ma)
+    bc.tieu_muc('Vòng đời trạng thái')
+    trang_thai(bc)
 
 
 # ------------------------------------------------------------------ 3.3
@@ -200,52 +226,56 @@ def trang_thai(bc):
             'hẹn 30 phút chưa check-in) hoặc Không hoàn tất (đã đến nhưng hết ngày chưa xong). Mọi chuyển trạng thái khác '
             'đều bị trigger trg_LuotKham_bu từ chối.')
     bc.hinh('sd-trang-thai-luot-kham.png', 'Sơ đồ trạng thái của lượt khám', rong=13)
-    bc.doan('Phiếu chỉ định, hóa đơn, phiếu hoàn tiền và giao dịch trực tuyến cũng có vòng đời riêng được trigger '
-            'bảo vệ: phiếu chỉ định đi Chờ thực hiện → Đang thực hiện → Có kết quả (hoãn thì quay về Chờ thực hiện, hủy khi '
-            'chưa làm); hóa đơn đi Chưa thanh toán → Đã thanh toán → Đã hủy kèm hóa đơn thay thế; phiếu hoàn tiền đi Chờ '
-            'hoàn → Đã hoàn hoặc Từ chối; giao dịch MoMo/VNPay đi Chờ thanh toán → Thành công hoặc Thất bại và không đổi '
-            'được nữa dù cổng gửi kết quả nhiều lần.')
+    bc.doan('Phiếu chỉ định và hóa đơn cũng có vòng đời riêng do trigger trg_PhieuChiDinh_bu, trg_HoaDon_bu bảo vệ. '
+            'Phiếu chỉ định đi Chờ thực hiện → Đang thực hiện → Có kết quả; phiếu đang làm có thể hoãn về cuối hàng, phiếu '
+            'chưa làm có thể bị bác sĩ hủy kèm lý do. Hóa đơn được lập ở Chưa thanh toán khi bác sĩ hoàn tất lượt khám, '
+            'chuyển Đã thanh toán khi thu tại quầy hoặc khi MoMo, VNPay gửi xác nhận hợp lệ, và chỉ quản trị viên hủy được '
+            '(kèm lý do, hệ thống lập hóa đơn thay thế). Mọi chuyển trạng thái khác đều bị từ chối.')
+    bc.doan('Hóa đơn đã thanh toán không được sửa tiền, chi tiết hóa đơn chỉ thêm, sửa, xóa được khi hóa đơn còn Chưa '
+            'thanh toán. Phiếu hoàn tiền đi Chờ hoàn → Đã hoàn hoặc Từ chối; giao dịch MoMo, VNPay đi Chờ thanh toán → '
+            'Thành công hoặc Thất bại và không đổi được nữa dù cổng gửi kết quả nhiều lần.')
 
 
 def luong(bc):
     bc.muc('Phân tích chi tiết từng chức năng')
-    bc.doan('Mục này dùng sơ đồ tuần tự để mô tả cách các thành phần phối hợp khi thực hiện năm use case chính và chức '
-            'năng trợ lý AI. Trên mỗi sơ đồ, giao diện gửi yêu cầu tới controller, controller chuyển cho lớp dịch vụ xử lý '
+    bc.doan('Mục này dùng sơ đồ tuần tự để mô tả cách các thành phần phối hợp khi thực hiện các chức năng chính; '
+            'tạo ca làm việc và thống kê có luồng đơn giản, đã nêu trong đặc tả ở mục 2.6. Trên mỗi sơ đồ, giao diện gửi yêu cầu tới controller, controller chuyển cho lớp dịch vụ xử lý '
             'nghiệp vụ, lớp dịch vụ đọc ghi cơ sở dữ liệu rồi trả kết quả ngược lại.')
     bc.tieu_muc('Chức năng đặt lịch khám')
     bc.doan('{H:tt-dat-lich} mô tả chức năng đặt lịch. Bệnh nhân chọn chuyên khoa, bác sĩ và ngày, hệ thống trả về các '
             'khung giờ còn trống. Khi bệnh nhân xác nhận, hệ thống khóa khung giờ đó lại, kiểm tra không trùng giờ và '
             'không quá 3 lịch chưa khám, rồi mới ghi lịch hẹn ở trạng thái Chờ xác nhận và báo cho lễ tân duyệt. Nhờ khóa '
             'khung giờ, hai người cùng chọn một giờ thì chỉ một người đặt được.')
-    bc.hinh('sd-tt-dat-lich.png', 'Sơ đồ tuần tự chức năng đặt lịch khám', rong=11.5)
-    bc.tieu_muc('Chức năng tạo ca làm việc cho bác sĩ')
-    bc.doan('{H:tt-tao-ca} mô tả việc quản trị viên tạo ca làm việc. Quản trị viên chọn bác sĩ, phòng, khoảng ngày và '
-            'buổi. Hệ thống kiểm tra ngày hợp lệ, sau đó với từng ngày và buổi kiểm tra bác sĩ và phòng chưa có ca, tạo ca '
-            'làm việc và tự sinh các khung giờ khám. Ngày nào không tạo được thì được báo lại kèm lý do; bác sĩ nhận thông '
-            'báo về lịch mới.')
-    bc.hinh('sd-tt-tao-ca.png', 'Sơ đồ tuần tự chức năng tạo ca làm việc', rong=13)
+    bc.hinh('sd-tt-dat-lich.png', 'Sơ đồ tuần tự chức năng đặt lịch khám', rong=15)
     bc.tieu_muc('Chức năng khám bệnh và kê đơn')
     bc.doan('{H:tt-kham-benh} mô tả một lượt khám. Bác sĩ gọi bệnh nhân tiếp theo, hệ thống chuyển lượt khám sang Đang '
             'khám và hiện hồ sơ, tiền sử. Khi bác sĩ chọn thuốc, hệ thống đối chiếu với dị ứng của bệnh nhân và các thuốc '
             'khác trong đơn để cảnh báo; cảnh báo mức cao thì bác sĩ phải ghi lý do mới được lưu. Khi bác sĩ hoàn tất, hồ '
             'sơ bị khóa không cho sửa và hóa đơn được lập tự động.')
-    bc.hinh('sd-tt-kham-benh.png', 'Sơ đồ tuần tự chức năng khám bệnh và kê đơn', rong=12)
+    bc.hinh('sd-tt-kham-benh.png', 'Sơ đồ tuần tự chức năng khám bệnh và kê đơn', rong=15)
+    bc.tieu_muc('Chức năng chỉ định và trả kết quả cận lâm sàng')
+    bc.doan('Khi bác sĩ chỉ định cận lâm sàng, hệ thống kiểm tra lượt khám đang khám, chưa kê đơn, đã có chẩn '
+            'đoán sơ bộ và dịch vụ chưa được chỉ định; tính phần BHYT chi trả của từng phiếu rồi ghi phiếu ở trạng thái '
+            'Chờ thực hiện, chuyển lượt khám sang Chờ cận lâm sàng. Sau đó lớp LoTrinhClsService đọc hàng chờ các phòng và '
+            'sơ đồ mặt bằng để tính thứ tự đi gợi ý (thuật toán trình bày ở chương 4) và thông báo cho bệnh nhân.')
+    bc.doan('Ở phía phòng cận lâm sàng, bác sĩ cận lâm sàng chỉ bắt đầu được phiếu thuộc phòng '
+            'mình phụ trách; khi trả kết quả, hệ thống so từng chỉ số với khoảng tham chiếu để đánh dấu cao, thấp, ghi kết '
+            'quả, chuyển phiếu sang Có kết quả và báo bác sĩ chỉ định. Nếu đó là phiếu cuối cùng của lượt khám, lượt khám '
+            'chuyển Đã có kết quả và bệnh nhân được báo quay lại phòng khám.')
     bc.tieu_muc('Chức năng thanh toán trực tuyến')
     bc.doan('{H:tt-thanh-toan-vnpay} mô tả thanh toán qua VNPay. Số tiền luôn lấy từ hóa đơn trong cơ sở dữ liệu, không '
             'lấy từ giao diện. Hệ thống tạo đường dẫn thanh toán có chữ ký rồi chuyển bệnh nhân sang trang VNPay. Hóa đơn '
             'chỉ chuyển sang Đã thanh toán khi VNPay gửi xác nhận trực tiếp về máy chủ với chữ ký và số tiền đúng; nếu xác '
             'nhận chưa tới, máy chủ tự hỏi lại VNPay.')
-    bc.hinh('sd-tt-thanh-toan-vnpay.png', 'Sơ đồ tuần tự chức năng thanh toán qua VNPay', rong=13)
-    bc.tieu_muc('Chức năng thống kê báo cáo')
-    bc.doan('{H:tt-thong-ke} mô tả chức năng thống kê. Quản trị viên chọn loại thống kê và khoảng thời gian; hệ thống kiểm '
-            'tra quyền xem thống kê, kiểm tra khoảng thời gian không quá một năm rồi tổng hợp số liệu theo ngày, chuyên '
-            'khoa. Kết quả hiển thị dạng biểu đồ, bảng và có thể xuất ra tệp CSV.')
-    bc.hinh('sd-tt-thong-ke.png', 'Sơ đồ tuần tự chức năng thống kê', rong=13)
+    bc.hinh('sd-tt-thanh-toan-vnpay.png', 'Sơ đồ tuần tự chức năng thanh toán qua VNPay', rong=15)
     bc.tieu_muc('Chức năng hỏi đáp với trợ lý sức khỏe AI')
-    bc.doan('{H:tt-tro-ly-ai} mô tả cách trợ lý trả lời một câu hỏi. Thông tin cá nhân trong câu hỏi được che đi; bộ luật '
-            'kiểm tra dấu hiệu cấp cứu và gợi ý chuyên khoa trước. Hệ thống tìm các bài kiến thức liên quan rồi mới gọi mô '
-            'hình để trả lời dựa trên các bài đó; nếu không có căn cứ hoặc mô hình không phản hồi, trợ lý trả lời bằng luật.')
-    bc.hinh('sd-tt-tro-ly-ai.png', 'Sơ đồ tuần tự chức năng hỏi đáp với trợ lý AI', rong=11.5)
+    bc.doan('{H:tt-tro-ly-ai} mô tả cách trợ lý trả lời một câu hỏi. Câu hỏi về thông tin phòng khám, lịch hẹn, lịch '
+            'trống, giá, hóa đơn được trả lời bằng dữ liệu thật mà không gọi mô hình. Với câu hỏi sức khỏe, hệ thống tìm các '
+            'đoạn kiến thức liên quan, bộ luật đánh giá mức khẩn và chuyên khoa, rồi mới gọi mô hình Qwen2.5 chạy bằng '
+            'Ollama trong máy chủ; tin nhắn gửi mô hình chỉ có tuổi, giới tính, dị ứng của người được hỏi, không có họ tên '
+            'hay số điện thoại. Nếu không có căn cứ hoặc mô hình không phản hồi, trợ lý trả lời bằng luật; dấu hiệu cấp '
+            'cứu luôn được trả mức CAP_CUU kèm nút gọi 115.')
+    bc.hinh('sd-tt-tro-ly-ai.png', 'Sơ đồ tuần tự chức năng hỏi đáp với trợ lý AI', rong=15)
 
 
 def thuat_toan(bc):
@@ -261,12 +291,22 @@ def thuat_toan(bc):
     bc.doan('trong đó T là thời lượng trung bình của 30 lượt hoàn tất gần nhất của bác sĩ. Tác vụ định kỳ cập nhật thời '
             'gian chờ mỗi phút và gửi thông báo “sắp đến lượt” một lần khi bệnh nhân còn tối đa 2 người phía trước.')
     bc.tieu_muc('Tính chi phí bảo hiểm y tế và cảnh báo thuốc')
-    bc.doan('Lớp BaoHiemYTe giải mã số thẻ 15 ký tự (mã đối tượng, mã mức hưởng 1–5, mã tỉnh, mã số BHXH). Với mỗi khoản '
-            'phí (khám, dịch vụ CLS, thuốc):')
-    bc.doan('BHYT = min(Giá dịch vụ, Giá BHYT × Số lượng × Tỉ lệ hưởng),  Bệnh nhân trả = Giá dịch vụ − BHYT')
-    bc.doan('Tỉ lệ hưởng là 100% với mức 1, 2 và 5; 95% với mức 3; 80% với mức 4; mức 3, 4 được nâng lên 100% khi tổng chi '
-            'phí một lần khám dưới 15% lương cơ sở. Dịch vụ không có giá BHYT thì người bệnh trả toàn bộ; số tiền được chốt '
-            'tại thời điểm phát sinh.')
+    bc.doan('Lớp BaoHiemYTe giải mã số thẻ 15 ký tự (mã đối tượng, mã mức hưởng 1–5, mã tỉnh, mã số BHXH). Mỗi dòng của '
+            'hóa đơn (phí khám, một dịch vụ CLS, một loại thuốc) được tính như sau:')
+    bc.doan('Thành tiền = Đơn giá × Số lượng;  BHYT = min(Thành tiền, Giá BHYT × Số lượng × Tỉ lệ hưởng);  '
+            'Bệnh nhân trả = Thành tiền − BHYT')
+    bc.doan('Trong đó Đơn giá là giá dịch vụ của phòng khám, Giá BHYT là mức giá quỹ thanh toán cho dịch vụ, thuốc đó. Tỉ '
+            'lệ hưởng là 100% với mức 1, 2; 95% với mức 3; 80% với mức 4. Mức 5 được quỹ trả cả phần ngoài phạm vi, nên '
+            'BHYT bằng toàn bộ thành tiền. Dòng không có giá BHYT (dịch vụ, thuốc ngoài danh mục) thì người bệnh trả toàn '
+            'bộ. Riêng mức 3 và 4, theo Luật Bảo hiểm y tế sửa đổi [26] và Nghị định 188/2025/NĐ-CP [27], nếu chi phí trong '
+            'phạm vi BHYT của một lần khám (tổng các min(Thành tiền, Giá BHYT × Số lượng)) thấp hơn 15% lương cơ sở thì '
+            'quỹ trả 100%. Lương cơ sở được lấy theo ngày khám: 2.340.000 đồng trước ngày 01/7/2026 và 2.530.000 đồng từ '
+            'ngày đó theo Nghị định 161/2026/NĐ-CP [29], tức ngưỡng 351.000 đồng và 379.500 đồng. Số tiền được chốt vào '
+            'chi tiết hóa đơn tại thời điểm lập.')
+    bc.doan('Ví dụ trong dữ liệu thử nghiệm, bệnh nhân có thẻ mức 4 (80%) khám ngày 05/11/2026 (ngưỡng 379.500 đồng): '
+            'hóa đơn HD2611050115 có chi phí trong phạm vi BHYT 186.500 đồng, dưới ngưỡng, nên quỹ trả 100% phần đó, bệnh '
+            'nhân trả 143.500 đồng; hóa đơn HD2611050116 có phạm vi BHYT 456.500 đồng, vượt ngưỡng, nên áp dụng 80%, bệnh '
+            'nhân trả 369.800 đồng. Cả hai khớp với số hệ thống đã lưu.')
     bc.doan('Lớp CanhBaoThuoc tách hoạt chất của mỗi thuốc, bỏ dấu tiếng Việt và so khớp với dị ứng của bệnh nhân, có bảng '
             'ánh xạ nhóm thuốc (Penicillin, Cephalosporin, Sulfamid, NSAID, Aspirin) sang hoạt chất vì dị ứng thường ghi '
             'theo nhóm. Trùng dị ứng là cảnh báo mức CAO, bác sĩ phải nhập lý do để tiếp tục; hai thuốc chung hoạt chất là '
@@ -295,60 +335,20 @@ def thuat_toan(bc):
 # ------------------------------------------------------------------ 3.4
 def giao_dien(bc):
     bc.muc('Thiết kế giao diện')
-    bc.doan('Giao diện được thiết kế dưới dạng nguyên mẫu dựng trực tiếp bằng các thành phần Ant Design (chương 1), nên '
-            'mỗi vùng của thiết kế ứng với một thành phần có sẵn khi thi công. Bố cục chung gồm thanh điều hướng trên cùng '
-            'chỉ hiện các mục người dùng có quyền, chuông thông báo và tên người dùng; nội dung chính là thẻ (Card) chứa '
-            'bảng hoặc biểu mẫu. Trạng thái nghiệp vụ hiển thị bằng nhãn (Tag) có màu kèm chữ, nên vẫn đọc được khi in trắng '
-            'đen. Biểu mẫu báo lỗi ngay tại trường nhập, lỗi từ máy chủ hiện đúng thông báo của quy tắc bị vi phạm.')
-    bc.doan('Năm vai trò dùng chung bố cục, chỉ khác menu. Menu của bệnh nhân gồm Trang chủ, Đặt lịch, Lịch hẹn (lịch của '
-            'tôi, sơ đồ phòng khám), Hồ sơ (hồ sơ sức khỏe, hóa đơn, người thân) và Đánh giá – góp ý; nút Hỏi trợ lý sức '
-            'khỏe nổi ở góc màn hình. Lễ tân có Đặt lịch hộ, Tiếp đón, Thu ngân, Lịch làm việc. Bác sĩ có Khám bệnh và Lịch '
-            'làm việc; bác sĩ cận lâm sàng có Hàng chờ cận lâm sàng. Quản trị viên có thêm Danh mục, Tài khoản, Phân quyền, '
-            'Mặt bằng, Thống kê, Kho kiến thức. Phía máy chủ vẫn kiểm tra quyền ở từng API, nên việc ẩn menu chỉ là lớp hỗ '
-            'trợ sử dụng, không phải cơ chế bảo mật. Trên màn hình nhỏ, thanh điều hướng thu gọn thành menu và bảng chuyển '
-            'thành danh sách thẻ.')
-    bc.doan('Bộ thiết kế gồm 18 màn hình chính (giới thiệu – đăng nhập, trang chủ, đặt lịch, lịch hẹn, sơ đồ '
-            'phòng khám, hồ sơ sức khỏe, hóa đơn, trợ lý của bệnh nhân; tiếp đón, đặt lịch hộ, thu ngân của lễ tân; hàng '
-            'chờ, khám bệnh, cận lâm sàng của bác sĩ; danh mục, lịch làm việc, thống kê, kho kiến thức của quản trị viên), '
-            'phủ đủ năm use case chính. Các màn hình quản lý danh mục đơn giản dùng lại mẫu bảng và biểu mẫu chung nên '
-            'không thiết kế riêng.')
-    bc.doan('Các màn hình chính được thiết kế khung (wireframe) bằng draw.io trước khi thi công; '
-            'bản thiết kế chỉ dùng thang xám để tập trung vào bố cục và luồng thao tác. Năm màn hình gắn với năm use case '
-            'chính được trình bày dưới đây, các màn hình còn lại dùng bố cục chung đã nêu. Ảnh chụp các màn hình sau khi '
-            'thi công được trình bày ở mục 4.3.')
-    bc.doan('Màn hình đặt lịch khám ({H:wf-dat-lich}) phục vụ use case đặt lịch. Đầu tiên bệnh nhân chọn người khám là '
+    bc.doan('Giao diện được thiết kế theo hai bước. Bước một vẽ khung (wireframe) các màn hình chính bằng draw.io, chỉ '
+            'dùng thang xám để chốt bố cục và luồng thao tác. Bước hai dựng nguyên mẫu bằng các thành phần Ant Design '
+            '(chương 1): mỗi vùng trên khung được chọn sẵn một thành phần tương ứng (Steps, Table, Form, Card…) nên khi cài '
+            'đặt không phải thiết kế lại. Bố cục chung gồm thanh điều hướng trên cùng, chuông thông báo và thẻ (Card) chứa '
+            'bảng hoặc biểu mẫu; trạng thái hiển thị bằng nhãn có màu kèm chữ.')
+    bc.doan('Năm vai trò dùng chung bố cục, chỉ khác menu theo quyền; máy chủ vẫn kiểm tra quyền ở từng API nên ẩn menu '
+            'không phải cơ chế bảo mật. Trên màn hình nhỏ, thanh điều hướng thu gọn thành menu và bảng chuyển thành danh '
+            'sách thẻ.')
+    bc.doan('Màn hình đặt lịch khám ({H:wf-dat-lich}) là khung được vẽ làm mẫu; các màn hình khác dùng bố cục chung '
+            'và được trình diễn trực tiếp trên hệ thống. Bệnh nhân chọn người khám là '
             'bản thân hoặc một người thân đã liên kết, sau đó đi qua bốn bước chuyên khoa, bác sĩ, ngày giờ và xác nhận. '
             'Dải ngày hiển thị 30 ngày tới kèm số chỗ còn trống, ngày đã kín được làm mờ. Khung giờ được chia theo buổi '
-            'sáng và chiều, khung giờ đã có người đặt hiện chữ “Đã kín” và không chọn được. Đây chỉ là lớp chống trùng ở '
-            'giao diện, còn máy chủ vẫn khóa khung giờ khi ghi dữ liệu. Phía dưới là phần tóm tắt lịch hẹn đang chọn cùng '
-            'các nút quay lại, tiếp tục và xác nhận đặt lịch.')
+            'sáng và chiều, khung giờ đã có người đặt hiện chữ “Đã kín” và không chọn được. Phía dưới là tóm tắt lịch hẹn và các nút điều hướng.')
     bc.hinh('sd-wf-dat-lich.png', 'Wireframe màn hình đặt lịch khám', rong=15.5)
-    bc.doan('Màn hình quản lý lịch hẹn của lễ tân ({H:wf-le-tan-lich-hen}) có ô tìm kiếm theo tên, số điện thoại hoặc '
-            'mã lịch hẹn và bộ lọc theo bác sĩ. Lịch hẹn được chia thành hai thẻ là lịch chờ xác nhận và lịch theo ngày, '
-            'có lọc nhanh theo trạng thái. Bảng lịch hẹn sắp theo giờ, mỗi dòng có nhãn trạng thái và nút thao tác thay '
-            'đổi theo trạng thái đó: lịch chờ xác nhận có nút duyệt và từ chối, lịch đã xác nhận có nút check-in. Khi '
-            'check-in, lễ tân nhập và kiểm tra thẻ BHYT rồi cấp số thứ tự ngay trên hộp thoại.')
-    bc.hinh('sd-wf-le-tan-lich-hen.png', 'Wireframe màn hình lễ tân quản lý lịch hẹn và tiếp đón', rong=13)
-    bc.doan('Màn hình khám bệnh và kê đơn ({H:wf-kham-benh}) là nơi bác sĩ làm việc nhiều nhất. Thanh trên cùng cho biết '
-            'bệnh nhân, mã lịch hẹn, số thứ tự và trạng thái lượt khám. Cột bên trái hiển thị thông tin bệnh nhân, trong '
-            'đó dị ứng được làm nổi bật, cùng bản tóm tắt tiền sử và các lần khám trước. Phần chính là hồ sơ bệnh án gồm '
-            'sinh hiệu, triệu chứng, chẩn đoán sơ bộ, chẩn đoán ICD-10, lời dặn và ngày tái khám; ô chẩn đoán ICD-10 bị khóa '
-            'khi bác sĩ chưa xác nhận kết quả cận lâm sàng. Bên dưới là phần chỉ định cận lâm sàng với kết quả trả về, chỉ '
-            'số bất thường có mũi tên chỉ hướng, và phần đơn thuốc có cảnh báo dị ứng, trùng hoạt chất. Nút hoàn tất lượt '
-            'khám sẽ khóa hồ sơ và lập hóa đơn.')
-    bc.hinh('sd-wf-kham-benh.png', 'Wireframe màn hình khám bệnh, ghi hồ sơ và kê đơn', rong=15.5)
-    bc.doan('Màn hình thu ngân ({H:wf-hoa-don}) cho phép tìm hóa đơn theo tên, số điện thoại, mã lịch hẹn hoặc mã hóa '
-            'đơn. Hóa đơn được chia thành các thẻ chờ thanh toán, đã thanh toán, BHYT chờ xác minh và đã hủy; bảng hóa đơn '
-            'cho thấy tổng tiền, phần BHYT, tạm thu và số còn phải thu. Khi thanh toán, hộp thoại liệt kê từng khoản mục '
-            'với phần BHYT trả và phần bệnh nhân trả, lễ tân chọn hình thức tiền mặt, chuyển khoản QR, ví MoMo hoặc VNPay '
-            'rồi ghi nhận và in hóa đơn.')
-    bc.hinh('sd-wf-hoa-don.png', 'Wireframe màn hình thu ngân thanh toán hóa đơn', rong=13)
-    bc.doan('Trang quản trị ({H:wf-thong-ke}) mở đầu bằng bốn chỉ số tổng quan là lượt khám hôm nay, doanh thu thuần '
-            'trong ngày và trong tháng, tỉ lệ hủy và vắng mặt. Tiếp theo là biểu đồ lượt bệnh nhân đến khám trong 7 ngày và '
-            'danh sách việc cần xử lý. Phần thống kê chi tiết gồm lượt khám, doanh thu và hoàn tiền, hủy và vắng mặt, hiệu '
-            'suất bác sĩ, thời gian chờ và giờ đông khách, có bộ lọc theo khoảng thời gian, chuyên khoa, bác sĩ cùng nút '
-            'xuất CSV và in PDF.')
-    bc.hinh('sd-wf-thong-ke.png', 'Wireframe trang quản trị và thống kê', rong=15.5)
 
 
 def lop_thuc_the(bc):
@@ -356,7 +356,7 @@ def lop_thuc_the(bc):
     bc.doan('Mô hình miền có 27 lớp thực thể trung tâm và một kiểu liệt kê; mỗi lớp ánh xạ sang một bảng cùng tên trong cơ sở dữ liệu (mục '
             '3.2). Tên lớp viết tiếng Việt không dấu kiểu PascalCase, trùng với tên bảng, để việc đối chiếu sơ đồ lớp, sơ đồ '
             'cơ sở dữ liệu và mã nguồn được thuận tiện. Các lớp chia thành sáu nhóm: người dùng – phân quyền, danh mục, '
-            'lịch làm việc – đặt lịch, khám bệnh – cận lâm sàng, thanh toán, phản hồi – thông báo – AI. {H:lop-tong-quat} là sơ đồ lớp tổng quát: mỗi lớp gồm ba ngăn tên, thuộc tính chính và các '
+            'lịch làm việc – đặt lịch, khám bệnh – cận lâm sàng, thanh toán, phản hồi – thông báo – AI. Trên sơ đồ lớp, mỗi lớp gồm ba ngăn tên, thuộc tính chính và các '
             'thao tác nghiệp vụ (ứng với phương thức của tầng dịch vụ, ví dụ LuotKham.datLich() do DatLichService thực '
             'hiện); liên kết ghi bội số, quan hệ hợp thành (hình thoi đặc) thể hiện phần không tồn tại độc lập như hồ sơ '
             'bệnh án của lượt khám, chi tiết của đơn thuốc, tin nhắn của hội thoại; GiaoDichThanhToan gộp giao dịch MoMo và '
@@ -373,6 +373,11 @@ def lop_thuc_the(bc):
         '**Vòng đời tường minh.** Các thuộc tính trạng thái của LuotKham, PhieuChiDinh, HoSoBenhAn, HoaDon là kiểu liệt '
         'kê với tập chuyển tiếp cố định, được bảo vệ bằng trigger (mục 3.2).',
     ])
-    bc.hinh_ngang(('sd-lop-tong-quat.png', 'Sơ đồ lớp tổng quát của hệ thống'))
+    bc.doan('Sơ đồ lớp được tách thành ba nhóm để đọc được trên bản in, ghi đủ thuộc tính, kiểu và bội số: '
+            'tài khoản – lịch làm việc – đặt lịch ({H:lop-tai-khoan-lich}), khám bệnh – cận lâm sàng ({H:lop-kham-benh}), '
+            'thanh toán – đánh giá – thông báo – trợ lý ({H:lop-thanh-toan-tuong-tac}).')
+    bc.hinh('sd-lop-tai-khoan-lich.png', 'Sơ đồ lớp chi tiết nhóm tài khoản, lịch làm việc và đặt lịch')
+    bc.hinh('sd-lop-kham-benh.png', 'Sơ đồ lớp chi tiết nhóm khám bệnh và cận lâm sàng')
+    bc.hinh('sd-lop-thanh-toan-tuong-tac.png', 'Sơ đồ lớp chi tiết nhóm thanh toán, đánh giá, thông báo và trợ lý')
 
 

@@ -66,11 +66,11 @@ services:
       SMS_BRANDNAME: ${SMS_BRANDNAME:-}
       # Đăng nhập / đăng ký bằng Google (Client ID loại Web application); để trống thì ẩn nút Google
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-      # Claude phân tích đánh giá, góp ý; để trống thì dùng luật từ khóa
+      # Claude chỉ dùng để phân tích đánh giá, góp ý (đã che SĐT, email); để trống thì dùng mô hình trên máy hoặc luật
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       AI_MODEL: ${AI_MODEL:-claude-opus-5-5}
       AI_EFFORT: ${AI_EFFORT:-low}
-      # Trợ lý sức khỏe chạy mô hình mở trên máy (Ollama) khi không có khóa Claude; LLM_URL trống thì tắt
+      # Trợ lý sức khỏe chỉ chạy mô hình mở trên máy (Ollama), không gửi ra Claude; LLM_URL trống thì dùng luật
       LLM_URL: ${LLM_URL:-http://ollama:11434}
       LLM_MODEL: ${LLM_MODEL:-qwen2.5:7b}
       LLM_NHUNG: ${LLM_NHUNG:-bge-m3}

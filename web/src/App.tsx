@@ -7,6 +7,7 @@ import { CanDangNhap, ChiKhach } from '@/lib/auth'
 // Mỗi trang là một gói riêng, chỉ tải khi mở tới
 const TrangChu = lazy(() => import('@/pages/TrangChu'))
 const GioiThieu = lazy(() => import('@/pages/GioiThieu'))
+const ChinhSachBaoMat = lazy(() => import('@/pages/ChinhSachBaoMat'))
 // Xác thực
 const DangKy = lazy(() => import('@/pages/xac-thuc/DangKy'))
 const DangNhap = lazy(() => import('@/pages/xac-thuc/DangNhap'))
@@ -63,6 +64,8 @@ type RouteItem = {
 const publicRoutes: RouteItem[] = [
   // Ai cũng xem được, kể cả đã đăng nhập
   { path: '/gioi-thieu', element: <GioiThieu /> },
+  // Google bắt buộc có trang này để mở đăng nhập Google cho mọi người (OAuth consent screen)
+  { path: '/chinh-sach-bao-mat', element: <ChinhSachBaoMat /> },
   // VNPay đưa người dùng về đây (vnp_ReturnUrl = phongkham.dia-chi-web + /thanh-toan/vnpay). Không bắt đăng nhập:
   // người trả có thể dùng điện thoại chưa đăng nhập (quét mã QR thu ngân đưa); máy chủ kiểm chữ ký VNPay
   { path: '/thanh-toan/vnpay', element: <div style={{ maxWidth: 720, margin: '48px auto', padding: '0 16px' }}><KetQuaVNPay /></div> },

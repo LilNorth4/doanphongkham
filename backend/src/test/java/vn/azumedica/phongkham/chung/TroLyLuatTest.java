@@ -69,6 +69,15 @@ class TroLyLuatTest {
         assertThat(TroLyLuat.hoiKetQua("Đọc kết quả xét nghiệm của tôi")).isTrue();
         assertThat(TroLyLuat.hoiKetQua("doc ket qua xet nghiem")).isTrue();
         assertThat(TroLyLuat.hoiKetQua("Tôi bị đau bụng")).isFalse();
+        assertThat(TroLyLuat.hoiKetQua("Chỉ số đường huyết của tôi có cao không?")).isTrue();
+    }
+
+    @Test
+    @DisplayName("câu hỏi kiến thức chung về xét nghiệm, chỉ số không bị coi là đọc kết quả của tôi")
+    void hoiKienThucXetNghiem_khongPhaiDocKetQua() {
+        assertThat(TroLyLuat.hoiKetQua("Chỉ số HbA1c bao nhiêu là tiểu đường?")).isFalse();
+        assertThat(TroLyLuat.hoiKetQua("Trước khi lấy máu xét nghiệm đường huyết cần nhịn ăn bao lâu?")).isFalse();
+        assertThat(TroLyLuat.hoiKetQua("Xét nghiệm công thức máu là gì?")).isFalse();
     }
 
     @Test
@@ -80,5 +89,27 @@ class TroLyLuatTest {
         assertThat(TroLyLuat.giaiThich("PLT (Tiểu cầu)", "THAP")).contains("sốt xuất huyết");
         assertThat(TroLyLuat.giaiThich("HbA1c", "BINH_THUONG")).contains("bình thường");
         assertThat(TroLyLuat.giaiThich("Chỉ số lạ", "CAO")).contains("khoảng tham chiếu");
+    }
+
+    @Test
+    @DisplayName("xếp mức huyết áp theo khuyến cáo Hội Tim mạch học Việt Nam, lấy mức cao hơn")
+    void xepMucHuyetAp() {
+        TroLyLuat.HuyetAp ha = TroLyLuat.docHuyetAp("Huyết áp 150/95 có cao không?");
+        assertThat(ha).isNotNull();
+        assertThat(ha.phanDo()).isEqualTo("tăng huyết áp độ 1");
+        assertThat(ha.mucDo()).isEqualTo("KHAM_SOM");
+        assertThat(TroLyLuat.docHuyetAp("huyet ap 135/80 the nao").phanDo()).startsWith("bình thường cao");
+        assertThat(TroLyLuat.docHuyetAp("Huyết áp 120/80 mmHg").phanDo()).isEqualTo("bình thường");
+        assertThat(TroLyLuat.docHuyetAp("HA 165/85").phanDo()).isEqualTo("tăng huyết áp độ 2");
+        assertThat(TroLyLuat.docHuyetAp("Huyết áp của tôi 185/100").phanDo()).isEqualTo("tăng huyết áp độ 3");
+        assertThat(TroLyLuat.docHuyetAp("Huyết áp 85/55 có sao không").phanDo()).isEqualTo("huyết áp thấp");
+    }
+
+    @Test
+    @DisplayName("không đọc huyết áp khi thiếu từ khóa hoặc số không hợp lệ")
+    void khongDocHuyetAp() {
+        assertThat(TroLyLuat.docHuyetAp("Tôi uống 150/95 viên")).isNull();
+        assertThat(TroLyLuat.docHuyetAp("Huyết áp cao nên ăn gì?")).isNull();
+        assertThat(TroLyLuat.docHuyetAp("Huyết áp 80/120")).isNull();
     }
 }

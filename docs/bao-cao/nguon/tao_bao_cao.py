@@ -24,13 +24,14 @@ NGUON = os.path.dirname(os.path.abspath(__file__))
 GOC = os.path.dirname(NGUON)
 ANH = os.path.join(GOC, 'anh')
 MAU_SACH = os.path.join(NGUON, 'mau-dinh-dang.docx')
-# Chỉ giữ một bản báo cáo: ghi thẳng ra thư mục đồ án (thư mục cha của Project)
+# Ghi ra thư mục đồ án (thư mục cha của Project); bản đã nộp giữ nguyên, bản sửa theo nhận xét lưu tên riêng
 KET_QUA = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(GOC))),
-                       'Báo cáo đồ án tốt nghiệp - Nguyễn Việt Bắc.docx')
+                       'Báo cáo đồ án tốt nghiệp - Nguyễn Việt Bắc (sửa lần 2).docx')
 sys.path.insert(0, NGUON)
+import do_chu  # noqa: E402
 
 RONG_TOI_DA = 15.0   # cm: khổ A4 21 cm trừ lề trái 3,5 cm và lề phải 2 cm, chừa 0,5 cm
-CAO_TOI_DA = 20.0
+CAO_TOI_DA = 17.0   # cm: hình cao không chiếm trọn trang, để chung trang với đoạn văn
 
 
 # ------------------------------------------------------------------ làm sạch file mẫu
@@ -112,11 +113,8 @@ class BaoCao:
 
     @staticmethod
     def _van_xuoi(chu):
-        """Văn bản trong đoạn: không in đậm, bỏ số trích dẫn [n] và mã tham chiếu trong ngoặc (QT-01, UC5.3...)."""
-        chu = chu.replace('**', '')
-        chu = re.sub(r'\s?\[\d+(?:\s?[,–-]\s?\d+)*\]', '', chu)
-        chu = re.sub(r'\s?\((?:QT|UC|PCN|VĐ|CN|MH)[-\s]?[\dA-Z][^()]*\)', '', chu)
-        return chu
+        """Văn bản trong đoạn: không in đậm; giữ trích dẫn [n] và mã truy vết (QT-01, YC-05, UC5.3...)."""
+        return chu.replace('**', '')
 
     def _chu_dinh_dang(self, p, chu):
         """**đậm** và *nghiêng* trong chuỗi."""
@@ -216,16 +214,20 @@ class BaoCao:
         self._ngat_muc(self._sect(False, lan_dau))
         self.da_xoay = True
         for i, (ten_file, chu_thich) in enumerate(ds):
-            self.hinh(ten_file, chu_thich, rong=24.0, cao=12.3, sang_trang=i > 0)
+            self.hinh(ten_file, chu_thich, rong=24.0, cao=12.3, sang_trang=i > 0, tu_xoay=False)
         self._ngat_muc(self._sect(True, False))
 
     # ---- hình
-    def hinh(self, ten_file, chu_thich, rong=None, cao=CAO_TOI_DA, sang_trang=False):
+    def hinh(self, ten_file, chu_thich, rong=None, cao=CAO_TOI_DA, sang_trang=False, tu_xoay=True):
         duong = os.path.join(ANH, ten_file)
         w, h = Image.open(duong).size
         rong = rong or RONG_TOI_DA
         if w / h * cao < rong:
             rong = w / h * cao
+        if tu_xoay and do_chu.nen_xoay(ten_file, rong):
+            # Sơ đồ rộng: đặt trên trang ngang để chữ đủ lớn khi in
+            self.hinh_ngang(ten_file, chu_thich)
+            return self.so_hieu['H:' + os.path.splitext(ten_file)[0].removeprefix('sd-').removeprefix('gd-')]
         p = self._p('0_TEXT_c1')
         pf = p.paragraph_format
         pf.first_line_indent = Cm(0)
@@ -303,7 +305,7 @@ class BaoCao:
                         run.bold = True
                         run.font.size = Pt(13)
                     else:
-                        self._chu_dinh_dang(p, re.sub(r'\s?\[\d+(?:\s?[,–-]\s?\d+)*\]', '', chu))
+                        self._chu_dinh_dang(p, chu)
                         for run in p.runs:
                             run.font.size = Pt(13)
         # đoạn trống nhỏ sau bảng
@@ -439,8 +441,8 @@ class BaoCao:
         self._doan_giua('LỜI CAM ĐOAN', dam=True, co=14, sau=0)
         self._doan_giua(f'(kèm theo Thông báo số: ……/TB-ĐH CNTT&TT ngày …… tháng …… năm {nam}', nghieng=True)
         self._doan_giua('của Hiệu trưởng Trường ĐH CNTT&TT)', nghieng=True, sau=12)
-        for chu in ('Em xin cam đoan đã thực hiện việc kiểm tra mức độ tương đồng nội dung (ĐA/KLTN) qua phần mềm '
-                    'Turnitin một cách trung thực và đạt kết quả mức độ tương đồng ………… %. Bản đề tài (ĐA/KLTN) kiểm '
+        for chu in ('Em xin cam đoan đã thực hiện việc kiểm tra mức độ tương đồng nội dung đồ án tốt nghiệp qua phần mềm '
+                    'Turnitin một cách trung thực và đạt kết quả mức độ tương đồng ………… %. Bản đồ án tốt nghiệp kiểm '
                     'tra qua phần mềm là bản cứng đã nộp để bảo vệ trước hội đồng.',
                     'Nếu sai em xin hoàn toàn chịu trách nhiệm.', 'Xin chân thành cảm ơn./.'):
             self.doan(chu)

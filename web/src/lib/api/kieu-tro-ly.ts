@@ -2,7 +2,10 @@
 
 export type MucDoKhan = 'CAP_CUU' | 'KHAM_SOM' | 'THEO_DOI' | 'TU_CHAM_SOC'
 
-/** AI = Claude, LLM = mô hình mở chạy trên máy chủ (Ollama), LUAT = luật + kho kiến thức. */
+/**
+ * LLM = mô hình mở chạy trên máy chủ phòng khám (Ollama), LUAT = luật + kho kiến thức. AI chỉ còn ở tin nhắn cũ, lúc
+ * trợ lý còn dùng Claude; trợ lý hiện không gửi câu hỏi ra dịch vụ AI bên ngoài.
+ */
 export type NguonTraLoi = 'AI' | 'LLM' | 'LUAT' | 'THONG_TIN' | 'TRA_CUU'
 
 /**
@@ -30,7 +33,7 @@ export interface TinNhanTroLy {
 export interface HoiThoaiTroLy {
   MaHT: number | null
   MaBN: number
-  CheDo: NguonTraLoi
+  CheDo: 'LLM' | 'LUAT'
   MoHinh: string | null
   HoSo: { MaBN: number; Ten: string }[]
   TinNhan: TinNhanTroLy[]

@@ -56,24 +56,31 @@ public class TacVuThuController {
         this.tv = tv;
     }
 
-    public record DonDuLieu(@com.fasterxml.jackson.annotation.JsonProperty("ho_ten") List<String> hoTen) {
+    public record DonDuLieu(@com.fasterxml.jackson.annotation.JsonProperty("ho_ten") List<String> hoTen,
+                            @com.fasterxml.jackson.annotation.JsonProperty("ma_bn") List<Integer> maBN,
+                            @com.fasterxml.jackson.annotation.JsonProperty("email") List<String> email) {
     }
 
     /**
-     * Chế độ thử: xóa mọi hồ sơ bệnh nhân có đúng các họ tên kiểm thử (kịch bản gọi khi chạy xong để không để lại dữ liệu
-     * thử). Mỗi hồ sơ xóa trong giao dịch riêng; hồ sơ có tài khoản xóa qua tài khoản, hồ sơ người thân của tài khoản
+     * Chế độ thử: xóa các hồ sơ bệnh nhân do chính lần chạy kịch bản kiểm thử tạo ra (kịch bản gửi mã hồ sơ và email tài
+     * khoản đã tạo). Hồ sơ phải vừa nằm trong danh sách đó vừa mang đúng họ tên kiểm thử, nên hồ sơ cũ trùng tên không bị
+     * xóa. Mỗi hồ sơ xóa trong giao dịch riêng; hồ sơ có tài khoản xóa qua tài khoản, hồ sơ người thân của tài khoản
      * xóa sau cùng. Hồ sơ đang có lượt khám dở thì bỏ qua và báo lại.
      */
     @PostMapping("/don-du-lieu-thu")
     @CanQuyen("TAI_KHOAN.QUAN_LY")
     public Map<String, Object> donDuLieuThu(@RequestBody DonDuLieu b, NguoiDung nd) {
         chiKhiThu();
-        if (b.hoTen() == null || b.hoTen().isEmpty()) {
+        List<Integer> maBN = b.maBN() == null ? List.of() : b.maBN();
+        List<String> email = b.email() == null ? List.of() : b.email();
+        if (b.hoTen() == null || b.hoTen().isEmpty() || (maBN.isEmpty() && email.isEmpty())) {
             return Map.of("da_xoa", 0);
         }
         List<Map<String, Object>> ds = tv.ds("""
-                SELECT MaBN, MaTK FROM BenhNhan WHERE HoTen COLLATE utf8mb4_bin IN (?) ORDER BY MaTK IS NULL, MaBN""",
-                b.hoTen());
+                SELECT bn.MaBN, bn.MaTK FROM BenhNhan bn LEFT JOIN TaiKhoan tk ON tk.MaTK = bn.MaTK
+                WHERE bn.HoTen COLLATE utf8mb4_bin IN (?) AND (bn.MaBN IN (?) OR tk.Email IN (?))
+                ORDER BY bn.MaTK IS NULL, bn.MaBN""",
+                b.hoTen(), maBN.isEmpty() ? List.of(-1) : maBN, email.isEmpty() ? List.of("") : email);
         int daXoa = 0;
         List<String> boQua = new ArrayList<>();
         for (Map<String, Object> r : ds) {

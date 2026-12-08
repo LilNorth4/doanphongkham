@@ -24,8 +24,7 @@ import vn.azumedica.phongkham.chung.TruyVan;
 /**
  * Trợ lý sức khỏe (UC14.1) tra cứu dữ liệu thật của phòng khám thay vì để mô hình tự bịa: lịch hẹn sắp tới của hồ sơ
  * đang hỏi, lịch còn trống theo chuyên khoa / ngày, bác sĩ theo chuyên khoa, giá dịch vụ. Nhận ý định bằng cụm từ
- * (đã bỏ dấu) nên chạy được với mọi người trả lời (Claude, mô hình trên máy chủ, luật); khi có khóa Claude, các hàm
- * này cũng là công cụ để Claude tự gọi trong câu hỏi phức tạp hơn. Chuyên khoa lấy theo tên trong câu, không có thì suy
+ * (đã bỏ dấu) nên chạy được với cả mô hình trên máy chủ lẫn luật. Chuyên khoa lấy theo tên trong câu, không có thì suy
  * ra từ triệu chứng (TroLyLuat); câu trả lời kèm mã chuyên khoa để giao diện hiện nút đặt lịch.
  */
 @Service
@@ -104,7 +103,7 @@ public class TroLyTraCuu {
         return Optional.empty();
     }
 
-    // ================= Dữ liệu cho công cụ của Claude =================
+    // ================= Dữ liệu tra cứu =================
 
     /** Lịch hẹn chưa khám xong của hồ sơ (ngày, giờ, bác sĩ, chuyên khoa, phòng, trạng thái). */
     @Transactional(readOnly = true)

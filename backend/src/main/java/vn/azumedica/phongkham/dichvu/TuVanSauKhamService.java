@@ -13,7 +13,6 @@ import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Service;
 
-import tools.jackson.databind.ObjectMapper;
 import vn.azumedica.phongkham.chung.KhongTimThay;
 import vn.azumedica.phongkham.chung.LoiNghiepVu;
 import vn.azumedica.phongkham.chung.Ollama;
@@ -24,9 +23,9 @@ import vn.azumedica.phongkham.xacthuc.NguoiDung;
 
 /**
  * UC14.2: bệnh nhân chọn "Hỏi AI về kết quả này" ở một lần khám đã hoàn tất. Hệ thống gom dữ liệu lượt khám đã bỏ định
- * danh (BR14: không họ tên, SĐT, địa chỉ, CCCD, số thẻ), nhờ Claude tóm tắt dễ hiểu theo ràng buộc BR13. Không có khóa
- * Claude: số liệu tóm tắt bằng mã nguồn (chính xác), mô hình trên máy (Ollama) viết thêm lời khuyên chăm sóc; không có
- * cả hai thì chỉ tóm tắt bằng luật. Câu hỏi tiếp theo đi qua trợ lý sức khỏe trong cùng hội thoại.
+ * danh (BR14: không họ tên, SĐT, địa chỉ, CCCD, số thẻ); số liệu tóm tắt bằng mã nguồn (chính xác) theo ràng buộc BR13,
+ * mô hình chạy trên máy chủ phòng khám (Ollama) viết thêm lời khuyên chăm sóc; Ollama không chạy thì chỉ tóm tắt bằng
+ * luật. Dữ liệu lượt khám không gửi ra dịch vụ AI bên ngoài. Câu hỏi tiếp theo đi qua trợ lý sức khỏe trong cùng hội thoại.
  */
 @Service
 public class TuVanSauKhamService {
@@ -38,18 +37,13 @@ public class TuVanSauKhamService {
     private final TruyVan tv;
     private final NguoiThanService nguoiThan;
     private final TroLySucKhoeService troLy;
-    private final TroLyAI ai;
     private final Ollama ollama;
-    private final ObjectMapper json;
 
-    public TuVanSauKhamService(TruyVan tv, NguoiThanService nguoiThan, TroLySucKhoeService troLy, TroLyAI ai,
-                               Ollama ollama, ObjectMapper json) {
+    public TuVanSauKhamService(TruyVan tv, NguoiThanService nguoiThan, TroLySucKhoeService troLy, Ollama ollama) {
         this.tv = tv;
         this.nguoiThan = nguoiThan;
         this.troLy = troLy;
-        this.ai = ai;
         this.ollama = ollama;
-        this.json = json;
     }
 
     /** Giải thích kết quả lượt maLK (của bản thân hoặc người thân) và ghi vào hội thoại trợ lý của hồ sơ đó. */
@@ -67,15 +61,9 @@ public class TuVanSauKhamService {
         Map<String, Object> duLieu = duLieuLuot(lk);
         String cau = "Giải thích kết quả lần khám ngày " + ((LocalDate) lk.get("NgayKham")).format(NGAY);
         TroLyAI.GoiY goiY = goiY(duLieu, (Integer) lk.get("MaCK"));
-        String yeuCau = cau + ". Dữ liệu lần khám (đã bỏ thông tin định danh):\n" + json.writeValueAsString(duLieu)
-                + "\nHãy tóm tắt bằng ngôn ngữ dễ hiểu: chỉ số nào bình thường, chỉ số nào cần lưu ý và vì sao, kết luận "
-                + "chẩn đoán hình ảnh, cách dùng thuốc theo đơn, lời dặn và ngày tái khám. Không đưa chẩn đoán mới, không đề "
-                + "xuất đổi thuốc hay liều. Kết thúc bằng lưu ý thông tin chỉ mang tính tham khảo.";
-        boolean llm = !ai.batAI() && ollama.sanSang();
-        String nguon = ai.batAI() ? "AI" : llm ? "LLM" : "LUAT";
-        return troLy.ghiHoiDap(nd, (Integer) lk.get("MaBN"), cau, lichSu -> ai.traLoi(lichSu, yeuCau, (ten, thamSo) -> "{}")
-                .map(t -> new TroLyAI.TraLoi(t.noiDung(), goiY))
-                .orElseGet(() -> new TroLyAI.TraLoi(llm ? kemLoiKhuyen(duLieu) : tomTatLuat(duLieu), goiY)), nguon);
+        boolean llm = ollama.sanSang();
+        return troLy.ghiHoiDap(nd, (Integer) lk.get("MaBN"), cau,
+                lichSu -> new TroLyAI.TraLoi(llm ? kemLoiKhuyen(duLieu) : tomTatLuat(duLieu), goiY), llm ? "LLM" : "LUAT");
     }
 
     private static final Pattern CHU_HAN = Pattern.compile("[\\u3040-\\u30ff\\u4e00-\\u9fff]");
@@ -165,7 +153,7 @@ public class TuVanSauKhamService {
         return new TroLyAI.GoiY(mucDo, maCK, lyDo);
     }
 
-    /** Tóm tắt bằng luật khi không có Claude: luôn trả lời được, không suy diễn ngoài dữ liệu. */
+    /** Tóm tắt bằng luật khi Ollama không chạy: luôn trả lời được, không suy diễn ngoài dữ liệu. */
     static String tomTatLuat(Map<String, Object> d) {
         StringBuilder sb = new StringBuilder("**Kết quả lần khám ngày " + d.get("ngay_kham")
                 + (d.get("chuyen_khoa") != null ? " – " + d.get("chuyen_khoa") : "") + "**\n\n");

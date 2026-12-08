@@ -237,9 +237,8 @@ export default function KhungChatTroLy({ gon, onDong, luotGiaiThich }: Props) {
           <div>
             <Typography.Title level={gon ? 5 : 4} style={{ margin: 0 }}>Trợ lý sức khỏe</Typography.Title>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {ht.CheDo === 'AI' ? 'Trả lời bằng Claude AI'
-                : ht.CheDo === 'LLM' ? `Mô hình ${ht.MoHinh ?? ''} chạy tại máy chủ phòng khám`
-                  : 'Chế độ cơ bản (kho kiến thức có sẵn)'} · không thay thế bác sĩ
+              {ht.CheDo === 'LLM' ? `Mô hình ${ht.MoHinh ?? ''} chạy tại máy chủ phòng khám`
+                : 'Chế độ cơ bản (kho kiến thức có sẵn)'} · không thay thế bác sĩ
             </Typography.Text>
           </div>
         </Flex>

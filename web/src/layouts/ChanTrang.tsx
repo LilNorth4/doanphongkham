@@ -99,7 +99,7 @@ export default function ChanTrang() {
       </div>
 
       <div className="chan-trang-duoi">
-        <p>© {new Date().getFullYear()} – Bản quyền thuộc {tt?.TenPhongKham ?? TEN_PHONG_KHAM}{tt?.DiaChi && ` · ${tt.DiaChi}`}</p>
+        <p>© {new Date().getFullYear()} – Bản quyền thuộc {tt?.TenPhongKham ?? TEN_PHONG_KHAM}{tt?.DiaChi && ` · ${tt.DiaChi}`} · <Link to="/chinh-sach-bao-mat">Chính sách quyền riêng tư</Link></p>
         <p className="chan-trang-luu-y">
           Thông tin y tế trên hệ thống chỉ có giá trị tham khảo. Không tự ý chẩn đoán hoặc điều trị khi chưa có chỉ định của bác sĩ.
         </p>

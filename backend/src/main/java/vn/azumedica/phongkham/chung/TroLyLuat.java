@@ -281,10 +281,85 @@ public final class TroLyLuat {
         return CAP_CUU.stream().anyMatch(nh -> khop(t, nh.tuKhoa()));
     }
 
-    /** Câu hỏi về kết quả xét nghiệm, chỉ số, huyết áp đã đo ở phòng khám. */
+    private static final List<String> XIN_DOC_KET_QUA = List.of("doc ket qua", "giai thich ket qua", "xem ket qua",
+            "duong huyet cua toi", "huyet ap cua toi");
+    private static final List<String> CHU_DE_KET_QUA = List.of("ket qua", "xet nghiem", "chi so", "hba1c", "cong thuc mau",
+            "tong phan tich", "bmi");
+    private static final List<String> NOI_TOI_NGUOI = List.of("cua toi", "cua minh", "cua em", "cua con", "cua bo",
+            "cua me", "cua ba", "cua vo", "cua chong", "toi vua", "minh vua", "lan kham");
+    /** Dấu hiệu câu hỏi kiến thức chung ("HbA1c bao nhiêu là tiểu đường", "cần nhịn ăn bao lâu"). */
+    private static final List<String> HOI_KIEN_THUC = List.of("bao nhieu la", "la bao nhieu", "bao lau", "la gi",
+            "nhu the nao la", "y nghia", "can nhin");
+
+    /**
+     * Câu hỏi về kết quả xét nghiệm, chỉ số đã đo ở phòng khám: có ý xin đọc kết quả, hoặc nói tới chỉ số kèm người cụ thể,
+     * hoặc nói tới chỉ số mà không phải câu hỏi kiến thức chung (câu kiến thức chung để mô hình trả lời từ kho kiến thức).
+     */
     public static boolean hoiKetQua(String vanBan) {
-        return khop(PhanTichCamXuc.boDau(vanBan), List.of("ket qua", "xet nghiem", "chi so", "hba1c", "cong thuc mau",
-                "tong phan tich", "doc ket qua", "giai thich ket qua", "bmi", "duong huyet cua toi", "huyet ap cua toi"));
+        String t = PhanTichCamXuc.boDau(vanBan);
+        if (khop(t, XIN_DOC_KET_QUA)) {
+            return true;
+        }
+        return khop(t, CHU_DE_KET_QUA) && (khop(t, NOI_TOI_NGUOI) || !khop(t, HOI_KIEN_THUC));
+    }
+
+    // ================= Đọc số đo huyết áp =================
+
+    /** Số đo huyết áp bệnh nhân tự gõ (VD "huyết áp 150/95") và phân độ tương ứng. */
+    public record HuyetAp(int tamThu, int tamTruong, String phanDo, String mucDo, String loiKhuyen) {
+    }
+
+    private static final java.util.regex.Pattern SO_DO_HA = java.util.regex.Pattern.compile(" (\\d{2,3}) (\\d{2,3}) ");
+    private static final List<String> TU_HUYET_AP = List.of("huyet ap", "ha", "mmhg", "tam thu", "tam truong");
+
+    /**
+     * Nhận số đo huyết áp trong câu (cần có chữ "huyết áp"/"HA"/"mmHg" và cặp số tâm thu/tâm trương hợp lý) rồi phân độ
+     * theo khuyến cáo của Hội Tim mạch học Việt Nam (cùng ngưỡng với ESC/ESH 2018): tăng huyết áp khi từ 140/90 mmHg;
+     * tâm thu và tâm trương rơi vào hai mức khác nhau thì lấy mức cao hơn. Không nhận ra thì null.
+     * Trả lời bằng luật để con số luôn được xếp đúng mức, không phụ thuộc mô hình ngôn ngữ.
+     */
+    public static HuyetAp docHuyetAp(String vanBan) {
+        String t = PhanTichCamXuc.boDau(vanBan);
+        if (!khop(t, TU_HUYET_AP)) {
+            return null;
+        }
+        java.util.regex.Matcher m = SO_DO_HA.matcher(t);
+        if (!m.find()) {
+            return null;
+        }
+        int tt = Integer.parseInt(m.group(1));
+        int ttr = Integer.parseInt(m.group(2));
+        if (tt < 60 || tt > 300 || ttr < 30 || ttr > 200 || tt <= ttr) {
+            return null;
+        }
+        if (tt < 90 || ttr < 60) {
+            return new HuyetAp(tt, ttr, "huyết áp thấp", "THEO_DOI", "Nếu kèm chóng mặt, mệt lả, choáng khi đứng dậy thì "
+                    + "nằm nghỉ, uống đủ nước và nên đi khám. Ngất, lơ mơ, vã mồ hôi lạnh thì gọi 115.");
+        }
+        int muc = Math.max(mucTamThu(tt), mucTamTruong(ttr));
+        return switch (muc) {
+            case 0 -> new HuyetAp(tt, ttr, "tối ưu", "TU_CHAM_SOC", "Duy trì lối sống lành mạnh và đo lại định kỳ.");
+            case 1 -> new HuyetAp(tt, ttr, "bình thường", "TU_CHAM_SOC", "Duy trì lối sống lành mạnh và đo lại định kỳ.");
+            case 2 -> new HuyetAp(tt, ttr, "bình thường cao (chưa phải tăng huyết áp)", "THEO_DOI",
+                    "Nên ăn nhạt (dưới 5 g muối mỗi ngày), vận động 30 phút mỗi ngày, hạn chế rượu bia và đo lại tại nhà.");
+            case 3 -> new HuyetAp(tt, ttr, "tăng huyết áp độ 1", "KHAM_SOM", "Một lần đo chưa đủ để chẩn đoán: ngồi nghỉ 5 "
+                    + "phút rồi đo lại, đo thêm vài ngày. Nếu nhiều lần vẫn từ 140/90 mmHg trở lên thì nên đi khám để bác sĩ "
+                    + "đánh giá và quyết định điều trị; trong lúc chờ nên ăn nhạt, hạn chế rượu bia.");
+            case 4 -> new HuyetAp(tt, ttr, "tăng huyết áp độ 2", "KHAM_SOM",
+                    "Nên đi khám trong vài ngày tới để bác sĩ đánh giá và điều trị; không tự mua thuốc hạ áp.");
+            default -> new HuyetAp(tt, ttr, "tăng huyết áp độ 3", "KHAM_SOM", "Ngồi nghỉ và đo lại sau vài phút; nếu vẫn từ "
+                    + "180/110 mmHg trở lên thì nên đi khám ngay trong ngày. Kèm đau ngực, khó thở, đau đầu dữ dội, nhìn mờ, "
+                    + "yếu liệt hay nói khó thì gọi 115 ngay.");
+        };
+    }
+
+    /** 0 tối ưu, 1 bình thường, 2 bình thường cao, 3 độ 1, 4 độ 2, 5 độ 3. */
+    private static int mucTamThu(int tt) {
+        return tt < 120 ? 0 : tt < 130 ? 1 : tt < 140 ? 2 : tt < 160 ? 3 : tt < 180 ? 4 : 5;
+    }
+
+    private static int mucTamTruong(int ttr) {
+        return ttr < 80 ? 0 : ttr < 85 ? 1 : ttr < 90 ? 2 : ttr < 100 ? 3 : ttr < 110 ? 4 : 5;
     }
 
     public static boolean khop(String daBoDau, List<String> tuKhoa) {

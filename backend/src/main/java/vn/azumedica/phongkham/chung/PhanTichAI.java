@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -23,7 +24,8 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Phân tích đánh giá, góp ý (UC15.8): cảm xúc, chủ đề (mã trong PhanTichCamXuc.CHU_DE), mức độ nghiêm trọng.
- * Thứ tự: Claude (có ANTHROPIC_API_KEY) → mô hình mở trên máy qua Ollama (dữ liệu không rời máy chủ) → rỗng để nơi gọi
+ * Thứ tự: Claude (có ANTHROPIC_API_KEY; chỉ gửi loại, số sao và nội dung nhận xét đã che số điện thoại, email, không kèm
+ * họ tên hay mã bệnh nhân) → mô hình mở trên máy qua Ollama (dữ liệu không rời máy chủ) → rỗng để nơi gọi
  * dùng luật từ khóa. Kết quả của mô hình trên máy được đối chiếu với luật: gộp chủ đề, luật thấy dấu hiệu nghiêm trọng
  * thì giữ mức CAO (mô hình 7B đôi khi bỏ sót).
  */
@@ -33,6 +35,9 @@ public class PhanTichAI {
 
     private static final Set<String> CAM_XUC = Set.of("TICH_CUC", "TRUNG_TINH", "TIEU_CUC");
     private static final List<String> MUC_DO = List.of("THAP", "TRUNG_BINH", "CAO");
+    /** Số điện thoại (có thể viết cách, chấm, +84) và email bệnh nhân tự gõ vào nhận xét: che trước khi gửi ra ngoài. */
+    private static final Pattern SDT = Pattern.compile("(?<!\\d)(?:\\+?84|0)(?:[\\s.-]?\\d){8,10}(?!\\d)");
+    private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
 
     private static final String HUONG_DAN = """
             Bạn phân loại nhận xét của bệnh nhân gửi MediFlow để quản trị viên tổng hợp báo cáo.
@@ -108,7 +113,7 @@ public class PhanTichAI {
         String noiDung = "Loại: " + loai + (diemTB == null ? "" : String.format("%nSố sao trung bình: %.1f", diemTB))
                 + "\nNhận xét:\n" + vanBan.strip();
         if (client != null) {
-            Optional<PhanTichCamXuc.KetQua> kq = claude(noiDung);
+            Optional<PhanTichCamXuc.KetQua> kq = claude(cheDinhDanh(noiDung));
             if (kq.isPresent()) {
                 return kq;
             }
@@ -121,6 +126,11 @@ public class PhanTichAI {
         return (choToiDa == null ? ollama.json(tinNhan, LUOC_DO) : ollama.json(tinNhan, LUOC_DO, choToiDa))
                 .flatMap(this::docKetQua)
                 .map(kq -> doiChieuLuat(kq, vanBan, diemTB));
+    }
+
+    /** Che số điện thoại, email trong nhận xét (PCN-05) trước khi gửi Claude. */
+    static String cheDinhDanh(String vanBan) {
+        return EMAIL.matcher(SDT.matcher(vanBan).replaceAll("[SĐT]")).replaceAll("[email]");
     }
 
     private Optional<PhanTichCamXuc.KetQua> claude(String noiDung) {

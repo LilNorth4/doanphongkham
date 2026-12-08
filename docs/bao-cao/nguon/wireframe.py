@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # chạy bằng 
 from so_do import SoDo  # noqa: E402
 
 RONG = 1200
+PHONG_CHU = 1.25   # phóng cỡ chữ để khi in hình rộng 24 cm chữ vẫn đọc được
 FONT_WF = 'fontFamily=Helvetica;'
 K_VIEN = 'rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#444444;'
 K_NAV = 'rounded=0;whiteSpace=wrap;html=1;fillColor=#d9d9d9;strokeColor=#444444;'
@@ -35,7 +36,7 @@ class Wireframe(SoDo):
     def ve(self, x, y, w, h, nhan, kieu, co=12, dam=False, can='center'):
         i = self._id()
         nhan = escape(nhan).replace('\n', '&lt;br&gt;')
-        kieu = f'{kieu}{FONT_WF}fontSize={co};align={can};' + ('fontStyle=1;' if dam else '')
+        kieu = f'{kieu}{FONT_WF}fontSize={round(co * PHONG_CHU, 1)};align={can};' + ('fontStyle=1;' if dam else '')
         self.o.append(f'<mxCell id="{i}" value="{nhan}" style="{kieu}" vertex="1" parent="1">'
                        f'<mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" as="geometry"/></mxCell>')
         return i
@@ -93,7 +94,7 @@ class Wireframe(SoDo):
         self.ve(14, 9, 120, 28, '[logo] MediFlow', K_NUT, 12, True)
         x = 150
         for m in menu:
-            w = 16 + 7.2 * len(m)
+            w = 16 + 7.2 * PHONG_CHU * len(m)
             self.chu(x, 12, w, m, 11, m == chon, can='center')
             if m == chon:
                 self.duong(x + 4, 38, x + w - 4, 38)
@@ -116,8 +117,8 @@ def dat_lich():
     sd.the(20, 62, RONG - 40, 680)
     sd.chu(40, 74, 300, 'Đặt lịch khám', 18, True, h=30)
     sd.chu(40, 112, 100, 'Người khám', 12, True, h=30)
-    sd.nhap(130, 112, 240, 'Bản thân ▾')
-    sd.so(376, 115, 1)
+    sd.nhap(146, 112, 240, 'Bản thân ▾')
+    sd.so(392, 115, 1)
     # thanh bước
     buoc = ['Chuyên khoa', 'Bác sĩ', 'Ngày giờ', 'Xác nhận']
     for k, t in enumerate(buoc):
@@ -239,17 +240,17 @@ def kham_benh():
     sd.so(390, 152, 2)
     # cột phải: hồ sơ bệnh án
     sd.the(440, 146, 740, 300, 'Hồ sơ bệnh án')
-    sd.chu(454, 188, 120, 'Sinh hiệu', 11, True)
+    sd.chu(452, 188, 146, 'Sinh hiệu', 11, True)
     for k, t in enumerate(['Mạch', 'HA', 'Nhiệt độ', 'Cân nặng', 'Chiều cao']):
-        sd.nhap(560 + k * 122, 186, 114, t)
-    sd.chu(454, 228, 120, 'Triệu chứng', 11, True)
-    sd.nhap(560, 226, 606, 'Nhập triệu chứng, khám lâm sàng')
-    sd.chu(454, 268, 120, 'Chẩn đoán sơ bộ', 11, True)
-    sd.nhap(560, 266, 606, 'Chẩn đoán sơ bộ')
-    sd.chu(454, 308, 120, 'Chẩn đoán ICD-10', 11, True)
-    sd.nhap(560, 306, 606, 'Tìm mã hoặc tên bệnh ICD-10 ▾  (khóa khi chưa xác nhận kết quả CLS)')
-    sd.chu(454, 348, 120, 'Lời dặn, tái khám', 11, True)
-    sd.nhap(560, 346, 440, 'Lời dặn')
+        sd.nhap(602 + k * 114, 186, 106, t)
+    sd.chu(452, 228, 146, 'Triệu chứng', 11, True)
+    sd.nhap(602, 226, 564, 'Nhập triệu chứng, khám lâm sàng')
+    sd.chu(452, 268, 146, 'Chẩn đoán sơ bộ', 11, True)
+    sd.nhap(602, 266, 564, 'Chẩn đoán sơ bộ')
+    sd.chu(452, 308, 146, 'Chẩn đoán ICD-10', 11, True)
+    sd.nhap(602, 306, 564, 'Tìm mã, tên bệnh ICD-10 ▾ (khóa khi chưa xác nhận CLS)')
+    sd.chu(452, 348, 146, 'Lời dặn, tái khám', 11, True)
+    sd.nhap(602, 346, 398, 'Lời dặn')
     sd.nhap(1008, 346, 158, 'Ngày tái khám 📅')
     sd.nut(944, 400, 100, 'Lưu tạm')
     sd.so(1150, 150, 3)
@@ -361,14 +362,17 @@ def thong_ke():
     # thống kê chi tiết
     sd.the(20, 476, RONG - 40, 366)
     sd.chu(40, 486, 300, 'Thống kê và báo cáo', 15, True, h=28)
+    x_tab = 40
     for k, t in enumerate(['Lượt khám', 'Doanh thu & hoàn tiền', 'Hủy & vắng mặt', 'Hiệu suất bác sĩ', 'Thời gian chờ',
                            'Giờ đông khách']):
-        sd.chu(40 + k * 150, 520, 145, t, 12, k == 0)
+        w = 22 + 7.2 * PHONG_CHU * len(t)
+        sd.chu(x_tab, 520, w, t, 12, k == 0)
+        x_tab += w + 12
     sd.duong(40, 544, 130, 544)
     sd.duong(40, 548, 1160, 548)
     sd.so(944, 520, 4)
     for k, t in enumerate(['Khoảng ngày', 'Một ngày', 'Một tháng', 'Một năm']):
-        sd.ve(40 + k * 90, 560, 86, 30, t, K_NUT_CHINH if k == 0 else K_NUT, 11)
+        sd.ve(40 + k * 90, 560, 86, 30, t, K_NUT_CHINH if k == 0 else K_NUT, 10)
     sd.nhap(410, 560, 230, '01/11/2026 → 04/12/2026 📅')
     sd.nhap(650, 560, 160, 'Chuyên khoa ▾')
     sd.nhap(818, 560, 160, 'Bác sĩ ▾')

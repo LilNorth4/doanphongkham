@@ -313,7 +313,7 @@ export default function GioiThieu() {
           </ul>
         </div>
         <div className="chan-trang-duoi">
-          <p>© {new Date().getFullYear()} – Bản quyền thuộc {tenPk}</p>
+          <p>© {new Date().getFullYear()} – Bản quyền thuộc {tenPk} · <Link to="/chinh-sach-bao-mat">Chính sách quyền riêng tư</Link></p>
           <p className="chan-trang-luu-y">
             Thông tin y tế trên hệ thống chỉ có giá trị tham khảo. Không tự ý chẩn đoán hoặc điều trị khi chưa có chỉ định của bác sĩ.
           </p>

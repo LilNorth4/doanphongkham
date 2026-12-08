@@ -3,26 +3,27 @@
 Dùng:  python -I docs/bao-cao/nguon/so_do_tong_quat.py [bpmn] [uc] [erd] [lop]
 Kết quả: docs/bao-cao/so-do/*-tong-quat.drawio và docs/bao-cao/anh/sd-*-tong-quat.png
 """
+import math
 import os
 import sys
 from html import escape
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from so_do import (SoDo, K_TASK, K_SUB, K_GW, K_START, K_END, K_LANE, K_DONG, K_ACTOR, K_UC, K_BIEN,  # noqa: E402
-                   K_LIENKET, _bang)
+from so_do import (SoDo, bpmn, K_GW, K_ACTOR, K_UC, K_BIEN,  # noqa: E402
+                   K_LIENKET, _bang, kieu_fk)
 
 # ---------------------------------------------------------------- BPMN tổng quát
 K_SONG = K_GW.replace('labelPosition=center;verticalLabelPosition=bottom;align=center;verticalAlign=top;',
                       'fontSize=24;fontStyle=1;')
 K_KHUNG = ('rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#6c8ebf;'
-           'strokeWidth=2;verticalAlign=bottom;align=left;spacingLeft=8;spacingBottom=4;fontStyle=3;arcSize=4;')
+           'strokeWidth=2;verticalLabelPosition=bottom;verticalAlign=top;align=right;fontStyle=3;arcSize=4;')
 LAN_BPMN = ['Bệnh nhân', 'Lễ tân / Thu ngân', 'Bác sĩ', 'Bác sĩ cận lâm sàng', 'Quản trị viên', 'Hệ thống']
 NUT_BPMN = [
     # khóa, loại, làn, cột, nhãn
-    ('s_qt', 'bd', 4, 0, 'Đầu kỳ lập lịch'),
+    ('s_qt', 'bd', 4, 0, 'Đầu kỳ'),
     ('qt01', 'con', 4, 1, 'QT01 Thiết lập\nlịch làm việc'),
     ('kg', 'vc', 5, 2, 'Sinh và công bố\nkhung giờ trống'),
-    ('s_bn', 'bd', 0, 2, 'Có nhu cầu khám'),
+    ('s_bn', 'bd', 0, 2, 'Cần khám'),
     ('qt02', 'con', 0, 3, 'QT02 Đặt lịch khám\n(web / lễ tân đặt hộ)'),
     ('den', 're_t', 1, 4, 'Đến đúng hẹn?'),
     ('vang', 'vc', 5, 4, 'Đánh dấu vắng mặt,\ntrả khung giờ (QT07)'),
@@ -60,52 +61,41 @@ CANH_BPMN = [
 
 
 def bpmn_tong_quat():
-    sd = SoDo('bpmn-tong-quat')
-    cot, cao_lan, rong_cot = 15, 132, 168
-    for i, t in enumerate(LAN_BPMN):
-        sd.hop(0, i * cao_lan, 60 + cot * rong_cot, cao_lan, t, K_LANE)
-    # Khung nhóm quy trình QT04 bao các bước khám và cận lâm sàng
-    sd.hop(60 + 6 * rong_cot + 4, 2 * cao_lan + 6, 3 * rong_cot - 8, 2 * cao_lan - 12,
-           'QT04 Khám bệnh và cận lâm sàng', K_KHUNG)
-    kieu = {'bd': K_START, 'kt': K_END, 're': K_GW, 'vc': K_TASK, 'con': K_SUB, 'song': K_SONG,
-            're_t': K_GW.replace('verticalLabelPosition=bottom;', 'verticalLabelPosition=top;')
-            .replace('verticalAlign=top;', 'verticalAlign=bottom;')}
-    ma = {}
-    for k, loai, lan, c, nhan in NUT_BPMN:
-        w, h = {'bd': (40, 40), 'kt': (40, 40), 're': (54, 54), 're_t': (54, 54), 'song': (54, 54)}.get(loai, (150, 64))
-        cx, cy = 60 + c * rong_cot + rong_cot / 2, lan * cao_lan + cao_lan / 2
-        ma[k] = sd.hop(cx - w / 2, cy - h / 2, w, h, nhan + (' [+]' if loai == 'con' else ''), kieu[loai])
-    for a, b, *nh in CANH_BPMN:
-        sd.noi(ma[a], ma[b], nh[0] if nh else '', K_DONG + (nh[1] if len(nh) > 1 else ''))
-    sd.luu()
+    """Làn dọc như các BPMN chi tiết; khung nét đứt bao các bước khám và cận lâm sàng (QT04)."""
+    # Bỏ ngắt dòng viết sẵn cho bố cục ngang: để draw.io tự xuống dòng theo bề rộng ô
+    nut = [(k, loai, lan, c, t.replace('\n', ' ')) for k, loai, lan, c, t in NUT_BPMN]
+    bpmn('bpmn-tong-quat', LAN_BPMN, nut, CANH_BPMN, cot=15, rong_lan=165, cao_hang=74, co_chu=16, w_viec=154,
+         kieu_them={'song': K_SONG, 'khung': K_KHUNG}, khung=[(2, 3, 6, 8, 'QT04 Khám bệnh và cận lâm sàng')])
 
 
 # ---------------------------------------------------------------- Use case tổng quát
-W_UC, H_UC = 230, 58
-COT_UC = {0: 400, 1: 800, 2: 1200}          # tâm x của ba cột use case
-Y_UC = lambda r: 95 + r * 72                 # noqa: E731  tâm y theo hàng (hàng lẻ xen giữa hàng chẵn)
-UC_TQ = [  # khóa, tên, cột, hàng
-    ('g5', 'Tra cứu thông tin\nphòng khám', 0, 10), ('g1', 'Quản lý tài khoản\ncá nhân', 0, 0),
-    ('g11', 'Hồ sơ sức khỏe\ncá nhân', 0, 2), ('g6', 'Đặt lịch, theo dõi\nlượt khám', 0, 4),
-    ('g7', 'Tiếp đón và\nđiều phối', 0, 6),
-    ('g14', 'Trợ lý AI', 0, 8), ('g12', 'Đánh giá và\nphản hồi', 1, 3),
-    ('g10', 'Thanh toán,\nhoàn tiền', 1, 7), ('g15', 'Thông báo và\ntác vụ tự động', 1, 10),
-    ('g3', 'Quản lý danh mục\nvà cấu hình', 2, 6), ('g2', 'Quản lý người dùng,\nphân quyền', 2, 8),
-    ('g4', 'Quản lý lịch\nlàm việc', 2, 3.5), ('g8', 'Khám bệnh,\nhồ sơ bệnh án', 2, 1),
-    ('g9', 'Cận lâm sàng', 1, 0), ('g13', 'Thống kê\nbáo cáo', 2, 10),
+W_UC, H_UC = 236, 64
+COT_UC = {0: 300, 1: 600}                  # tâm x của hai cột use case
+Y_UC = lambda r: 100 + r * 100               # noqa: E731  tâm y theo hàng
+UC_TQ = [  # khóa, tên (cụm động từ), cột, hàng
+    # cột trái: use case của bệnh nhân, khách, lễ tân
+    ('g5', 'Tra cứu thông tin\nphòng khám', 0, 0), ('g1', 'Quản lý tài khoản\ncá nhân', 0, 1),
+    ('g11', 'Xem hồ sơ\nsức khỏe', 0, 2), ('g14', 'Hỏi đáp trợ lý\nsức khỏe', 0, 3),
+    ('g12', 'Đánh giá,\ngửi góp ý', 0, 4), ('g10', 'Thanh toán,\nhoàn tiền', 0, 5),
+    ('g6', 'Đặt lịch, theo dõi\nlượt khám', 0, 6), ('g7', 'Tiếp đón,\nđiều phối', 0, 7),
+    # cột phải: use case của bác sĩ, quản trị; hàng 4 để trống cho đường từ Quản trị viên sang cột trái
+    ('g9', 'Thực hiện\ncận lâm sàng', 1, 0), ('g8', 'Khám bệnh, ghi\nhồ sơ bệnh án', 1, 1),
+    ('g4', 'Quản lý lịch\nlàm việc', 1, 2), ('g2', 'Quản lý người dùng,\nphân quyền', 1, 3),
+    ('g3', 'Quản lý danh mục,\ncấu hình', 1, 5), ('g13', 'Xem thống kê,\nbáo cáo', 1, 6),
+    ('g15', 'Gửi thông báo, chạy\ntác vụ tự động', 1, 7),
 ]
-TAC_NHAN = {  # khóa: (tên, x tâm, y tâm) – vị trí chọn bằng tìm kiếm để đường nối không cắt use case
-    'nd': ('Người dùng', 90, Y_UC(0.5)), 'bn': ('Bệnh nhân', 90, Y_UC(3.5)), 'lt': ('Lễ tân', 90, Y_UC(7)),
-    'kh': ('Khách', 90, Y_UC(10)),
-    'cls': ('Bác sĩ cận lâm sàng', 1560, Y_UC(0)), 'bs': ('Bác sĩ', 1560, Y_UC(2)),
-    'qt': ('Quản trị viên', 1560, Y_UC(7)),
-    'tt': ('Cổng thanh toán', 460, Y_UC(13)), 'llm': ('Dịch vụ LLM', 700, Y_UC(13)),
-    'tb': ('Dịch vụ thông báo', 900, Y_UC(13)), 'gio': ('Bộ hẹn giờ', 1100, Y_UC(13)),
+TAC_NHAN = {  # khóa: (tên, phía 0 trái / 1 phải / 2 dưới, hàng hoặc tâm x với phía dưới)
+    'kh': ('Khách', 0, -0.1), 'nd': ('Người dùng', 0, 1.3), 'bn': ('Bệnh nhân', 0, 3.5),
+    'tt': ('Cổng thanh toán', 0, 5.3), 'lt': ('Lễ tân', 0, 7.1),
+    'cls': ('Bác sĩ CLS', 1, -0.1), 'bs': ('Bác sĩ', 1, 1.5), 'qt': ('Quản trị viên', 1, 4),
+    'llm': ('Claude API\n(phân tích góp ý)', 1, 6), 'tb': ('Dịch vụ thông báo', 1, 7.6),
+    'gio': ('Bộ hẹn giờ', 2, 600),
 }
+X_TN = {0: 60, 1: 860}
 LIEN_UC = [('kh', 'g5'), ('nd', 'g1'), ('bn', 'g11'), ('bn', 'g6'), ('bn', 'g14'), ('bn', 'g12'), ('bn', 'g10'),
            ('lt', 'g6'), ('lt', 'g7'), ('lt', 'g10'), ('bs', 'g8'), ('bs', 'g4'), ('cls', 'g9'),
            ('qt', 'g3'), ('qt', 'g2'), ('qt', 'g4'), ('qt', 'g14'), ('qt', 'g12'), ('qt', 'g10'), ('qt', 'g13'),
-           ('llm', 'g14'), ('llm', 'g13'), ('tt', 'g10'), ('tb', 'g15'), ('gio', 'g15')]
+           ('llm', 'g13'), ('tt', 'g10'), ('tb', 'g15'), ('gio', 'g15')]
 
 
 def _cat_elip(p, q, cx, cy, a, b, buoc=200):
@@ -118,43 +108,60 @@ def _cat_elip(p, q, cx, cy, a, b, buoc=200):
     return False
 
 
+def _vi_tri_tn(phia, v):
+    return (v, Y_UC(7) + 150) if phia == 2 else (X_TN[phia], Y_UC(v))
+
+
 def kiem_tra_uc():
     """Trả về các cặp (liên kết, use case) mà đường liên kết cắt ngang use case khác."""
     tam = {k: (COT_UC[c], Y_UC(r)) for k, _, c, r in UC_TQ}
+    cot = {k: c for k, _, c, _ in UC_TQ}
     loi = []
     for a, u in LIEN_UC:
-        p = TAC_NHAN[a][1:]
+        _, phia, v = TAC_NHAN[a]
+        p = _vi_tri_tn(phia, v)
+        dich = tam[u]
+        if phia in (0, 1) and cot[u] == phia:      # nối vào đầu mút elip phía tác nhân
+            dich = (dich[0] + (W_UC / 2 if phia else -W_UC / 2), dich[1])
         for k, (cx, cy) in tam.items():
-            if k != u and _cat_elip(p, tam[u], cx, cy, W_UC / 2 + 6, H_UC / 2 + 6):
+            if k != u and _cat_elip(p, dich, cx, cy, W_UC / 2 + 6, H_UC / 2 + 6):
                 loi.append((a, u, k))
     return loi
 
 
 def uc_tong_quat():
-    sd = SoDo('uc-tong-quat')
-    sd.hop(230, 10, 1200, Y_UC(10) + 55, 'Hệ thống quản lý đặt lịch và khám bệnh phòng khám đa khoa MediFlow', K_BIEN)
+    sd = SoDo('uc-tong-quat', 16)
+    sd.hop(150, 10, 600, Y_UC(7) + 60, 'Hệ thống quản lý đặt lịch và khám bệnh phòng khám đa khoa MediFlow', K_BIEN)
     ma = {}
+    cot = {}
     for k, t, c, r in UC_TQ:
         ma[k] = sd.hop(COT_UC[c] - W_UC / 2, Y_UC(r) - H_UC / 2, W_UC, H_UC, t, K_UC)
-    for k, (t, x, y) in TAC_NHAN.items():
+        cot[k] = c
+    for k, (t, phia, v) in TAC_NHAN.items():
+        x, y = _vi_tri_tn(phia, v)
         ma[k] = sd.hop(x - 17, y - 32, 34, 64, t, K_ACTOR)
     for a, u in LIEN_UC:
-        sd.noi(ma[a], ma[u], '', K_LIENKET)
+        phia = TAC_NHAN[a][1]
+        dau = ''
+        if phia in (0, 1) and cot[u] == phia:
+            dau = 'entryX=1;entryY=0.5;' if phia else 'entryX=0;entryY=0.5;'
+        sd.noi(ma[a], ma[u], '', K_LIENKET + dau)
+    loi = kiem_tra_uc()
+    if loi:
+        print('Cảnh báo – liên kết cắt ngang use case khác:', loi)
     sd.luu()
 
 
 # ---------------------------------------------------------------- ERD tổng quát
 # Các thực thể chính và ô lưới (cột, hàng); vị trí chọn bằng tìm kiếm để đường nối không cắt ngang bảng khác.
 O_ERD = {
-    'BenhICD': (2, 0), 'DanhGia': (3, 0), 'TinNhan': (4, 0), 'HoiThoai': (5, 0), 'ThongBao': (6, 0), 'Quyen': (7, 0),
-    'ChiTietDonThuoc': (0, 1), 'DonThuoc': (1, 1), 'HoSoBenhAn': (2, 1), 'LuotKham': (3, 1), 'BenhNhan': (5, 1),
-    'TaiKhoan': (6, 1), 'VaiTroQuyen': (7, 1),
-    'Thuoc': (0, 2), 'ChiTietHoaDon': (1, 2), 'CaLamViec': (4, 2), 'NhanVien': (5, 2), 'NguoiThan': (6, 2),
-    'VaiTro': (7, 2),
-    'HoaDon': (0, 3), 'TheBHYT': (1, 3), 'KhungGio': (2, 3), 'PhieuChiDinh': (3, 3), 'Phong': (4, 3),
-    'ChuyenKhoa': (5, 3), 'DangKyCa': (6, 3), 'KetQuaChiSo': (7, 3),
-    'GiaoDichVNPay': (0, 4), 'PhieuHoanTien': (2, 4), 'DichVu': (3, 4), 'MauChiSo': (4, 4), 'KetQuaCLS': (5, 4),
-    'Tang': (6, 4),
+    'KetQuaCLS': (1, 0), 'KetQuaChiSo': (4, 0), 'VaiTroQuyen': (5, 0), 'ThongBao': (6, 0), 'Thuoc': (0, 1),
+    'ChiTietHoaDon': (1, 1), 'PhieuHoanTien': (3, 1), 'Quyen': (4, 1), 'VaiTro': (5, 1), 'NguoiThan': (7, 1),
+    'MauChiSo': (0, 2), 'ChiTietDonThuoc': (1, 2), 'HoaDon': (2, 2), 'PhieuChiDinh': (3, 2), 'TinNhan': (4, 2),
+    'HoiThoai': (5, 2), 'TaiKhoan': (6, 2), 'DonThuoc': (0, 3), 'GiaoDichVNPay': (0, 5), 'GiaoDichMoMo': (0, 4), 'DichVu': (2, 3),
+    'NhanVien': (5, 3), 'DanhGia': (6, 3), 'BenhNhan': (7, 3), 'Phong': (3, 4), 'ChuyenKhoa': (4, 4),
+    'LuotKham': (5, 4), 'TheBHYT': (7, 4), 'Tang': (1, 5), 'BenhICD': (2, 5), 'HoSoBenhAn': (3, 5),
+    'KhungGio': (4, 5), 'CaLamViec': (5, 5), 'DangKyCa': (7, 5),
 }
 W_ERD, H_ERD = 320, 290
 # Khóa ngoại chỉ để lưu vết người thao tác: vẫn ghi trong bảng nhưng không vẽ đường để sơ đồ dễ đọc.
@@ -170,70 +177,76 @@ THUOC_TINH_ERD = {  # thêm vài cột mô tả quan trọng ngoài khóa
 }
 
 
+K_TEN_BANG = 'rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#333333;fontStyle=1;'
+K_TEN_LOP = 'rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontStyle=1;'
+# Bản tổng quát chỉ ghi tên để chữ đủ to khi in; cột, thuộc tính xem ở các sơ đồ nhóm (so_do_nhom.py)
+O_RONG, O_CAO, BUOC_X, BUOC_Y = 184, 54, 214, 150
+LOP_BUOC_X = 236          # sơ đồ lớp cần khe cột rộng hơn để ghi bội số
+
+
 def erd_tong_quat(bang_csdl):
-    sd = SoDo('erd-tong-quat')
+    sd = SoDo('erd-tong-quat', 18)
     ma = {}
     for b, (c, r) in O_ERD.items():
-        fk = dict(bang_csdl[b]['fk'])
-        them = THUOC_TINH_ERD.get(b, [])
-        cot = [(ten, kieu, pk, fk.get(ten)) for ten, kieu, pk in bang_csdl[b]['cot'] if pk or ten in fk or ten in them]
-        ma[b] = _bang(sd, 10 + c * W_ERD, 10 + r * H_ERD, b, cot, w=250)
+        ma[b] = sd.hop(10 + c * BUOC_X, 10 + r * BUOC_Y, O_RONG, O_CAO, b, K_TEN_BANG)
+    da_ve = set()
     for b in ma:
         for c, dich in bang_csdl[b]['fk']:
-            if dich in ma and dich != b and c not in FK_VET:
-                sd.noi(ma[b], ma[dich], '', 'endArrow=ERmandOne;startArrow=ERmany;endSize=10;startSize=10;'
-                                            'strokeColor=#555555;')
+            if dich in ma and dich != b and c not in FK_VET and (b, dich) not in da_ve:
+                da_ve.add((b, dich))
+                sd.noi(ma[b], ma[dich], '', kieu_fk(bang_csdl[b], c, 'endArrow=ERmandOne;startArrow=ERmany;endSize=12;'
+                                                                      'startSize=12;strokeColor=#555555;'))
     sd.luu()
 
 
 # ---------------------------------------------------------------- Sơ đồ lớp tổng quát
 LOP_TQ = [  # tên, cột, hàng (ô lưới chọn bằng tìm kiếm), thuộc tính, phương thức
-    ('VaiTro', 3, 4, ['- maVaiTro: int', '- tenVaiTro: String'], ['+ ganQuyen(dsQuyen)']),
-    ('Quyen', 2, 4, ['- maQuyen: int', '- maCode: String', '- nhomChucNang: String'], []),
-    ('ChuyenKhoa', 1, 4, ['- maCK: int', '- tenCK: String', '- phiKhamCoBan: decimal'], []),
-    ('Phong', 0, 3, ['- maPhong: int', '- maSoPhong: String', '- loaiPhong: enum'], ['+ hangCho()']),
-    ('DichVu', 4, 1, ['- maDV: int', '- tenDV: String', '- giaDichVu, giaBHYT: decimal'], []),
-    ('Thuoc', 0, 1, ['- maThuoc: int', '- tenThuoc, hoatChat: String', '- donGia: decimal'], []),
+    ('VaiTro', 6, 2, ['- maVaiTro: int', '- tenVaiTro: String'], ['+ ganQuyen(dsQuyen)']),
+    ('Quyen', 6, 1, ['- maQuyen: int', '- maCode: String', '- nhomChucNang: String'], []),
+    ('ChuyenKhoa', 2, 1, ['- maCK: int', '- tenCK: String', '- phiKhamCoBan: decimal'], []),
+    ('Phong', 2, 0, ['- maPhong: int', '- maSoPhong: String', '- loaiPhong: enum'], ['+ hangCho()']),
+    ('DichVu', 0, 4, ['- maDV: int', '- tenDV: String', '- giaDichVu, giaBHYT: decimal'], []),
+    ('Thuoc', 4, 0, ['- maThuoc: int', '- tenThuoc, hoatChat: String', '- donGia: decimal'], []),
 
-    ('TaiKhoan', 3, 3, ['- maTK: int', '- email, sdt: String', '- matKhauHash: String', '- trangThai: enum'],
+    ('TaiKhoan', 5, 3, ['- maTK: int', '- email, sdt: String', '- matKhauHash: String', '- trangThai: enum'],
      ['+ dangNhap()', '+ doiMatKhau()', '+ dangXuat()']),
-    ('NhanVien', 2, 3, ['- maNV: int', '- hoTen: String', '- loaiNhanVien: enum', '- hocHamHocVi: String'],
+    ('NhanVien', 3, 2, ['- maNV: int', '- hoTen: String', '- loaiNhanVien: enum', '- hocHamHocVi: String'],
      ['+ dangKyCa()', '+ xinDoiCa()']),
-    ('CaLamViec', 1, 3, ['- maCa: int', '- ngayLam: Date', '- caLam: SANG|CHIEU'],
+    ('CaLamViec', 1, 1, ['- maCa: int', '- ngayLam: Date', '- caLam: SANG|CHIEU'],
      ['+ sinhKhungGio()', '+ huyCa()']),
     ('KhungGio', 2, 2, ['- maKG: int', '- gioBatDau, gioKetThuc: Time', '- trangThai: enum'],
      ['+ khoa()', '+ mo()']),
 
-    ('BenhNhan', 4, 2, ['- maBN: int', '- hoTen: String', '- ngaySinh: Date', '- diUng: String'],
+    ('BenhNhan', 5, 4, ['- maBN: int', '- hoTen: String', '- ngaySinh: Date', '- diUng: String'],
      ['+ xemHoSoSucKhoe()']),
-    ('LuotKham', 3, 1, ['- maLK: int', '- maLichHen: String', '- kenhDat: enum', '- trangThai: TrangThaiLuotKham',
+    ('LuotKham', 3, 3, ['- maLK: int', '- maLichHen: String', '- kenhDat: enum', '- trangThai: TrangThaiLuotKham',
                           '- soThuTu: int'],
      ['+ datLich()', '+ duyet()', '+ huy(lyDo)', '+ doiLich()', '+ checkIn()', '+ goiKham()', '+ hoanTat()']),
-    ('PhieuChiDinh', 4, 0, ['- maPCD: int', '- giaDichVu, bhytChiTra: decimal', '- trangThai: enum',
+    ('PhieuChiDinh', 1, 4, ['- maPCD: int', '- giaDichVu, bhytChiTra: decimal', '- trangThai: enum',
                               '- thuTuGoiY: int'], ['+ batDau()', '+ traKetQua()']),
-    ('KetQuaCLS', 5, 0, ['- maKQ: int', '- moTa, ketLuan: String', '- phienBan: int'], ['+ capNhat()']),
+    ('KetQuaCLS', 2, 4, ['- maKQ: int', '- moTa, ketLuan: String', '- phienBan: int'], ['+ capNhat()']),
 
-    ('TheBHYT', 5, 2, ['- maThe: String', '- ngayHetHan: Date', '- mucHuong: int'], ['+ conHan(): bool']),
-    ('HoSoBenhAn', 2, 0, ['- maHSBA: int', '- sinhHieu, trieuChung', '- chanDoan: String',
+    ('TheBHYT', 4, 4, ['- maThe: String', '- ngayHetHan: Date', '- mucHuong: int'], ['+ conHan(): bool']),
+    ('HoSoBenhAn', 4, 2, ['- maHSBA: int', '- sinhHieu, trieuChung', '- chanDoan: String',
                             '- trangThai: NHAP|HOAN_TAT'], ['+ luuHoSo()', '+ boSungGhiChu()']),
-    ('BenhICD', 1, 1, ['- maICD: String', '- tenBenh: String'], []),
-    ('DonThuoc', 1, 0, ['- maDon: int', '- ngayKe: DateTime'], ['+ kiemTraDon()']),
-    ('ChiTietDonThuoc', 0, 0, ['- soLuong: int', '- cachDung: String', '- donGia: decimal'], []),
+    ('BenhICD', 4, 1, ['- maICD: String', '- tenBenh: String'], []),
+    ('DonThuoc', 3, 1, ['- maDon: int', '- ngayKe: DateTime'], ['+ kiemTraDon()']),
+    ('ChiTietDonThuoc', 3, 0, ['- soLuong: int', '- cachDung: String', '- donGia: decimal'], []),
 
     ('NguoiThan', 4, 3, ['- quanHe: String', '- trangThai: enum'], ['+ xacNhanOtp()']),
-    ('HoaDon', 6, 1, ['- maHD: int', '- tongTien, bhytChiTra: decimal', '- hinhThuc: enum', '- trangThai: enum'],
+    ('HoaDon', 1, 2, ['- maHD: int', '- tongTien, bhytChiTra: decimal', '- hinhThuc: enum', '- trangThai: enum'],
      ['+ lapHoaDon()', '+ thuTaiQuay()', '+ huyHoaDon()']),
-    ('GiaoDichThanhToan', 6, 2, ['- maGD: int', '- congThanhToan: MOMO|VNPAY', '- soTien: decimal',
+    ('GiaoDichThanhToan', 0, 2, ['- maGD: int', '- congThanhToan: MOMO|VNPAY', '- soTien: decimal',
                                    '- trangThai: enum'], ['+ taoThanhToan()', '+ xuLyIpn()']),
-    ('PhieuHoanTien', 6, 0, ['- maPHT: int', '- soTien: decimal', '- lyDo: String', '- trangThai: enum'],
+    ('PhieuHoanTien', 1, 3, ['- maPHT: int', '- soTien: decimal', '- lyDo: String', '- trangThai: enum'],
      ['+ duyet()', '+ hoan()']),
 
-    ('DanhGia', 2, 1, ['- maDG: int', '- diemBacSi: int', '- nhanXet: String', '- camXuc, chuDe: enum'],
+    ('DanhGia', 2, 3, ['- maDG: int', '- diemBacSi: int', '- nhanXet: String', '- camXuc, chuDe: enum'],
      ['+ gui()']),
-    ('ThongBao', 4, 4, ['- maTB: int', '- tieuDe, noiDung: String', '- daDoc: bool'], ['+ danhDauDaDoc()']),
-    ('HoiThoai', 5, 3, ['- maHT: int', '- tieuDe: String'], ['+ gui(cauHoi)']),
-    ('TinNhan', 5, 4, ['- maTN: int', '- vaiTro: USER|AI', '- noiDung: String'], []),
-    ('«enumeration»\nTrangThaiLuotKham', 3, 0, ['CHO_XAC_NHAN', 'DA_XAC_NHAN', 'DA_CHECK_IN', 'DANG_KHAM',
+    ('ThongBao', 5, 2, ['- maTB: int', '- tieuDe, noiDung: String', '- daDoc: bool'], ['+ danhDauDaDoc()']),
+    ('HoiThoai', 6, 4, ['- maHT: int', '- tieuDe: String'], ['+ gui(cauHoi)']),
+    ('TinNhan', 6, 3, ['- maTN: int', '- vaiTro: USER|AI', '- noiDung: String'], []),
+    ('«enumeration»\nTrangThaiLuotKham', 3, 4, ['CHO_XAC_NHAN', 'DA_XAC_NHAN', 'DA_CHECK_IN', 'DANG_KHAM',
                                                  'CHO_CLS', 'DA_CO_KET_QUA', 'HOAN_TAT', 'DA_HUY', 'VANG_MAT'], []),
 ]
 # (lớp A, lớp B, bội số A, bội số B, kiểu: 'kh' kết hợp | 'hop' hợp thành | 'dung' phụ thuộc)
@@ -259,7 +272,14 @@ KIEU_QH = {'kh': 'endArrow=none;', 'hop': 'endArrow=none;startArrow=diamondThin;
            'dung': 'endArrow=open;dashed=1;endSize=10;'}
 
 
-def lop_day_du(sd, x, y, ten, thuoc_tinh, phuong_thuc, w=250):
+def lop_cao(ten, thuoc_tinh, phuong_thuc, co=12):
+    """Chiều cao ô lớp ba ngăn ở cỡ chữ co (dòng cao khoảng 1,2 lần cỡ chữ)."""
+    dong = 1.2 * co
+    return 2.5 * co + dong * (len(ten.split('\n')) + len(thuoc_tinh)) + (0.9 * co + dong * len(phuong_thuc)
+                                                                         if phuong_thuc else 0)
+
+
+def lop_day_du(sd, x, y, ten, thuoc_tinh, phuong_thuc, w=250, co=12):
     """Lớp UML ba ngăn: tên, thuộc tính, phương thức."""
     tieu_de = '<br>'.join(f'<b>{escape(t)}</b>' if i == len(ten.split('\n')) - 1 else escape(t)
                           for i, t in enumerate(ten.split('\n')))
@@ -267,28 +287,66 @@ def lop_day_du(sd, x, y, ten, thuoc_tinh, phuong_thuc, w=250):
             f'<p style="margin:0 6px">' + '<br>'.join(escape(t) for t in thuoc_tinh) + '</p>')
     if phuong_thuc:
         nhan += '<hr size="1"><p style="margin:0 6px">' + '<br>'.join(escape(t) for t in phuong_thuc) + '</p>'
-    h = 30 + 17 * len(ten.split('\n')) + 17 * len(thuoc_tinh) + (10 + 17 * len(phuong_thuc) if phuong_thuc else 0)
+    h = lop_cao(ten, thuoc_tinh, phuong_thuc, co)
     i = sd._id()
     sd.o.append(f'<mxCell id="{i}" value="{escape(nhan)}" style="verticalAlign=top;align=left;overflow=fill;html=1;'
-                f'whiteSpace=wrap;fillColor=#ffffff;fontFamily=Times New Roman;fontSize=12;" vertex="1" parent="1">'
+                f'whiteSpace=wrap;fillColor=#ffffff;fontFamily=Times New Roman;fontSize={co};" vertex="1" parent="1">'
                 f'<mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" as="geometry"/></mxCell>')
     return i
 
 
+def _ra_khoi(o, tam_kia):
+    """Tham số t (0..1) nơi đoạn từ tâm ô o tới tam_kia ra khỏi ô o = (x, y, w, h)."""
+    x, y, w, h = o
+    cx, cy = x + w / 2, y + h / 2
+    dx, dy = tam_kia[0] - cx, tam_kia[1] - cy
+    tx = (w / 2) / abs(dx) if dx else float('inf')
+    ty = (h / 2) / abs(dy) if dy else float('inf')
+    return min(tx, ty, 1.0)
+
+
+def boi_so(sd, m1, m2, co, o1, o2, cach=6, lech=4):
+    """Ghi bội số ở hai đầu đường thẳng nối tâm ô o1 với tâm ô o2 (x, y, w, h), bằng ô chữ đặt ở tọa độ tuyệt đối:
+    cách mép ô `cach` và lệch khỏi đường `lech` đơn vị, để không đè lên đường và tên lớp."""
+    c1 = (o1[0] + o1[2] / 2, o1[1] + o1[3] / 2)
+    c2 = (o2[0] + o2[2] / 2, o2[1] + o2[3] / 2)
+    dai = math.hypot(c2[0] - c1[0], c2[1] - c1[1]) or 1
+    ux, uy = (c2[0] - c1[0]) / dai, (c2[1] - c1[1]) / dai
+    nx, ny = -uy, ux                                         # một pháp tuyến của đường
+    t1, t2 = _ra_khoi(o1, c2) * dai, (1 - _ra_khoi(o2, c1)) * dai
+    # Đường quá ngắn cho hai nhãn nối đuôi: đặt hai nhãn ở hai phía của đường
+    rong = sum(len(m) * co * 0.5 + 6 for m in (m1, m2) if m) * max(abs(ux), abs(uy))
+    hai_phia = t2 - t1 < rong + 2 * cach
+    for gia_tri, mep, huong, o in ((m1, t1, 1, o1), (m2, t2, -1, o2)):
+        if not gia_tri:
+            continue
+        # Mép ô mà đường đi qua: lệch nhãn về phía rời xa ô đó để nhãn không chạm viền
+        dx, dy = huong * ux, huong * uy
+        ra_canh = abs(dx) * o[3] > abs(dy) * o[2]
+        mx, my = (math.copysign(1, dx), 0) if ra_canh else (0, math.copysign(1, dy))
+        px, py = (nx, ny) if nx * mx + ny * my >= 0 else (-nx, -ny)
+        if hai_phia and huong < 0:
+            px, py = -px, -py
+        w, h = len(gia_tri) * co * 0.5 + 6, co + 4
+        doc = cach + abs(ux) * w / 2 + abs(uy) * h / 2      # nửa kích thước nhãn theo hướng đường
+        ngang = lech + abs(px) * w / 2 + abs(py) * h / 2    # và theo hướng vuông góc
+        d = mep + huong * min(doc, (t2 - t1) / 2)
+        x, y = c1[0] + ux * d + px * ngang, c1[1] + uy * d + py * ngang
+        sd.hop(round(x - w / 2, 1), round(y - h / 2, 1), round(w, 1), h, gia_tri,
+               'text;html=1;align=center;verticalAlign=middle;spacing=0;')
+
+
 def lop_tong_quat():
-    sd = SoDo('lop-tong-quat')
-    ma = {}
+    """Chỉ tên lớp và quan hệ; thuộc tính, phương thức ở ba sơ đồ lớp nhóm."""
+    sd = SoDo('lop-tong-quat', 18)
+    ma, o = {}, {}
     for ten, c, y, tt, pt in LOP_TQ:
-        ma[ten] = lop_day_du(sd, 20 + c * 330, 20 + y * 290, ten, tt, pt)
+        cao = O_CAO + (22 if '\n' in ten else 0)
+        o[ten] = (20 + c * LOP_BUOC_X, 20 + y * BUOC_Y + (O_CAO - cao) / 2, O_RONG + 10, cao)
+        ma[ten] = sd.hop(*o[ten], ten.replace('«enumeration»\n', '«enum»\n'), K_TEN_LOP)
     for a, b, m1, m2, loai in QUAN_HE_LOP:
-        e = sd.noi(ma[a], ma[b], '', KIEU_QH[loai])
-        for gia_tri, vi_tri in ((m1, -0.8), (m2, 0.8)):
-            if not gia_tri:
-                continue
-            i = sd._id()
-            sd.o.append(f'<mxCell id="{i}" value="{gia_tri}" style="edgeLabel;html=1;fontSize=11;labelBackgroundColor=#ffffff;" '
-                        f'vertex="1" connectable="0" parent="{e}"><mxGeometry x="{vi_tri}" relative="1" as="geometry">'
-                        f'<mxPoint as="offset"/></mxGeometry></mxCell>')
+        sd.noi(ma[a], ma[b], '', KIEU_QH[loai])
+        boi_so(sd, m1, m2, 18, o[a], o[b], cach=4)  # ô chữ dùng cỡ chữ chung của sơ đồ
     sd.luu()
 
 

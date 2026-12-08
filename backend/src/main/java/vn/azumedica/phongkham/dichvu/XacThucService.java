@@ -342,6 +342,10 @@ public class XacThucService {
             }
             throw new LoiXacThuc(LOI_DANG_NHAP);
         }
+        // Hash cũ (100.000 vòng) được nâng lên số vòng hiện tại ngay khi người dùng nhập đúng mật khẩu
+        if (MatKhau.canBamLai(tk.getMatKhauHash())) {
+            tk.setMatKhauHash(MatKhau.bam(matKhau));
+        }
         return hoanTatDangNhap(tk, thietBi);
     }
 

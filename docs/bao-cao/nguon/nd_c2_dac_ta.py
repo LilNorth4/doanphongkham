@@ -1,10 +1,9 @@
 """Mục 2.6 – đặc tả use case. Mỗi đặc tả viết theo luồng trong dichvu/*Service.java tương ứng."""
-import re
 
 
 DAC_TA = {
     # ---------------------------------------------------------------- tài khoản
-    'dang-ky': ('UC1.1 – UC1.3 Đăng ký, xác thực email và đăng nhập', [
+    'dang-ky': ('UC6.1, UC6.2 Đăng ký, xác thực email và đăng nhập', [
         ['Tác nhân', 'Khách (đăng ký), mọi người dùng (đăng nhập)'],
         ['Mô tả', 'Khách tạo tài khoản bệnh nhân, xác thực email bằng OTP; mọi vai trò đăng nhập chung một luồng'],
         ['Tiền điều kiện', 'Email hoặc số điện thoại chưa gắn với tài khoản khác'],
@@ -22,7 +21,7 @@ DAC_TA = {
                      'hay sai mật khẩu.'],
     ]),
     # ---------------------------------------------------------------- danh mục, lịch làm việc
-    'chuyen-khoa': ('UC3.1 Quản lý chuyên khoa (đại diện cho các use case danh mục)', [
+    'chuyen-khoa': ('UC5.1 Quản lý chuyên khoa (đại diện cho UC5.1 – UC5.9)', [
         ['Tác nhân', 'Quản trị viên'],
         ['Mô tả', 'Thêm, sửa, ngừng hoạt động chuyên khoa và phí khám cơ bản'],
         ['Tiền điều kiện', 'Quản trị viên đã đăng nhập, có quyền DANH_MUC.QUAN_LY'],
@@ -34,7 +33,7 @@ DAC_TA = {
                            'bác sĩ hoặc lượt khám thì chỉ chuyển sang Ngừng hoạt động, không xóa.'],
         ['Ngoại lệ', '4a. Tên đã tồn tại hoặc dữ liệu không hợp lệ: hệ thống báo lỗi tại trường tương ứng.'],
     ]),
-    'tao-ca': ('UC4.1 Tạo ca làm việc', [
+    'tao-ca': ('UC2.1 Tạo ca làm việc', [
         ['Tác nhân', 'Quản trị viên'],
         ['Mô tả', 'Xếp ca làm việc cho bác sĩ theo khoảng ngày, buổi và phòng'],
         ['Tiền điều kiện', 'Bác sĩ và phòng đang hoạt động; có quyền LICH_LV.QUAN_LY'],
@@ -44,7 +43,7 @@ DAC_TA = {
                         'sinh khung giờ (sáng 7h00 – 11h30, chiều 13h30 – 17h00) và thông báo cho bác sĩ.'],
         ['Ngoại lệ', '3a. Trùng ca của bác sĩ hoặc phòng: hệ thống liệt kê các ngày bị trùng, chỉ tạo các ngày hợp lệ.'],
     ]),
-    'dang-ky-ca': ('UC4.2, UC4.3 Đăng ký và duyệt ca làm việc', [
+    'dang-ky-ca': ('UC2.2, UC2.3 Đăng ký và duyệt ca làm việc', [
         ['Tác nhân', 'Bác sĩ, Quản trị viên'],
         ['Mô tả', 'Bác sĩ đăng ký buổi làm; quản trị viên duyệt hoặc từ chối'],
         ['Tiền điều kiện', 'Bác sĩ đã đăng nhập, có quyền LICH_LV.DANG_KY'],
@@ -55,7 +54,7 @@ DAC_TA = {
         ['Luồng thay thế', '3a. Quản trị viên từ chối và nhập lý do; hệ thống thông báo cho bác sĩ.\n1a. Bác sĩ hủy đăng '
                            'ký khi chưa được duyệt.'],
     ]),
-    'doi-ca': ('Xin nghỉ, đổi ca làm việc', [
+    'doi-ca': ('UC2.6, UC2.7 Xin nghỉ, đổi ca và duyệt', [
         ['Tác nhân', 'Bác sĩ, Quản trị viên'],
         ['Mô tả', 'Bác sĩ xin nghỉ hoặc đổi một ca đã xếp; quản trị viên duyệt, hệ thống xử lý các lịch hẹn của ca'],
         ['Tiền điều kiện', 'Ca thuộc bác sĩ và chưa bắt đầu'],
@@ -72,22 +71,22 @@ DAC_TA = {
                            'lịch hẹn bị hủy và bệnh nhân được mời đặt lại.'],
     ]),
     # ---------------------------------------------------------------- đặt lịch
-    'dat-lich': ('UC6.1 Đặt lịch khám', [
+    'dat-lich': ('UC1.2 Đặt lịch khám', [
         ['Tác nhân', 'Bệnh nhân'],
         ['Mô tả', 'Bệnh nhân đặt lịch cho bản thân hoặc người thân theo chuyên khoa, bác sĩ và khung giờ'],
         ['Tiền điều kiện', 'Bệnh nhân đã đăng nhập; có khung giờ trống'],
         ['Hậu điều kiện', 'Lượt khám ở trạng thái Chờ xác nhận; khung giờ được giữ; lễ tân nhận yêu cầu duyệt'],
         ['Luồng chính', '1. Bệnh nhân chọn Đặt lịch khám và chọn người khám.\n2. Chọn chuyên khoa, rồi bác sĩ (hoặc bác sĩ '
-                        'bất kỳ).\n3. Chọn ngày; hệ thống hiển thị khung giờ trống trong 30 ngày tới (UC5.3).\n4. Chọn khung '
+                        'bất kỳ).\n3. Chọn ngày; hệ thống hiển thị khung giờ trống trong 30 ngày tới (UC1.1).\n4. Chọn khung '
                         'giờ, nhập lý do khám, triệu chứng sơ bộ.\n5. Hệ thống hiển thị thông tin xác nhận; bệnh nhân chọn '
                         'Xác nhận.\n6. Hệ thống khóa khung giờ, kiểm tra quy tắc QT-01, tạo lượt khám Chờ xác nhận với mã '
                         'lịch hẹn và ghi nhận kênh đặt Web.\n7. Hệ thống thông báo đặt lịch thành công, chờ lễ tân xác nhận.'],
-        ['Luồng thay thế', '3a. Ngày mong muốn đã kín lịch: bệnh nhân đăng ký danh sách chờ (UC6.5); khi có khung giờ trống, '
+        ['Luồng thay thế', '3a. Ngày mong muốn đã kín lịch: bệnh nhân đăng ký danh sách chờ (UC1.3, tối đa 2 đăng ký – QT-17); khi có khung giờ trống, '
                            'hệ thống giữ chỗ 15 phút cho người đầu danh sách.'],
         ['Ngoại lệ', '6a. Khung giờ vừa có người đặt: báo "Khung giờ không còn trống", quay lại bước 3.\n6b. Trùng giờ với '
                      'lịch khác hoặc đã có 3 lịch chưa hoàn thành: báo lý do, không tạo lịch.'],
     ]),
-    'duyet-lich': ('UC7.2 Duyệt lịch hẹn', [
+    'duyet-lich': ('UC1.10 Duyệt lịch hẹn', [
         ['Tác nhân', 'Lễ tân, Bộ hẹn giờ hệ thống'],
         ['Mô tả', 'Lễ tân xác nhận hoặc từ chối lịch hẹn do bệnh nhân đặt trên web'],
         ['Tiền điều kiện', 'Lịch hẹn ở trạng thái Chờ xác nhận; có quyền LICH_HEN.DUYET'],
@@ -98,7 +97,7 @@ DAC_TA = {
                            'Tới giờ khám mà lịch vẫn chưa được duyệt: tác vụ định kỳ tự hủy lịch và trả khung giờ.'],
         ['Ngoại lệ', '3c. Lịch vừa được người khác xử lý: báo "Trạng thái lịch hẹn đã thay đổi".'],
     ]),
-    'huy-doi': ('UC6.3, UC6.4 Hủy và đổi lịch hẹn', [
+    'huy-doi': ('UC1.5, UC1.6 Hủy và đổi lịch hẹn', [
         ['Tác nhân', 'Bệnh nhân'],
         ['Mô tả', 'Bệnh nhân hủy hoặc chuyển lịch hẹn sang khung giờ khác'],
         ['Tiền điều kiện', 'Lịch hẹn Chờ xác nhận hoặc Đã xác nhận; còn ít nhất 4 giờ trước giờ khám, hoặc trong 15 phút '
@@ -110,17 +109,17 @@ DAC_TA = {
                         'giờ cũ, mời người trong danh sách chờ (nếu có) và báo cho bác sĩ.'],
         ['Ngoại lệ', '3a. Quá thời hạn hoặc đã đổi 2 lần: báo không thể thực hiện, đề nghị liên hệ lễ tân.'],
     ]),
-    'dat-ho': ('UC7.3 Đặt lịch hộ bệnh nhân', [
+    'dat-ho': ('UC1.11 Đặt lịch hộ bệnh nhân', [
         ['Tác nhân', 'Lễ tân'],
         ['Mô tả', 'Lễ tân đặt lịch cho bệnh nhân gọi điện, đến trực tiếp hoặc khách vãng lai trong ngày'],
         ['Tiền điều kiện', 'Lễ tân đã đăng nhập, có quyền LICH_HEN.DAT_HO'],
         ['Hậu điều kiện', 'Lượt khám Đã xác nhận ngay, ghi nhận kênh Điện thoại hoặc Tại quầy'],
         ['Luồng chính', '1. Lễ tân tìm bệnh nhân theo số điện thoại hoặc CCCD.\n2. Chưa có hồ sơ thì tạo hồ sơ mới (mỗi số '
-                        'điện thoại một hồ sơ).\n3. Chọn chuyên khoa, bác sĩ, khung giờ (UC5.3); khách vãng lai chỉ chọn '
+                        'điện thoại một hồ sơ).\n3. Chọn chuyên khoa, bác sĩ, khung giờ (UC1.1); khách vãng lai chỉ chọn '
                         'các khung giờ chưa bắt đầu trong hôm nay.\n4. Hệ thống kiểm tra khung giờ, trùng giờ, số lịch và '
                         'tạo lượt khám Đã xác nhận.\n5. Hệ thống gửi thông báo, email xác nhận nếu bệnh nhân có tài khoản.'],
     ]),
-    'check-in': ('UC7.5, UC7.6 Check-in tại quầy và kiểm tra thẻ BHYT', [
+    'check-in': ('UC1.12, UC1.13 Check-in tại quầy và kiểm tra thẻ BHYT', [
         ['Tác nhân', 'Lễ tân'],
         ['Mô tả', 'Tiếp đón bệnh nhân, kiểm tra thẻ BHYT, cấp số thứ tự'],
         ['Tiền điều kiện', 'Lượt khám Đã xác nhận, đúng ngày khám; có quyền TIEP_DON.CHECK_IN'],
@@ -131,12 +130,12 @@ DAC_TA = {
                         'và xác định mức hưởng.\n4. Lễ tân chọn Check-in; hệ thống khóa hàng chờ của bác sĩ trong ngày '
                         'để hai lễ tân không cấp trùng số, cấp số thứ tự, gom tóm tắt tiền sử và tính thời gian chờ dự kiến.'],
         ['Luồng thay thế', '3a. Chưa xác minh được thẻ: lượt khám đánh dấu Chờ xác minh, tính theo giá dịch vụ, hoàn phần '
-                           'BHYT sau khi thẻ được xác minh (UC10.5).\n3b. Thẻ hết hạn hoặc sai thông tin: ghi nhận khám '
+                           'BHYT sau khi thẻ được xác minh (UC4.5).\n3b. Thẻ hết hạn hoặc sai thông tin: ghi nhận khám '
                            'dịch vụ.'],
         ['Ngoại lệ', '3c. Mã thẻ sai định dạng: báo rõ ô nào sai (mã đối tượng, mức hưởng, mã tỉnh, mã BHXH).\n4a. Lịch '
                      'chưa được xác nhận, đã check-in hoặc khác ngày: hệ thống từ chối check-in.'],
     ]),
-    'tuyen-di': ('UC6.8, UC6.9 Theo dõi lượt khám hôm nay và xem tuyến đi', [
+    'tuyen-di': ('UC1.7, UC1.8 Theo dõi lượt khám hôm nay và xem tuyến đi', [
         ['Tác nhân', 'Bệnh nhân'],
         ['Mô tả', 'Bệnh nhân theo dõi số thứ tự, thời gian chờ; khi có chỉ định cận lâm sàng, xem thứ tự phòng nên đi và '
                   'đường đi trên sơ đồ mặt bằng'],
@@ -154,7 +153,7 @@ DAC_TA = {
                      'trước và nêu lý do.'],
     ]),
     # ---------------------------------------------------------------- khám bệnh, CLS
-    'goi-kham': ('UC8.1 Xem hàng chờ và gọi khám', [
+    'goi-kham': ('UC3.1 Xem hàng chờ và gọi khám', [
         ['Tác nhân', 'Bác sĩ'],
         ['Mô tả', 'Bác sĩ xem danh sách bệnh nhân đã check-in và gọi người tiếp theo'],
         ['Tiền điều kiện', 'Bác sĩ có ca làm việc trong ngày; có quyền KHAM.THUC_HIEN'],
@@ -166,23 +165,23 @@ DAC_TA = {
         ['Luồng thay thế', '3a. Bệnh nhân không có mặt: bác sĩ chọn Bỏ qua, bệnh nhân chuyển xuống cuối hàng chờ.'],
         ['Ngoại lệ', '3b. Bác sĩ đang khám một bệnh nhân khác: hệ thống từ chối gọi thêm.'],
     ]),
-    'kham': ('UC8.2 Khám và ghi hồ sơ bệnh án', [
+    'kham': ('UC3.2 Khám và ghi hồ sơ bệnh án', [
         ['Tác nhân', 'Bác sĩ'],
-        ['Mô tả', 'Bác sĩ ghi thông tin khám, kết luận và hoàn tất lượt khám; bao gồm UC8.4, được mở rộng bởi '
-                  'UC8.5, UC8.7, UC8.8'],
+        ['Mô tả', 'Bác sĩ ghi thông tin khám, kết luận và hoàn tất lượt khám; bao gồm UC3.3, được mở rộng bởi '
+                  'UC3.4, UC3.5, UC3.6'],
         ['Tiền điều kiện', 'Lượt khám ở trạng thái Đang khám'],
         ['Hậu điều kiện', 'Hồ sơ bệnh án Hoàn tất, không sửa được; hóa đơn được lập; bệnh nhân xem được hồ sơ'],
-        ['Luồng chính', '1. Hệ thống hiển thị thông tin bệnh nhân, dị ứng, tóm tắt tiền sử, các lần khám trước (UC8.4); '
+        ['Luồng chính', '1. Hệ thống hiển thị thông tin bệnh nhân, dị ứng, tóm tắt tiền sử, các lần khám trước (UC3.3); '
                         'lượt xem được ghi nhật ký truy cập.\n2. Bác sĩ nhập sinh hiệu (mạch, huyết áp, nhiệt độ, cân nặng, '
                         'chiều cao), triệu chứng, khám lâm sàng và chẩn đoán sơ bộ, lưu tạm.\n3. Bác sĩ chọn mã ICD-10 làm '
-                        'chẩn đoán xác định, nhập lời dặn, ngày tái khám.\n4. Bác sĩ kê đơn (UC8.8).\n5. Bác sĩ chọn Hoàn '
+                        'chẩn đoán xác định, nhập lời dặn, ngày tái khám.\n4. Bác sĩ kê đơn (UC3.6).\n5. Bác sĩ chọn Hoàn '
                         'tất; hệ thống khóa hồ sơ, kết thúc lượt khám, lập hóa đơn và thông báo cho bệnh nhân.'],
         ['Luồng thay thế', '2a. Cần cận lâm sàng: bác sĩ chỉ định cận lâm sàng, lượt khám chuyển Chờ cận lâm sàng. Khi đủ kết quả, bệnh '
-                           'nhân lên đầu hàng chờ; bác sĩ gọi lại, xem và xác nhận kết quả (UC8.7) rồi tiếp tục bước 3.'],
+                           'nhân lên đầu hàng chờ; bác sĩ gọi lại, xem và xác nhận kết quả (UC3.5) rồi tiếp tục bước 3.'],
         ['Ngoại lệ', '3a. Chưa xác nhận kết quả cận lâm sàng: không cho chọn mã ICD, kê đơn, hoàn tất.\n5a. Thiếu mã ICD: '
                      'không cho hoàn tất.'],
     ]),
-    'chi-dinh': ('UC8.5 Chỉ định cận lâm sàng', [
+    'chi-dinh': ('UC3.4 Chỉ định cận lâm sàng', [
         ['Tác nhân', 'Bác sĩ'],
         ['Mô tả', 'Bác sĩ chỉ định xét nghiệm, chẩn đoán hình ảnh, nội soi'],
         ['Tiền điều kiện', 'Lượt khám Đang khám, đã ghi chẩn đoán sơ bộ, chưa kê đơn thuốc; có quyền KHAM.CHI_DINH'],
@@ -195,7 +194,7 @@ DAC_TA = {
         ['Ngoại lệ', '1b. Dịch vụ đã được chỉ định trong lượt khám hoặc đã kê đơn: hệ thống từ chối.\n1c. Chưa có chẩn '
                      'đoán sơ bộ: yêu cầu ghi và lưu trước.'],
     ]),
-    'ke-don': ('UC8.8 Kê đơn thuốc', [
+    'ke-don': ('UC3.6 Kê đơn thuốc', [
         ['Tác nhân', 'Bác sĩ'],
         ['Mô tả', 'Bác sĩ kê đơn thuốc cho lượt khám, có cảnh báo an toàn'],
         ['Tiền điều kiện', 'Lượt khám Đang khám; nếu có cận lâm sàng thì bác sĩ đã xác nhận đủ kết quả'],
@@ -206,7 +205,7 @@ DAC_TA = {
         ['Luồng thay thế', '3a. Cảnh báo mức cao (thuốc trùng dị ứng): bác sĩ phải nhập lý do để tiếp tục; lý do được lưu '
                            'cùng đơn.\n3b. Cảnh báo mức thường (trùng hoạt chất): bác sĩ xác nhận hoặc bỏ thuốc.'],
     ]),
-    'tra-kq': ('UC9.2 – UC9.5 Thực hiện và trả kết quả cận lâm sàng', [
+    'tra-kq': ('UC3.7 – UC3.9 Tiếp nhận, nhập và trả kết quả cận lâm sàng', [
         ['Tác nhân', 'Bác sĩ cận lâm sàng'],
         ['Mô tả', 'Thực hiện dịch vụ, nhập kết quả xét nghiệm, chẩn đoán hình ảnh, nội soi và trả cho bác sĩ chỉ định'],
         ['Tiền điều kiện', 'Phiếu thuộc phòng bác sĩ phụ trách; có quyền CLS.THUC_HIEN'],
@@ -221,21 +220,22 @@ DAC_TA = {
         ['Ngoại lệ', '3b. X-quang, siêu âm, nội soi chưa có ảnh hoặc thiếu kết luận: không cho trả kết quả.'],
     ]),
     # ---------------------------------------------------------------- thanh toán
-    'thanh-toan': ('UC10.2 Thanh toán hóa đơn tại quầy', [
+    'thanh-toan': ('UC4.2 Thu tiền hóa đơn tại quầy', [
         ['Tác nhân', 'Lễ tân'],
-        ['Mô tả', 'Thu toàn bộ chi phí khi kết thúc lượt khám'],
+        ['Mô tả', 'Thu một lần toàn bộ chi phí còn phải trả của lượt khám (phí khám, cận lâm sàng, thuốc) sau khi bác sĩ '
+                  'hoàn tất'],
         ['Tiền điều kiện', 'Hóa đơn ở trạng thái Chưa thanh toán; có quyền THANH_TOAN.THU'],
         ['Hậu điều kiện', 'Hóa đơn Đã thanh toán, không sửa được; doanh thu được ghi nhận'],
         ['Luồng chính', '1. Lễ tân tìm hóa đơn theo mã lịch hẹn hoặc tên bệnh nhân.\n2. Hệ thống hiển thị các dòng phí '
-                        'khám, cận lâm sàng, thuốc; phần BHYT chi trả; số còn phải thu.\n3. Lễ tân chọn Tiền mặt (nhập tiền '
+                        'khám, cận lâm sàng, thuốc; phần BHYT chi trả; phần đã tạm thu theo biên lai cũ (nếu có); số còn phải thu.\n3. Lễ tân chọn Tiền mặt (nhập tiền '
                         'khách đưa, hệ thống tính tiền thừa) hoặc Chuyển khoản (xác nhận đã nhận tiền vào tài khoản phòng '
                         'khám).\n4. Hệ thống ghi nhận thanh toán, in hóa đơn.'],
         ['Luồng thay thế', '3a. Bệnh nhân muốn trả bằng ví hoặc thẻ: lễ tân tạo giao dịch MoMo/VNPay và đưa mã QR '
-                           '(UC10.3).\n4a. Sai sót sau khi thu: quản trị viên hủy hóa đơn kèm lý do, hệ thống lập hóa đơn '
-                           'thay thế, phần thu thừa thành phiếu hoàn tiền (UC10.6).'],
+                           '(UC4.3).\n4a. Sai sót sau khi thu: quản trị viên hủy hóa đơn kèm lý do, hệ thống lập hóa đơn '
+                           'thay thế, phần thu thừa thành phiếu hoàn tiền (UC4.4, UC4.6).'],
         ['Ngoại lệ', '3b. Tiền khách đưa nhỏ hơn số phải thu: không cho ghi nhận.'],
     ]),
-    'vnpay': ('UC10.3 Thanh toán trực tuyến qua VNPay', [
+    'vnpay': ('UC4.3 Thanh toán trực tuyến qua VNPay', [
         ['Tác nhân', 'Bệnh nhân, Cổng thanh toán VNPay'],
         ['Mô tả', 'Bệnh nhân tự thanh toán hóa đơn của mình hoặc của người thân bằng thẻ ngân hàng, thẻ quốc tế, QR'],
         ['Tiền điều kiện', 'Hóa đơn Chưa thanh toán, còn phải thu từ 5.000 đồng; phòng khám đã cấu hình VNPay'],
@@ -245,7 +245,7 @@ DAC_TA = {
                         'và thẻ VNPay đang nhận; bệnh nhân chọn một mục (hoặc để chọn trên trang VNPay).\n3. Hệ thống lấy số '
                         'tiền còn phải thu từ cơ sở dữ liệu (không nhận từ giao diện), tạo giao dịch hạn 15 phút, ký đường '
                         'dẫn bằng HMAC-SHA512 và chuyển bệnh nhân sang VNPay.\n4. Bệnh nhân nhập thông tin thẻ, xác nhận '
-                        'OTP của ngân hàng.\n5. VNPay gọi IPN về máy chủ; hệ thống kiểm chữ ký, số tiền, khóa giao dịch và '
+                        'OTP của ngân hàng.\n5. VNPay gọi IPN về máy chủ; hệ thống kiểm tra chữ ký, số tiền, khóa giao dịch và '
                         'ghi nhận hóa đơn Đã thanh toán.\n6. Trình duyệt quay về trang kết quả, hiển thị Đã thanh toán.'],
         ['Luồng thay thế', '3a. Còn giao dịch chưa hết hạn cho cùng số tiền: dùng lại, không tạo giao dịch mới.\n5a. IPN '
                            'chưa tới: khi trình duyệt quay về, hệ thống hỏi lại VNPay (querydr); tác vụ định kỳ 5 phút '
@@ -253,7 +253,7 @@ DAC_TA = {
         ['Ngoại lệ', '5b. Sai chữ ký hoặc sai số tiền: không ghi nhận, trả mã lỗi cho VNPay.\n5c. IPN đến nhiều lần: giao '
                      'dịch đã ở trạng thái cuối thì bỏ qua.'],
     ]),
-    'hoan-tien': ('UC10.6 Lập và chi phiếu hoàn tiền', [
+    'hoan-tien': ('UC4.5, UC4.6 Xác minh BHYT sau thu, lập và chi phiếu hoàn tiền', [
         ['Tác nhân', 'Lễ tân, hệ thống'],
         ['Mô tả', 'Trả lại cho bệnh nhân phần tiền đã thu thừa'],
         ['Tiền điều kiện', 'Chứng từ gốc (hóa đơn hoặc biên lai) đã thu tiền; có quyền HOAN_TIEN.LAP'],
@@ -267,8 +267,25 @@ DAC_TA = {
         ['Luồng thay thế', '4a. Lễ tân từ chối phiếu kèm lý do; số tiền của phiếu được trả lại vào phần còn hoàn được.'],
         ['Ngoại lệ', '2a. Tổng hoàn vượt số đã thu: hệ thống từ chối lập phiếu.'],
     ]),
+    'huy-hoa-don': ('UC4.4 Hủy và lập hóa đơn thay thế', [
+        ['Tác nhân', 'Quản trị viên'],
+        ['Mô tả', 'Hủy hóa đơn lập sai (sai mức hưởng, sai dòng phí) và lập hóa đơn thay thế từ dữ liệu hiện tại của lượt '
+                  'khám'],
+        ['Tiền điều kiện', 'Hóa đơn chưa bị hủy; có quyền HOA_DON.HUY'],
+        ['Hậu điều kiện', 'Hóa đơn cũ Đã hủy kèm lý do, người hủy; có hóa đơn thay thế liên kết với hóa đơn gốc; thao tác '
+                          'được ghi nhật ký'],
+        ['Luồng chính', '1. Quản trị viên mở hóa đơn, chọn Hủy và nhập lý do (bắt buộc, tối đa 255 ký tự).\n2. Hệ thống '
+                        'khóa hóa đơn, chuyển sang Đã hủy và lập hóa đơn thay thế cho cùng lượt khám.\n3. Nếu hóa đơn cũ đã '
+                        'thu tiền: hóa đơn thay thế được ghi Đã thanh toán với hình thức và ngày thu của hóa đơn gốc (doanh '
+                        'thu theo ngày không bị dời); phần đã thu lớn hơn số phải thu mới được tạo thành phiếu hoàn tiền Chờ '
+                        'hoàn (UC4.6).\n4. Hệ thống hiển thị hóa đơn thay thế.'],
+        ['Luồng thay thế', '2a. Hóa đơn cũ chưa thu: hóa đơn thay thế ở trạng thái Chưa thanh toán, không phát sinh hoàn '
+                           'tiền.'],
+        ['Ngoại lệ', '1a. Thiếu lý do: báo lỗi.\n2b. Hóa đơn đã bị hủy trước đó: từ chối.\n3a. Hóa đơn thay thế lớn hơn số '
+                     'đã thu: không cho hủy (phần thiếu không thu bổ sung bằng cách này).'],
+    ]),
     # ---------------------------------------------------------------- thống kê, AI
-    'thong-ke': ('UC13.2 Thống kê và xuất báo cáo', [
+    'thong-ke': ('UC5.12 Thống kê và xuất báo cáo', [
         ['Tác nhân', 'Quản trị viên'],
         ['Mô tả', 'Xem thống kê theo khoảng thời gian và tiêu chí, xuất báo cáo'],
         ['Tiền điều kiện', 'Có quyền THONG_KE.XEM'],
@@ -276,39 +293,42 @@ DAC_TA = {
         ['Luồng chính', '1. Quản trị viên mở Thống kê.\n2. Chọn khoảng thời gian, kỳ (ngày, tuần, tháng), chuyên khoa, bác '
                         'sĩ.\n3. Hệ thống hiển thị lượt khám, doanh thu thuần (tạm thu + thu hóa đơn − tiền đã hoàn, theo '
                         'ngày thu), tỉ lệ hủy và vắng mặt, giờ đông khách theo thứ × giờ, hiệu suất bác sĩ bằng bảng và '
-                        'biểu đồ.\n4. Chọn Xuất Excel (tệp CSV) hoặc In / PDF.'],
+                        'biểu đồ.\n4. Chọn Xuất CSV (mở được bằng Excel) hoặc In / PDF.'],
     ]),
-    'tro-ly': ('UC14.1, UC14.4 Hỏi đáp với trợ lý sức khỏe', [
-        ['Tác nhân', 'Bệnh nhân, Dịch vụ LLM'],
+    'tro-ly': ('UC7.1, UC7.2 Hỏi đáp với trợ lý sức khỏe', [
+        ['Tác nhân', 'Bệnh nhân'],
         ['Mô tả', 'Bệnh nhân hỏi về triệu chứng, chăm sóc, kết quả xét nghiệm, lịch hẹn; trợ lý gợi ý chuyên khoa nên khám'],
         ['Tiền điều kiện', 'Bệnh nhân đã đăng nhập; chưa vượt 20 câu hỏi trong 1 phút'],
         ['Hậu điều kiện', 'Hội thoại được lưu; câu trả lời có lưu ý tham khảo'],
         ['Luồng chính', '1. Bệnh nhân mở Trợ lý sức khỏe, chọn hỏi cho bản thân hoặc người thân.\n2. Nhập câu hỏi.\n3. Hệ '
-                        'thống che thông tin định danh, dùng luật nhận diện dấu hiệu cấp cứu và chuyên khoa.\n4. Hệ thống '
-                        'tìm đoạn kiến thức liên quan bằng véc-tơ nhúng bge-m3 (RAG).\n5. Hệ thống gửi hướng dẫn, tài liệu, '
-                        'câu hỏi tới mô hình (Claude nếu cấu hình, nếu không thì Qwen2.5 qua Ollama).\n6. Hiển thị câu trả '
-                        'lời, nguồn tham khảo và nút đặt lịch chuyên khoa gợi ý.'],
+                        'thống dùng bộ luật nhận diện dấu hiệu cấp cứu và chuyên khoa phù hợp.\n4. Hệ thống tìm 4 đoạn kiến '
+                        'thức liên quan nhất bằng véc-tơ nhúng bge-m3 (RAG).\n5. Khi có căn cứ trong kho kiến thức, hệ '
+                        'thống gửi hướng dẫn, các đoạn kiến thức, kết quả đánh giá của bộ luật, câu hỏi và hồ sơ rút gọn '
+                        '(chỉ tuổi, giới tính, dị ứng; không có họ tên, số điện thoại) tới mô hình Qwen2.5 chạy bằng '
+                        'Ollama trên máy chủ phòng khám.\n6. Hiển thị câu trả lời, nguồn tham khảo và nút đặt lịch chuyên '
+                        'khoa gợi ý.'],
         ['Luồng thay thế', '2a. Câu hỏi về địa chỉ, hotline, giờ làm việc; lịch hẹn của mình, lịch còn trống, bác sĩ, giá '
-                           'dịch vụ, hóa đơn chưa trả (UC14.4): trả lời bằng dữ liệu thật trong cơ sở dữ liệu, kèm nút đặt '
+                           'dịch vụ, hóa đơn chưa trả (UC7.2): trả lời bằng dữ liệu thật trong cơ sở dữ liệu, kèm nút đặt '
                            'lịch hoặc nút thanh toán, không gọi mô hình.\n3a. Dấu hiệu cấp cứu: trả lời ngay hướng dẫn gọi '
-                           '115.\n5a. Không có căn cứ trong kho kiến thức hoặc mô hình không phản hồi: trả lời bằng bộ luật '
-                           'dựng sẵn kèm đoạn kiến thức tìm được.'],
+                           '115; bước này luôn áp dụng kể cả khi mô hình trả lời khác.\n5a. Không có căn cứ trong kho '
+                           'kiến thức hoặc mô hình không phản hồi: trả lời bằng bộ luật dựng sẵn kèm đoạn kiến thức tìm '
+                           'được.'],
         ['Ngoại lệ', '1a. Gửi quá 20 câu trong 1 phút: hệ thống trả mã 429, yêu cầu chờ.'],
     ]),
-    'tu-van': ('UC14.2 Tư vấn sức khỏe sau khám', [
-        ['Tác nhân', 'Bệnh nhân, Dịch vụ LLM'],
+    'tu-van': ('UC7.3 Giải thích kết quả sau khám', [
+        ['Tác nhân', 'Bệnh nhân'],
         ['Mô tả', 'Bệnh nhân nhờ trợ lý giải thích dễ hiểu kết quả của một lần khám đã hoàn tất'],
         ['Tiền điều kiện', 'Lượt khám Hoàn thành, thuộc bệnh nhân hoặc người thân đã liên kết'],
         ['Hậu điều kiện', 'Phần giải thích được ghi vào hội thoại trợ lý của hồ sơ đó'],
         ['Luồng chính', '1. Bệnh nhân mở Hồ sơ sức khỏe, chọn một lần khám, chọn Hỏi AI về kết quả này.\n2. Hệ thống gom '
                         'dữ liệu lượt khám đã bỏ định danh: tuổi, giới, chẩn đoán, sinh hiệu, chỉ số, kết luận chẩn đoán '
                         'hình ảnh, đơn thuốc, lời dặn.\n3. Số liệu được tóm tắt bằng mã nguồn để không bị chép sai; mô hình '
-                        'viết thêm phần lời khuyên chăm sóc.\n4. Hệ thống hiển thị phần giải thích; bệnh nhân hỏi tiếp trong '
-                        'cùng hội thoại (UC14.1).'],
+                        'Qwen2.5 trên máy chủ viết thêm phần lời khuyên chăm sóc.\n4. Hệ thống hiển thị phần giải thích; bệnh nhân hỏi tiếp trong '
+                        'cùng hội thoại (UC7.1).'],
         ['Luồng thay thế', '3a. Có chỉ số bất thường: khuyên khám lại sớm; có hẹn tái khám: gợi ý đặt lịch đúng chuyên '
                            'khoa.\n3b. Mô hình lỗi hoặc không chạy: chỉ giữ bản tóm tắt bằng luật.'],
     ]),
-    'tri-thuc': ('UC14.3 Quản lý dữ liệu tri thức', [
+    'tri-thuc': ('UC7.4 Quản lý kho kiến thức', [
         ['Tác nhân', 'Quản trị viên'],
         ['Mô tả', 'Thêm, sửa, ngừng các bài kiến thức y tế mà trợ lý dùng để trả lời'],
         ['Tiền điều kiện', 'Có quyền CHATBOT.TRI_THUC'],
@@ -323,121 +343,79 @@ DAC_TA = {
 }
 
 # (tiêu đề nhóm, đoạn dẫn, [(ảnh sơ đồ phân rã, chú thích, chiều rộng)], [mã đặc tả])
-# Năm UC chính lấy đúng theo đề cương (PI 1.3): Đặt lịch khám, Quản lý lịch làm việc bác sĩ, Khám bệnh và kê đơn,
+# Năm UC chính lấy đúng theo đề cương: Đặt lịch khám, Quản lý lịch làm việc bác sĩ, Khám bệnh và kê đơn,
 # Thanh toán hóa đơn, Quản lý danh mục và thống kê báo cáo.
 NHOM = [
-    ('Nhóm tài khoản',
-     'Mọi tác nhân đăng nhập chung một luồng bằng email hoặc số điện thoại; bệnh nhân tự đăng ký, nhân viên do quản trị '
-     'viên cấp tài khoản. Khách đăng ký, nhận OTP 6 số qua email (hạn 5 phút, sai 5 lần thì vô hiệu) để kích hoạt; sai '
-     'mật khẩu 5 lần liên tiếp thì tài khoản bị khóa 15 phút; nhân viên có mật khẩu tạm phải đổi ở lần đăng nhập đầu.',
-     [], []),
     ('UC chính 1 – Đặt lịch khám',
-     'Đặt lịch khám và đặt lịch hộ đều bao hàm xem lịch trống ({H:uc-dat-lich}). Đăng ký danh sách chờ mở rộng đặt lịch '
-     'khi ngày mong muốn đã kín; hủy và đổi lịch mở rộng việc quản lý lịch hẹn; kiểm tra thẻ BHYT mở rộng check-in; xem '
-     'tuyến đi và chỉ đường mở rộng việc theo dõi lượt khám hôm nay khi bệnh nhân có chỉ định cận lâm sàng. Chống trùng '
-     'khung giờ được bảo đảm khi tạo lượt khám: khung giờ bị khóa trong giao dịch, người thứ hai đặt cùng khung giờ nhận '
-     'thông báo khung giờ không còn trống. Lượt khám đi qua chín trạng thái; mọi chuyển '
-     'trạng thái sai vòng đời đều bị trigger trong CSDL từ chối.',
-     [('sd-uc-dat-lich.png', 'Sơ đồ use case Đặt lịch khám (UC chính 1)', 12)],
+     'Đặt lịch khám (UC1.2) và đặt lịch hộ (UC1.11) đều bao hàm xem lịch trống (UC1.1) ({H:uc-dat-lich}). Đăng ký danh '
+     'sách chờ (UC1.3) mở rộng đặt lịch khi ngày mong muốn đã kín; hủy và đổi lịch (UC1.5, UC1.6) mở rộng việc quản lý '
+     'lịch hẹn; kiểm tra thẻ BHYT (UC1.13) mở rộng check-in; xem tuyến đi (UC1.8) mở rộng việc theo dõi lượt khám hôm nay '
+     'khi bệnh nhân có chỉ định cận lâm sàng. Chống trùng khung giờ được bảo đảm khi tạo lượt khám: khung giờ bị khóa '
+     'trong giao dịch, người thứ hai đặt cùng khung giờ nhận thông báo khung giờ không còn trống. Mọi chuyển trạng thái '
+     'sai vòng đời của lượt khám đều bị trigger trong CSDL từ chối.',
+     [('sd-uc-dat-lich.png', 'Sơ đồ use case Đặt lịch khám (UC chính 1)', 15)],
      ['dat-lich']),
     ('UC chính 2 – Quản lý lịch làm việc bác sĩ',
-     'Bác sĩ đăng ký ca và xin nghỉ/đổi ca; quản trị viên tạo ca và duyệt ({H:uc-lich-lam-viec}). Các thao tác làm thay '
-     'đổi lịch đều bao hàm việc gửi thông báo tới người liên quan. Lễ tân chỉ xem lịch để biết bác sĩ nào đang trực khi tư '
-     'vấn cho bệnh nhân gọi điện. Khi bác sĩ xin nghỉ hoặc đổi ca được duyệt, lịch hẹn chưa đến được chuyển sang bác sĩ '
-     'cùng chuyên khoa còn trống đúng giờ, không có ai thì bị hủy kèm thông báo.',
-     [('sd-uc-lich-lam-viec.png', 'Sơ đồ use case Quản lý lịch làm việc bác sĩ (UC chính 2)', 12)],
+     'Bác sĩ đăng ký ca (UC2.2) và xin nghỉ, đổi ca (UC2.6); quản trị viên tạo ca (UC2.1) và duyệt (UC2.3, UC2.7) '
+     '({H:uc-lich-lam-viec}). Các thao tác làm thay đổi lịch đều bao hàm việc gửi thông báo (UC8.1). Lễ tân chỉ xem lịch '
+     'để biết bác sĩ nào đang trực khi tư vấn cho bệnh nhân gọi điện.',
+     [('sd-uc-lich-lam-viec.png', 'Sơ đồ use case Quản lý lịch làm việc bác sĩ (UC chính 2)', 15)],
      ['tao-ca']),
     ('UC chính 3 – Khám bệnh và kê đơn (hồ sơ bệnh án điện tử)',
-     'Khám và ghi hồ sơ bao hàm việc xem lịch sử, tóm tắt tiền sử; được mở rộng bởi chỉ định cận lâm sàng, xem kết quả và '
-     'kê đơn ({H:uc-kham-benh}). Bác sĩ cận lâm sàng tiếp nhận phiếu của phòng mình, nhập và trả kết quả. Bản tóm tắt '
-     'tiền sử được hệ thống gom sẵn khi bệnh nhân check-in (chẩn đoán, đơn thuốc gần nhất, các chỉ số bất thường của tối '
-     'đa 10 lần khám trước) để bác sĩ đọc nhanh. Hồ sơ bệnh án hoàn tất thì bị khóa, bệnh nhân xem lại trong Hồ sơ sức '
-     'khỏe (UC11.1, UC11.2).',
-     [('sd-uc-kham-benh.png', 'Sơ đồ use case Khám bệnh và kê đơn (UC chính 3)', 12)],
+     'Khám và ghi hồ sơ (UC3.2) bao hàm việc xem lịch sử, tóm tắt tiền sử (UC3.3); được mở rộng bởi chỉ định cận lâm sàng '
+     '(UC3.4), xem kết quả (UC3.5) và kê đơn (UC3.6) ({H:uc-kham-benh}). Bác sĩ cận lâm sàng tiếp nhận phiếu của phòng '
+     'mình, nhập và trả kết quả (UC3.7 – UC3.9). Bản tóm tắt tiền sử do mã nguồn gom sẵn khi bệnh nhân check-in (chẩn '
+     'đoán, đơn thuốc gần nhất, các chỉ số bất thường của tối đa 10 lần khám đã hoàn thành), không dùng mô hình ngôn ngữ. '
+     'Hồ sơ bệnh án hoàn tất thì bị khóa, bệnh nhân xem lại trong Hồ sơ sức khỏe (UC3.10, UC3.11).',
+     [('sd-uc-kham-benh.png', 'Sơ đồ use case Khám bệnh và kê đơn (UC chính 3)', 15)],
      ['kham']),
     ('UC chính 4 – Thanh toán hóa đơn',
      'Hóa đơn được lập tự động khi bác sĩ hoàn tất lượt khám, gồm phí khám, cận lâm sàng và thuốc trừ phần BHYT chi trả '
-     '({H:uc-thanh-toan}). Bệnh nhân xem hóa đơn của mình; lễ tân thu tại quầy bằng tiền mặt hoặc chuyển khoản; thanh toán '
-     'trực tuyến qua MoMo, VNPay mở rộng cả hai use case trên. Lễ tân xác minh thẻ BHYT sau thu; phiếu hoàn tiền phát sinh '
-     'khi xác minh BHYT sau thu hoặc khi quản trị viên hủy hóa đơn và lập hóa đơn thay thế; tổng đã hoàn không vượt số đã '
-     'thu. Với VNPay, số tiền lấy từ CSDL, đường dẫn ký HMAC-SHA512 và hóa đơn chỉ được ghi nhận khi IPN có chữ ký đúng '
-     '(sơ đồ tuần tự ở chương 3).',
-     [('sd-uc-thanh-toan.png', 'Sơ đồ use case Thanh toán hóa đơn (UC chính 4)', 12)],
+     '({H:uc-thanh-toan}). Bệnh nhân xem hóa đơn của mình (UC4.1); lễ tân thu tại quầy bằng tiền mặt hoặc chuyển khoản '
+     '(UC4.2); thanh toán trực tuyến qua MoMo, VNPay (UC4.3) mở rộng cả hai use case trên. Phiếu hoàn tiền (UC4.6) phát '
+     'sinh khi xác minh BHYT sau thu (UC4.5) hoặc khi quản trị viên hủy hóa đơn và lập hóa đơn thay thế (UC4.4); tổng đã '
+     'hoàn không vượt số đã thu.',
+     [('sd-uc-thanh-toan.png', 'Sơ đồ use case Thanh toán hóa đơn (UC chính 4)', 15)],
      ['thanh-toan']),
     ('UC chính 5 – Quản lý danh mục và thống kê báo cáo',
-     'Use case chính thứ năm gồm hai phần cùng do quản trị viên thực hiện. Phần danh mục ({H:uc-danh-muc}) quản lý chín '
-     'loại danh mục và cấu hình; Quản lý bác sĩ bao hàm (include) việc tạo tài khoản nhân viên vì mỗi bác sĩ cần một tài '
-     'khoản đăng nhập, mật khẩu tạm gửi qua email và phải đổi ở lần đăng nhập đầu. Các use case danh mục có cùng khuôn '
-     'mẫu nên chỉ quản lý chuyên khoa được diễn giải làm đại diện. Phần thống kê ({H:uc-thong-ke}) gồm dashboard, thống kê lượt '
-     'khám, doanh thu và xuất báo cáo, báo cáo phân tích đánh giá (bao hàm việc dịch vụ LLM phân loại cảm xúc, chủ đề của '
-     'từng đánh giá), nhật ký truy cập hồ sơ và xử lý góp ý.',
-     [('sd-uc-danh-muc.png', 'Sơ đồ use case Quản lý danh mục (UC chính 5 – phần danh mục)', 10),
-      ('sd-uc-thong-ke.png', 'Sơ đồ use case Thống kê báo cáo (UC chính 5 – phần thống kê)', 9)],
-     ['chuyen-khoa', 'thong-ke']),
+     'Use case chính thứ năm gồm hai phần do quản trị viên thực hiện. Phần danh mục ({H:uc-danh-muc}) quản lý chín loại '
+     'danh mục và cấu hình (UC5.1 – UC5.9); quản lý bác sĩ bao hàm tạo tài khoản nhân viên (UC5.10). Phần thống kê '
+     '({H:uc-thong-ke}) gồm dashboard, thống kê, xuất báo cáo, phân tích đánh giá, nhật ký truy cập hồ sơ và xử lý góp '
+     'ý; phân tích đánh giá (UC5.14) dùng Claude API khi có khóa (đã che số điện thoại, email), nếu không thì dùng '
+     'Qwen2.5 trên máy chủ, cuối cùng là bộ từ khóa.',
+     [('sd-uc-danh-muc.png', 'Sơ đồ use case Quản lý danh mục (UC chính 5 – phần danh mục)', 8.5),
+      ('sd-uc-thong-ke.png', 'Sơ đồ use case Thống kê báo cáo (UC chính 5 – phần thống kê)', 10.5)],
+     ['thong-ke']),
     ('Nhóm hỗ trợ: trợ lý AI',
-     'Bệnh nhân hỏi đáp với chatbot ({H:uc-tro-ly-ai}); khi câu hỏi là tra cứu lịch hẹn, lịch trống, giá, hóa đơn, trợ lý '
-     'trả lời bằng dữ liệu thật (UC14.4); từ một lần khám đã hoàn tất, bệnh nhân có thể nhờ trợ lý giải thích kết quả '
-     '(UC14.2); quản trị viên quản lý kho kiến thức (UC14.3), bài mới được tính véc-tơ nhúng ở nền. Luồng '
-     'hỏi đáp (che định danh, nhận diện cấp cứu, tìm kiến thức RAG, gọi mô hình, trả lời dự phòng bằng luật) được trình '
-     'bày ở sơ đồ tuần tự chương 3.',
-     [('sd-uc-tro-ly-ai.png', 'Sơ đồ use case Trợ lý AI', 8.5)], ['tro-ly']),
+     'Bệnh nhân hỏi đáp, tra cứu dữ liệu, nhờ giải thích kết quả (UC7.1 – UC7.3); quản trị viên quản lý kho kiến thức '
+     '(UC7.4) ({H:uc-tro-ly-ai}); luồng hỏi đáp ở mục 3.4.',
+     [('sd-uc-tro-ly-ai.png', 'Sơ đồ use case Trợ lý AI', 10)], []),
 ]
 
-
-def _thuong(chu):
-    """Hạ chữ hoa đầu câu khi đó không phải tên riêng viết tắt (BHYT, VNPay...)."""
-    chu = chu.strip()
-    if len(chu) > 1 and chu[1].islower():
-        return chu[0].lower() + chu[1:]
-    return chu
+THU_TU = ['Tác nhân', 'Mô tả', 'Tiền điều kiện', 'Luồng chính', 'Luồng thay thế', 'Ngoại lệ', 'Hậu điều kiện']
 
 
-def _sach(chu):
-    """Bỏ mã use case, mã quy tắc và tên quyền khỏi một câu đặc tả."""
-    chu = re.sub(r'\s*\((?:UC|QT)[^()]*\)', '', chu)
-    chu = re.sub(r'[,;]?\s*có quyền [A-Z_.]+', '', chu, flags=re.I)
-    chu = re.sub(r'\s*quy tắc QT-\d+', ' các quy tắc đặt lịch', chu)
-    chu = re.sub(r';?\s*bao gồm UC.*$', '', chu)
-    return chu.strip(' ;,')
-
-
-def _ten(tieu_de):
-    ten = re.sub(r'^UC[\d.]+(?:\s*[–,]\s*UC[\d.]+)*\s*', '', tieu_de)
-    return re.sub(r'\s*\(.*\)$', '', ten)
-
-
-def _buoc(khoi):
-    return [_sach(re.sub(r'^\d+[a-z]?\.\s*', '', d)) for d in khoi.split(chr(10)) if d.strip()]
-
-
-def _dien_giai(bc, tieu_de, dong):
-    """Đặc tả một use case bằng văn xuôi thay cho bảng."""
+def _bang(bc, ma, tieu_de, dong):
+    """Một bảng đặc tả cho mỗi use case, cùng một khuôn bảy mục."""
     m = dict(dong)
-    tac_nhan = ' và '.join(_thuong(x) for x in m['Tác nhân'].split(', '))
-    mo_ta = _sach(m['Mô tả'])
-    if not any(mo_ta.lower().startswith(x.lower()) for x in m['Tác nhân'].split(', ')):
-        mo_ta = 'Use case này dùng để ' + _thuong(mo_ta)
-    cau = [f'Use case {_thuong(_ten(tieu_de))} do {tac_nhan} thực hiện. {mo_ta}.']
-    truoc = _sach(m.get('Tiền điều kiện', ''))
-    if truoc:
-        cau.append(f'Điều kiện để bắt đầu là {_thuong(truoc).replace("; ", ", ")}.')
-    sau = _sach(m.get('Hậu điều kiện', ''))
-    if sau:
-        cau.append(f'Khi kết thúc, {_thuong(sau).replace("; ", ", ")}.')
-    bc.doan(' '.join(cau) + ' Trình tự thực hiện như sau:')
-    bc.so_thu_tu(_buoc(m['Luồng chính']))
-    khac = _buoc(m.get('Luồng thay thế', '')) + _buoc(m.get('Ngoại lệ', ''))
-    if khac:
-        bc.doan('Bên cạnh luồng chính, hệ thống xử lý các tình huống sau:')
-        bc.gach(khac)
+    so_ma, _, ten = tieu_de.partition(' ')
+    while ten[:2] == 'UC' or ten[:1] in '–,':
+        phan, _, ten = ten.partition(' ')
+        so_ma += ' ' + phan
+    hang = [['Mã use case', so_ma.strip()], ['Tên use case', ten]]
+    hang += [[k, m.get(k) or 'Không có'] for k in THU_TU]
+    bc.dac_ta(f'Đặc tả use case {ten}', hang, ma='dt-' + ma)
 
 
 def dac_ta(bc):
     bc.muc('Đặc tả use case')
-    bc.doan('Mỗi use case chính được trình bày bằng sơ đồ phân rã, sau đó là phần diễn giải các use case con tiêu biểu '
-            'có luồng xử lý phức tạp hoặc nhiều quy tắc nghiệp vụ. Phần diễn giải nêu ai thực hiện, điều kiện bắt đầu, '
-            'kết quả đạt được, trình tự các bước và những tình huống phát sinh. Các use case còn lại có luồng đơn giản '
-            'nên chỉ được mô tả ngắn trong phần giới thiệu của nhóm.')
+    bc.doan('Mỗi use case chính được trình bày bằng sơ đồ phân rã, sau đó là bảng đặc tả các use case con quan trọng. Mọi bảng dùng '
+            'chung một khuôn: mã, tên, tác nhân, mô tả, tiền điều kiện, luồng chính, luồng thay thế, ngoại lệ và hậu điều '
+            'kiện. Số hiệu bước của luồng thay thế, ngoại lệ (ví dụ 3a) chỉ bước của luồng chính nơi tình huống xảy ra. '
+            'Để báo cáo gọn, chỉ lập bảng cho các use case có nhiều quy tắc nghiệp vụ; các use case còn lại (xem, hủy, đổi '
+            'lịch, đăng ký ca, kê đơn, quản lý danh mục, tài khoản…) có luồng đơn giản, đã nêu trong sơ đồ phân rã và danh '
+            'sách use case ở {B:ds-uc}; luồng thanh toán VNPay và trả kết quả cận lâm sàng được mô tả bằng sơ đồ tuần tự '
+            'ở chương 3, gợi ý tuyến đi ở mục 3.4 và 4.7.')
     for ten, dan, hinh, ds in NHOM:
         bc.tieu_muc(ten)
         bc.doan(dan)
@@ -445,4 +423,4 @@ def dac_ta(bc):
             bc.hinh(f, cap, rong=rong)
         for ma in ds:
             tieu_de, dong = DAC_TA[ma]
-            _dien_giai(bc, tieu_de, dong)
+            _bang(bc, ma, tieu_de, dong)

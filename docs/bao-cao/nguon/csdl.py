@@ -68,7 +68,7 @@ def doc_csdl():
                     muc += {'(': 1, ')': -1}.get(ch, 0)
                 i += 1
             ten = m.group(1)
-            cot, fk, pk = [], [], set()
+            cot, fk, pk, uq, nul = [], [], set(), set(), set()
             for d in _tach_dong(sql[bat_dau:i - 1]):
                 tu = d.split()
                 if not tu:
@@ -78,6 +78,10 @@ def doc_csdl():
                     k = re.search(r'PRIMARY KEY\s*\(([^)]*)\)', d, re.I)
                     if k:
                         pk |= {c.strip(' `') for c in k.group(1).split(',')}
+                    k = re.match(r'(?:CONSTRAINT\s+`?\w+`?\s+)?UNIQUE(?:\s+(?:KEY|INDEX))?(?:\s+`?\w+`?)?\s*\(([^)]*)\)',
+                                 d, re.I)
+                    if k and ',' not in k.group(1):
+                        uq.add(k.group(1).strip(' `'))
                     for f in re.finditer(r'FOREIGN KEY\s*\(`?(\w+)`?\)\s*REFERENCES\s*`?(\w+)`?', d, re.I):
                         fk.append((f.group(1), f.group(2)))
                     continue
@@ -85,11 +89,20 @@ def doc_csdl():
                 kieu = re.sub(r'\(.*', '', tu[1]).upper() if len(tu) > 1 else ''
                 if re.search(r'PRIMARY KEY', d, re.I):
                     pk.add(ten_cot)
+                if re.search(r'\bUNIQUE\b', d, re.I):
+                    uq.add(ten_cot)
                 r = re.search(r'REFERENCES\s*`?(\w+)`?', d, re.I)
                 if r:
                     fk.append((ten_cot, r.group(1)))
+                if not re.search(r'NOT NULL|PRIMARY KEY', d, re.I):
+                    nul.add(ten_cot)
                 cot.append([ten_cot, kieu])
-            bang[ten] = {'cot': [(c, k, c in pk) for c, k in cot], 'fk': fk}
+            bang[ten] = {'cot': [(c, k, c in pk) for c, k in cot], 'fk': fk, 'duy_nhat': uq | (pk if len(pk) == 1 else set()),
+                         'co_the_null': nul - pk}
+        for m in re.finditer(r'ALTER TABLE\s+`?(\w+)`?\s+ADD\s+(?:CONSTRAINT\s+`?\w+`?\s+)?UNIQUE(?:\s+(?:KEY|INDEX))?'
+                             r'(?:\s+`?\w+`?)?\s*\(([^),]*)\)', sql, re.I):
+            if m.group(1) in bang:
+                bang[m.group(1)]['duy_nhat'].add(m.group(2).strip(' `'))
         for m in re.finditer(r'DROP TABLE (?:IF EXISTS )?`?(\w+)`?', sql, re.I):
             bang.pop(m.group(1), None)
         for m in re.finditer(r'CREATE TRIGGER\s+`?(\w+)', sql, re.I):

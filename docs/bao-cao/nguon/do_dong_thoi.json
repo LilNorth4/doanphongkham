@@ -1,0 +1,101 @@
+{
+ "ngay": "07/12/2026 20:14",
+ "so_benh_nhan": 10,
+ "vong": [
+  {
+   "ma_kg": 13214,
+   "ngay": "2026-12-09",
+   "gio": "07:00:00",
+   "so_yeu_cau": 10,
+   "thanh_cong": 1,
+   "loi": {
+    "400 Khung giờ không còn trống": 9
+   },
+   "luot_kham_hieu_luc": 1,
+   "thoi_gian_max_s": 0.141,
+   "don_dep": [
+    {
+     "MaLK": 1441,
+     "huy": 200
+    }
+   ],
+   "khung_gio_sau_don": "TRONG"
+  },
+  {
+   "ma_kg": 16094,
+   "ngay": "2026-12-09",
+   "gio": "07:00:00",
+   "so_yeu_cau": 10,
+   "thanh_cong": 1,
+   "loi": {
+    "400 Khung giờ không còn trống": 9
+   },
+   "luot_kham_hieu_luc": 1,
+   "thoi_gian_max_s": 0.076,
+   "don_dep": [
+    {
+     "MaLK": 1442,
+     "huy": 200
+    }
+   ],
+   "khung_gio_sau_don": "TRONG"
+  },
+  {
+   "ma_kg": 14462,
+   "ngay": "2026-12-09",
+   "gio": "07:00:00",
+   "so_yeu_cau": 10,
+   "thanh_cong": 1,
+   "loi": {
+    "400 Khung giờ không còn trống": 9
+   },
+   "luot_kham_hieu_luc": 1,
+   "thoi_gian_max_s": 0.175,
+   "don_dep": [
+    {
+     "MaLK": 1443,
+     "huy": 200
+    }
+   ],
+   "khung_gio_sau_don": "TRONG"
+  },
+  {
+   "ma_kg": 13215,
+   "ngay": "2026-12-09",
+   "gio": "07:15:00",
+   "so_yeu_cau": 10,
+   "thanh_cong": 1,
+   "loi": {
+    "400 Khung giờ không còn trống": 9
+   },
+   "luot_kham_hieu_luc": 1,
+   "thoi_gian_max_s": 0.062,
+   "don_dep": [
+    {
+     "MaLK": 1444,
+     "huy": 200
+    }
+   ],
+   "khung_gio_sau_don": "TRONG"
+  },
+  {
+   "ma_kg": 14463,
+   "ngay": "2026-12-09",
+   "gio": "07:15:00",
+   "so_yeu_cau": 10,
+   "thanh_cong": 1,
+   "loi": {
+    "400 Khung giờ không còn trống": 9
+   },
+   "luot_kham_hieu_luc": 1,
+   "thoi_gian_max_s": 0.074,
+   "don_dep": [
+    {
+     "MaLK": 1445,
+     "huy": 200
+    }
+   ],
+   "khung_gio_sau_don": "TRONG"
+  }
+ ]
+}
